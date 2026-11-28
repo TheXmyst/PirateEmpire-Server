@@ -165,6 +165,12 @@ func (g *Game) updateByState() error {
 			g.ui.ShowTechUI = g.techUI.Visible
 		}
 
+		// Échap ferme la fenêtre Capitaines (sinon elle n'écoute que les clics)
+		if g.ui.ShowCaptainUI && isKeyJustPressed(ebiten.KeyEscape) {
+			g.UpdateCaptainUI()
+			return nil
+		}
+
 		// Check if UI overlays consume the click first
 		if isMouseJustPressed(ebiten.MouseButtonLeft) {
 			// Update UI overlays that can consume clicks
@@ -213,7 +219,8 @@ func (g *Game) updateByState() error {
 		if g.UpdateCrewAssignmentModal() {
 			return nil
 		}
-		g.UpdateFleetUI() // Handles its own "Close on ESC" check internally
+		// UpdateFleetUI est appelé une seule fois par frame, dans game_loop.go
+		// (avant, il l'était aussi ici : en mer chaque clic comptait double).
 		if g.UpdateCaptainUI() {
 			return nil
 		}

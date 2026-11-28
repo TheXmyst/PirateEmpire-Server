@@ -156,12 +156,16 @@ type Game struct {
 	leaderboardBusy  bool
 	leaderboardTried time.Time
 
+	// Journal de quêtes (quest_ui.go)
+	quest questUI
+
 	// Social
 	socialStateLoaded   bool
 	socialStatePlayerID uuid.UUID
 
 	// World Map Assets
-	imgIsland *ebiten.Image
+	// Carte de la mer en fausse 3D (sea_render.go)
+	sea seaGfx
 
 	// Inspection
 	selectedBuilding *domain.Building
@@ -170,6 +174,7 @@ type Game struct {
 	showError     bool
 	errorMessage  string
 	errorDebounce int
+	errorToastFor string // message dont la durée d'affichage a déjà été réglée
 
 	// Tech UI
 	techUI *TechUI

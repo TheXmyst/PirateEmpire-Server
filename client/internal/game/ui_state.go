@@ -31,22 +31,28 @@ type SocialProfile struct {
 
 // SocialGuildEntry represents guild leaderboard entries and the player's guild info.
 type SocialGuildEntry struct {
-	Name       string
+	Name        string
 	MemberCount int
-	Reputation int
-	Rank       int
+	Reputation  int
+	Rank        int
 }
 
 // UIState contains all UI-related state variables for the game.
 // This includes login form state, menu visibility flags, hover states, scroll positions, etc.
 type UIState struct {
-	Username        string
-	Password        string
-	IsTypingUser    bool
-	IsTypingPass    bool
-	LoginError      string
-	CaretTimer      int
-	RememberMe      bool
+	Username     string
+	Password     string
+	IsTypingUser bool
+	IsTypingPass bool
+	LoginError   string
+	CaretTimer   int
+	RememberMe   bool
+	// SavedUser / SavedToken : session gardée par « Se souvenir de moi ». Tant
+	// que le pseudo n'a pas changé et que le mot de passe est vide, « SET SAIL »
+	// reprend cette session sans redemander le mot de passe.
+	SavedUser       string
+	SavedToken      string
+	LoginBusy       bool // une connexion est en cours (évite les doubles envois)
 	HoverButton     bool
 	IsRegisterMode  bool // Toggles between Login and Register mode
 	RegisterError   string
@@ -64,12 +70,18 @@ type UIState struct {
 	ShowConstruction    bool
 	ConstructionScrollY float64
 
-	ShowFleetUI      bool
-	HoverFleetButton bool
-	FleetButtonScale float64 // For click animation
-	SelectedFleetID  string  // Selected fleet ID for details panel
-	LastLogFleetID   string  // For debug logging dedup of Fleet UI
-	FleetListScroll  float64 // Scroll position for fleet list
+	ShowFleetUI          bool
+	HoverFleetButton     bool
+	FleetButtonScale     float64 // For click animation
+	SelectedFleetID      string  // Selected fleet ID for details panel
+	LastLogFleetID       string  // For debug logging dedup of Fleet UI
+	FleetListScroll      float64 // Scroll position for fleet list
+	FleetDetailsScroll   float64 // Défilement de la fiche (navires + cargaison)
+	FleetDetailsContentH float64 // Hauteur de la fiche, pour limiter le défilement
+	FleetMessage         string  // Résultat de la dernière action du menu flotte
+	FleetMessageErr      bool
+	FleetBusy            bool // Une action du menu flotte est en cours
+	FleetCaptainsLoading bool
 
 	// Cargo Transfer UI
 	TransferSelectedResource string  // "wood", "stone", "gold", "rum"
@@ -117,10 +129,12 @@ type UIState struct {
 	UpdateInProgress bool
 
 	// Tavern UI
-	ShowTavernUI     bool   // Show dedicated Tavern/Gacha modal
-	TavernLastResult string // Last summon result message
-	TavernBusy       bool   // Busy state while calling API
-	TavernError      string // Error message from server
+	ShowTavernUI     bool               // Show dedicated Tavern/Gacha modal
+	TavernLastResult string             // Last summon result message
+	TavernResults    []TavernResultLine // Résultats détaillés du dernier recrutement
+	TavernReveal     *gachaReveal       // Animation de révélation en cours (nil = aucune)
+	TavernBusy       bool               // Busy state while calling API
+	TavernError      string             // Error message from server
 
 	// Militia UI
 	ShowMilitiaUI   bool   // Show dedicated Militia recruitment modal
@@ -163,18 +177,18 @@ type UIState struct {
 	SocialSearchResult []SocialProfile
 	SocialFriends      []SocialProfile
 
-	SocialGuildID        uuid.UUID
-	SocialGuildHasTicket bool
-	SocialGuildNameFocus bool
-	SocialGuildNameInput string
-	SocialGuildName      string
-	SocialGuildMembers   []SocialProfile
+	SocialGuildID          uuid.UUID
+	SocialGuildHasTicket   bool
+	SocialGuildNameFocus   bool
+	SocialGuildNameInput   string
+	SocialGuildName        string
+	SocialGuildMembers     []SocialProfile
 	SocialGuildMemberCount int
-	SocialGuildRank      int
-	SocialGuildReputation int
-	SocialGuildBusy      bool
-	SocialGuildInfo      string
-	SocialGuildError     string
+	SocialGuildRank        int
+	SocialGuildReputation  int
+	SocialGuildBusy        bool
+	SocialGuildInfo        string
+	SocialGuildError       string
 
 	SocialLeaderboardTab     string // "players" or "guilds"
 	SocialLeaderboardPlayers []SocialProfile
@@ -186,6 +200,7 @@ type UIState struct {
 	PrereqModalSubtitle string               // Optional subtitle
 	PrereqModalReqs     []domain.Requirement // List of missing requirements
 	PrereqModalScroll   float64              // Scroll position for requirements list
+	PrereqModalTechID   string               // Techno à rechercher (bouton « Aller à l'Académie »)
 
 	// PVE UI
 	// Infirmary UI
@@ -249,11 +264,12 @@ type UIState struct {
 	PveConfirmFleetID    string // Fleet to use
 	PveConfirmFleetName  string // Name of fleet
 
-	// Navigation Confirm Modals
-	ShowNavFreeConfirm    bool
+	// Déplacement libre : repère posé sur l'eau + bouton « Naviguer ici »
+	ShowSeaNavMarker      bool
 	NavFreeConfirmTargetX int
 	NavFreeConfirmTargetY int
-	NavFreeConfirmType    string // "docked", "retarget", "stop_chasing"
+	NavFreeConfirmType    string // "retarget", "stop_chasing"
+	SeaPressOnMap         bool   // le dernier appui a commencé sur la carte (pas sur un bouton)
 
 	// Resource Stationing UI
 	ResourceNodesMutex sync.RWMutex
@@ -271,4 +287,12 @@ type UIState struct {
 	// Thread Safety
 	PlayerMutex    sync.RWMutex
 	PlayerDataBusy bool
+}
+
+// TavernResultLine : un capitaine obtenu à la Taverne.
+type TavernResultLine struct {
+	Name      string
+	Rarity    string
+	Duplicate bool
+	Shards    int
 }

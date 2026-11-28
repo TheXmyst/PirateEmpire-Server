@@ -47,7 +47,7 @@ func (g *Game) getConstructionItems() []ConstructionItem {
 			Type: "Mine d'Or", Name: "Mine d'Or", Desc: "Produit de l'or.",
 			Cost:       map[domain.ResourceType]float64{domain.Wood: 100, domain.Stone: 100},
 			Icon:       g.iconGoldMine,
-			ReqThLevel: 3,
+			ReqThLevel: 1,
 		},
 		{
 			Type: "Distillerie", Name: "Distillerie", Desc: "Produit du rhum.",
@@ -141,11 +141,15 @@ func (g *Game) DrawConstructionMenu(screen *ebiten.Image) {
 		}
 	}
 
+	listH := winY + winH - 16 - startY
+	scrollRegion(screen, &g.ui.ConstructionScrollY, winX, startY, winW, listH, float64(len(items))*(itemH+gap))
+	fullScreen := screen
 	for i, item := range items {
 		y := startY + float64(i)*(itemH+gap) - g.ui.ConstructionScrollY
-		if y < startY || y > winY+winH-itemH {
+		if y+itemH < startY || y > startY+listH {
 			continue
 		}
+		screen := clipTo(fullScreen, winX, startY, winW, listH)
 
 		ix := winX + 20
 		drawCard(screen, ix, y, winW-40, itemH, false)
@@ -163,7 +167,15 @@ func (g *Game) DrawConstructionMenu(screen *ebiten.Image) {
 		// Texte
 		textX := int(ix) + 84
 		drawText(screen, item.Name, titleFace(21), float64(textX), y+6, themeGold, alignLeft)
-		drawLabel(screen, item.Desc, float64(textX), y+32, 12.5, false, themeMuted)
+		blocked := ""
+		if !g.hasBuilding(item.Type) {
+			blocked = g.firstMissingLine(g.buildingPrerequisites(item))
+		}
+		if blocked != "" {
+			drawText(screen, ellipsize(blocked, bodyFace(13, true), (ix+winW-40-20-100)-float64(textX)-12), bodyFace(13, true), float64(textX), y+32, themeOrange, alignLeft)
+		} else {
+			drawLabel(screen, item.Desc, float64(textX), y+32, 12.5, false, themeMuted)
+		}
 
 		// Check if building exists
 		var existing *domain.Building
@@ -185,10 +197,8 @@ func (g *Game) DrawConstructionMenu(screen *ebiten.Image) {
 		}
 
 		// Dynamic Cost
-		realCost := item.Cost // Default for Lvl 1
-		if isUpgrade {
-			realCost = g.getBuildingCost(item.Type, currentLevel) // Cost to get to L+1
-		}
+		// Coût réel (envoyé par le serveur) : construction ou niveau suivant
+		realCost := g.getBuildingCost(item.Type, currentLevel)
 
 		// Cost Check - use fixed order to prevent flickering
 		canAfford := true
@@ -229,7 +239,9 @@ func (g *Game) DrawConstructionMenu(screen *ebiten.Image) {
 		if isUpgrade {
 			kind, btnText = btnSecondary, "Améliorer"
 		}
-		if isBusy {
+		if blocked != "" {
+			kind, btnText = btnSecondary, "Prérequis"
+		} else if isBusy {
 			kind, btnText = btnDisabled, "Occupé"
 		} else if !canAfford {
 			kind, btnText = btnDisabled, "Ressources"
@@ -243,24 +255,7 @@ func (g *Game) UpdateConstructionMenu() {
 		return
 	}
 
-	// Handle Mouse Wheel Scrolling
-	_, wy := wheelDelta()
-	if wy != 0 {
-		items := g.getConstructionItems()
-		itemH := 80.0
-		gap := 10.0
-		totalHeight := float64(len(items)) * (itemH + gap)
-		visibleHeight := 600.0 - 60.0 - 20.0 // winH - header - padding
-		maxScroll := math.Max(0, totalHeight-visibleHeight)
-
-		g.ui.ConstructionScrollY -= wy * 30 // Scroll speed
-		if g.ui.ConstructionScrollY < 0 {
-			g.ui.ConstructionScrollY = 0
-		}
-		if g.ui.ConstructionScrollY > maxScroll {
-			g.ui.ConstructionScrollY = maxScroll
-		}
-	}
+	// Le défilement est géré par ui_scroll.go.
 
 	// Close on Escape or Outside Click
 	if isKeyJustPressed(ebiten.KeyEscape) {
@@ -288,9 +283,13 @@ func (g *Game) UpdateConstructionMenu() {
 		itemH := 80.0
 		gap := 10.0
 
+		listH := winY + winH - 16 - startY
+		if fmy < startY || fmy > startY+listH {
+			items = nil // clic hors de la liste
+		}
 		for i, item := range items {
 			y := startY + float64(i)*(itemH+gap) - g.ui.ConstructionScrollY
-			if y < startY || y > winY+winH-itemH {
+			if y+itemH < startY || y > startY+listH {
 				continue
 			}
 
@@ -304,6 +303,14 @@ func (g *Game) UpdateConstructionMenu() {
 				// Clicked Action
 				if g.player != nil && len(g.player.Islands) > 0 {
 					island := g.player.Islands[0]
+
+					// Nouveau bâtiment bloqué : on montre tout ce qui manque.
+					if !g.hasBuilding(item.Type) {
+						if reqs := g.buildingPrerequisites(item); hasMissing(reqs) {
+							g.openPrereqModal("Prérequis manquants", "Construire : "+buildingDisplayName(item.Name), reqs)
+							return
+						}
+					}
 
 					// Check Busy
 					for _, b := range island.Buildings {
@@ -335,10 +342,7 @@ func (g *Game) UpdateConstructionMenu() {
 					if isUpgrade {
 						currentLevel = existing.Level
 					}
-					realCost := item.Cost
-					if isUpgrade {
-						realCost = g.getBuildingCost(item.Type, currentLevel)
-					}
+					realCost := g.getBuildingCost(item.Type, currentLevel)
 
 					// Check Cost
 					for r, amt := range realCost {
@@ -363,7 +367,7 @@ func (g *Game) UpdateConstructionMenu() {
 								if !g.handleAPIError(err, fmt.Sprintf("Amélioration %s", btype)) {
 									// Not a prerequisites error - show standard error
 									g.showError = true
-									g.errorMessage = err.Error()
+									g.errorMessage = friendlyError(err)
 									g.errorDebounce = 60
 								}
 							} else {
@@ -423,7 +427,7 @@ func (g *Game) UpdateConstructionMenu() {
 								if !g.handleAPIError(err, fmt.Sprintf("Construction %s", bType)) {
 									// Not a prerequisites error - show standard error
 									g.showError = true
-									g.errorMessage = err.Error()
+									g.errorMessage = friendlyError(err)
 									g.errorDebounce = 60
 								}
 							} else {

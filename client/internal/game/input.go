@@ -24,6 +24,8 @@ import (
 const (
 	// Distance (en pixels du jeu) au-delà de laquelle un tap devient un glisser.
 	touchDragThreshold = 18.0
+	// Pareil pour la souris (plus précise qu'un doigt).
+	mouseDragThreshold = 6.0
 	// Distance de glisser qui vaut un cran de molette.
 	touchWheelStep = 32.0
 )
@@ -46,8 +48,12 @@ type pointerState struct {
 
 	pressed     bool // équivalent « bouton gauche enfoncé »
 	justPressed bool // équivalent « clic gauche » pour cette frame
+	justDown    bool // le doigt (ou le bouton gauche) vient de se poser cette frame
+
+	escFrame uint64 // frame où Échap a déjà été « pris » par une fenêtre
 
 	wheelY   float64 // crans de molette générés cette frame
+	scrollDY float64 // glisser du doigt (pixels) qui fait défiler, cette frame
 	wheelAcc float64
 
 	panDX, panDY float64 // déplacement de caméra demandé (pixels écran)
@@ -59,7 +65,17 @@ type pointerState struct {
 
 	lastMouseX, lastMouseY int
 	mouseConsumed          bool // clic souris pris par un bouton rond
-	clickForDraw           bool // clic pas encore vu par un Draw
+
+	// Bouton gauche de la souris : appui, glisser et « vrai clic » (relâché
+	// sans avoir bougé). Sert à faire glisser la carte de la mer au clic
+	// gauche sans déclencher un ordre au premier appui.
+	mouseDown        bool
+	mouseDownX       int
+	mouseDownY       int
+	mouseDragged     bool
+	mouseTap         bool    // relâché cette frame sans avoir glissé
+	mouseDX, mouseDY float64 // déplacement de la souris cette frame (bouton enfoncé)
+	clickForDraw     bool    // clic pas encore vu par un Draw
 
 	// Tap trop rapide pour être vu par le jeu (doigt posé et levé entre deux
 	// frames) : le navigateur nous le signale ici (voir softkeyboard_js.go).
@@ -88,7 +104,9 @@ func (g *Game) updatePointer() {
 
 	p.frame++
 	p.justPressed = false
+	p.justDown = false
 	p.wheelY = 0
+	p.scrollDY = 0
 	p.panDX, p.panDY = 0, 0
 	p.zoomFactor = 1
 
@@ -97,6 +115,21 @@ func (g *Game) updatePointer() {
 	ids := touchIDsBuf
 
 	mx, my := ebiten.CursorPosition()
+	p.mouseTap = false
+	p.mouseDX, p.mouseDY = 0, 0
+	if len(ids) == 0 && p.mouseDown {
+		if ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
+			if math.Hypot(float64(mx-p.mouseDownX), float64(my-p.mouseDownY)) > mouseDragThreshold {
+				p.mouseDragged = true
+			}
+			if p.mouseDragged {
+				p.mouseDX, p.mouseDY = float64(mx-p.lastMouseX), float64(my-p.lastMouseY)
+			}
+		} else {
+			p.mouseDown = false
+			p.mouseTap = !p.mouseDragged
+		}
+	}
 	if len(ids) == 0 && (mx != p.lastMouseX || my != p.lastMouseY ||
 		ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) ||
 		ebiten.IsMouseButtonPressed(ebiten.MouseButtonRight)) {
@@ -106,8 +139,15 @@ func (g *Game) updatePointer() {
 
 	// Clic souris sur un bouton rond : on le prend pour nous.
 	p.mouseConsumed = false
-	if len(ids) == 0 && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && g.consumeTouchButtonTap(mx, my) {
-		p.mouseConsumed = true
+	if len(ids) == 0 && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+		if g.consumeTouchButtonTap(mx, my) {
+			p.mouseConsumed = true
+		} else {
+			p.justDown = true
+			p.mouseDown = true
+			p.mouseDownX, p.mouseDownY = mx, my
+			p.mouseDragged = false
+		}
 	}
 
 	if p.hideAfterRelease && len(ids) == 0 {
@@ -142,6 +182,7 @@ func (g *Game) updatePointer() {
 		p.x, p.y = p.missedTapX, p.missedTapY
 		if !g.consumeTouchButtonTap(p.x, p.y) {
 			p.justPressed = true
+			p.justDown = true
 			p.pressed = true
 		}
 		p.hideAfterRelease = true
@@ -176,6 +217,7 @@ func (g *Game) updatePointer() {
 		p.moved = false
 		p.multi = len(ids) > 1
 		p.pressed = true
+		p.justDown = true
 		p.wheelAcc = 0
 		p.pinchDist = 0
 		p.dragScrolls = g.touchDragScrollsAt(x, y)
@@ -204,6 +246,7 @@ func (g *Game) updatePointer() {
 		} else if !p.multi && p.moved {
 			dx, dy := float64(x-p.lastX), float64(y-p.lastY)
 			if p.dragScrolls {
+				p.scrollDY = dy
 				// Doigt qui monte = contenu qui monte = molette vers le bas.
 				p.wheelAcc += dy
 				for p.wheelAcc >= touchWheelStep {
@@ -275,8 +318,29 @@ func isMousePressed(b ebiten.MouseButton) bool {
 	return ebiten.IsMouseButtonPressed(b)
 }
 
+// isPointerJustDown : le bouton gauche ou le doigt vient de se poser.
+// Contrairement à isMouseJustPressed (qui, sur téléphone, ne part qu'au
+// lever du doigt), ça permet de commencer à faire glisser un curseur.
+func isPointerJustDown() bool {
+	return pointer.justDown
+}
+
+// consumeEscape : vrai si Échap vient d'être appuyé et qu'aucune autre
+// fenêtre ne l'a déjà pris pendant cette frame. Comme ça, Échap ferme
+// seulement la fenêtre du dessus.
+func consumeEscape() bool {
+	if pointer.escFrame == pointer.frame || !isKeyJustPressed(ebiten.KeyEscape) {
+		return false
+	}
+	pointer.escFrame = pointer.frame
+	return true
+}
+
 // wheelDelta remplace ebiten.Wheel : la molette, ou le glisser du doigt.
 func wheelDelta() (float64, float64) {
+	if scrollConsumed {
+		return 0, 0 // déjà utilisé par une liste (ui_scroll.go)
+	}
 	x, y := ebiten.Wheel()
 	return x, y + pointer.wheelY
 }

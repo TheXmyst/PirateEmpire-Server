@@ -42,6 +42,8 @@ func drawDimBackground(screen *ebiten.Image, alpha uint8) {
 
 // drawWindowFrame : panneau de fenêtre avec son titre et un filet doré.
 func drawWindowFrame(screen *ebiten.Image, x, y, w, h float64, title string) {
+	// Une fenêtre arrête le défilement des listes dessinées en dessous.
+	scrollBlocker(x, y, w, h)
 	drawThemePanel(screen, x, y, w, h, 18)
 	if title != "" {
 		drawText(screen, title, titleFace(28), x+22, y+12, themeGold, alignLeft)
@@ -204,6 +206,8 @@ func rarityColor(r string) color.Color {
 		return color.RGBA{90, 170, 240, 255}
 	case "legendary":
 		return color.RGBA{240, 190, 60, 255}
+	case "ultra":
+		return color.RGBA{214, 120, 255, 255}
 	case "epic":
 		return color.RGBA{190, 120, 230, 255}
 	}
@@ -216,6 +220,8 @@ func rarityLabel(r string) string {
 		return "Rare"
 	case "legendary":
 		return "Légendaire"
+	case "ultra":
+		return "UL · Ultra rare"
 	case "epic":
 		return "Épique"
 	case "common", "":
@@ -451,3 +457,7 @@ func drawInputField(screen *ebiten.Image, x, y, w, h float64, value, placeholder
 		vector.StrokeLine(screen, float32(cx), float32(ty+1), float32(cx), float32(ty+17), 1.5, themeGold, false)
 	}
 }
+
+// captainMaxStars : nombre d'étoiles maximum d'un capitaine (5 pour toutes les
+// raretés, comme sur le serveur).
+func captainMaxStars(rarity string) int { return 5 }

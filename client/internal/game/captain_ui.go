@@ -27,6 +27,7 @@ func (g *Game) DrawCaptainUI(screen *ebiten.Image) {
 	w, h := 900.0, 600.0
 	x, y := cx-w/2, cy-h/2
 
+	scrollBlocker(x, y, w, h)
 	drawThemePanel(screen, x, y, w, h, 18)
 
 	// Closing button (X)
@@ -126,12 +127,14 @@ func (g *Game) UpdateCaptainUI() bool {
 		// Tab List Click
 		if fmx >= x+padding && fmx <= x+padding+tabW && fmy >= tabY && fmy <= tabY+tabH {
 			g.ui.CaptainUITab = "list"
+			g.ui.CaptainUIScroll = 0
 			return true // Consume click
 		}
 
 		// Tab Upgrade Click
 		if fmx >= x+padding+tabW+10 && fmx <= x+padding+tabW+10+tabW && fmy >= tabY && fmy <= tabY+tabH {
 			g.ui.CaptainUITab = "upgrade"
+			g.ui.CaptainUIScroll = 0
 			return true // Consume click
 		}
 	}
@@ -163,7 +166,7 @@ func (g *Game) loadCaptainsForUI() {
 
 		captains, err := g.api.GetCaptains()
 		if err != nil {
-			g.ui.CaptainUIError = err.Error()
+			g.ui.CaptainUIError = friendlyError(err)
 			if strings.Contains(err.Error(), "session expirée") {
 				g.ui.CaptainUIError = "Session expirée, veuillez vous reconnecter"
 			}
@@ -204,28 +207,19 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 		uiPrint(screen, "Aucun capitaine", int(leftX+padding), int(y+padding))
 	} else {
 		lineHeight := 50.0
-		visibleLines := int(leftH / lineHeight)
-		startIndex := int(g.ui.CaptainUIScroll / lineHeight)
-		if startIndex < 0 {
-			startIndex = 0
-		}
-		if startIndex > len(g.captains) {
-			startIndex = len(g.captains)
-		}
+		scrollRegion(screen, &g.ui.CaptainUIScroll, leftX, y, leftW, leftH, float64(len(g.captains))*lineHeight+padding*2)
+		screen := clipTo(screen, leftX, y+2, leftW, leftH-4)
 
 		currentY := y + padding
-		for i := startIndex; i < len(g.captains) && i < startIndex+visibleLines+1; i++ {
-			if i < 0 || i >= len(g.captains) {
-				continue
-			}
+		for i := 0; i < len(g.captains); i++ {
 			captain := g.captains[i]
 
 			// Highlight selected captain
 			isSelected := g.ui.CaptainUISelectedID != nil && captain.ID == *g.ui.CaptainUISelectedID
-			itemY := currentY - g.ui.CaptainUIScroll + float64(i-startIndex)*lineHeight
+			itemY := currentY - g.ui.CaptainUIScroll + float64(i)*lineHeight
 
-			if itemY < y || itemY+lineHeight > y+leftH {
-				continue // Skip if outside visible area
+			if itemY+lineHeight < y || itemY > y+leftH {
+				continue // hors de la zone visible
 			}
 
 			// Background for selected item
@@ -234,17 +228,11 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 
 			// Nom, rareté, étoiles
 			nameY := int(itemY + 5)
-			drawLabel(screen, captain.Name, leftX+36, float64(nameY), 14, true, themeText)
+			drawLabel(screen, ellipsize(captain.Name, bodyFace(14, true), leftW-36-112), leftX+36, float64(nameY), 14, true, themeText)
 			drawLabel(screen, rarityLabel(captain.Rarity), leftX+36, float64(nameY)+20, 12, false, rarityColor(captain.Rarity))
 
 			// Stars
-			maxStars := 3
-			switch captain.Rarity {
-			case "rare":
-				maxStars = 4
-			case "legendary":
-				maxStars = 5
-			}
+			maxStars := captainMaxStars(captain.Rarity)
 			drawStars(screen, leftX+leftW-20, float64(nameY)+12, captain.Stars, maxStars, 7, true)
 		}
 	}
@@ -269,65 +257,55 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 			detailY += lineSpacing * 3
 
 			// Stars
-			maxStars := 3
-			switch selectedCaptain.Rarity {
-			case "rare":
-				maxStars = 4
-			case "legendary":
-				maxStars = 5
-			}
+			maxStars := captainMaxStars(selectedCaptain.Rarity)
 			drawStars(screen, rightX+padding, detailY+8, selectedCaptain.Stars, maxStars, 9, false)
 			detailY += lineSpacing * 2
 
-			// Naval Bonuses (from stars)
-			if selectedCaptain.NavalHPBonusPct != 0 || selectedCaptain.NavalSpeedBonusPct != 0 ||
-				selectedCaptain.NavalDamageReductionPct != 0 || selectedCaptain.RumConsumptionReductionPct != 0 {
-				drawLabel(screen, "Bonus navals", rightX+padding, detailY, 14, true, themeGold)
-				detailY += lineSpacing
+			// Niveau et XP
+			lvlText := fmt.Sprintf("Niveau %d", selectedCaptain.Level)
+			if selectedCaptain.NextLevelXP > 0 {
+				lvlText += fmt.Sprintf("  ·  %d / %d XP", selectedCaptain.XP, selectedCaptain.NextLevelXP)
+			} else {
+				lvlText += "  ·  niveau maximum"
+			}
+			drawLabel(screen, lvlText, rightX+padding, detailY, 13, true, themeText)
+			if selectedCaptain.NextLevelXP > 0 {
+				drawProgressBar(screen, rightX+padding, detailY+22, rightW-padding*2, 7,
+					float64(selectedCaptain.XP)/float64(selectedCaptain.NextLevelXP), themeGold)
+			}
+			detailY += lineSpacing * 2
 
-				bonuses := []string{}
-				if selectedCaptain.NavalHPBonusPct != 0 {
-					bonuses = append(bonuses, fmt.Sprintf("HP: +%.1f%%", selectedCaptain.NavalHPBonusPct))
+			// Talent (texte calculé par le serveur pour le niveau actuel)
+			drawLabel(screen, "Talent", rightX+padding, detailY, 14, true, themeGold)
+			detailY += lineSpacing + 2
+			lineF := bodyFace(13, false)
+			for _, eff := range selectedCaptain.EffectLines {
+				for k, line := range wrapText(eff, lineF, rightW-padding*2-16) {
+					prefix := "• "
+					if k > 0 {
+						prefix = "  "
+					}
+					drawText(screen, prefix+line, lineF, rightX+padding+6, detailY, themeText, alignLeft)
+					detailY += 18
 				}
-				if selectedCaptain.NavalSpeedBonusPct != 0 {
-					bonuses = append(bonuses, fmt.Sprintf("Speed: +%.1f%%", selectedCaptain.NavalSpeedBonusPct))
-				}
-				if selectedCaptain.NavalDamageReductionPct != 0 {
-					bonuses = append(bonuses, fmt.Sprintf("DR: +%.1f%%", selectedCaptain.NavalDamageReductionPct))
-				}
-				if selectedCaptain.RumConsumptionReductionPct != 0 {
-					bonuses = append(bonuses, fmt.Sprintf("Rum: -%.1f%%", selectedCaptain.RumConsumptionReductionPct))
-				}
+			}
+			detailY += 8
 
-				bonusText := strings.Join(bonuses, " ")
-				uiPrint(screen, bonusText, int(rightX+padding+10), int(detailY))
-				detailY += lineSpacing * 2
+			// Bonus des étoiles (pour toute la flotte)
+			if selectedCaptain.Stars > 0 {
+				drawLabel(screen, "Bonus des étoiles (toute la flotte)", rightX+padding, detailY, 14, true, themeGold)
+				detailY += lineSpacing + 2
+				bonus := fmt.Sprintf("PV +%.1f %%  ·  Vitesse +%.1f %%  ·  Dégâts subis −%.1f %%  ·  Rhum −%.1f %%",
+					selectedCaptain.NavalHPBonusPct*100, selectedCaptain.NavalSpeedBonusPct*100,
+					selectedCaptain.NavalDamageReductionPct*100, selectedCaptain.RumConsumptionReductionPct*100)
+				for _, line := range wrapText(bonus, lineF, rightW-padding*2-16) {
+					drawText(screen, line, lineF, rightX+padding+6, detailY, themeText, alignLeft)
+					detailY += 18
+				}
+				detailY += 8
 			}
-
-			// Skill/Effect
-			drawLabel(screen, "Compétence", rightX+padding, detailY, 14, true, themeGold)
-			detailY += lineSpacing
-			if selectedCaptain.SkillID != "" {
-				uiPrint(screen, fmt.Sprintf("  ID: %s", selectedCaptain.SkillID), int(rightX+padding+10), int(detailY))
-				detailY += lineSpacing
-			}
-			if selectedCaptain.PassiveID != "" {
-				uiPrint(screen, fmt.Sprintf("  Passive: %s", selectedCaptain.PassiveID), int(rightX+padding+10), int(detailY))
-				detailY += lineSpacing
-			}
-			if selectedCaptain.PassiveValue != 0 {
-				uiPrint(screen, fmt.Sprintf("  Valeur: %.2f", selectedCaptain.PassiveValue), int(rightX+padding+10), int(detailY))
-				detailY += lineSpacing
-			}
-			if selectedCaptain.PassiveIntValue != 0 {
-				uiPrint(screen, fmt.Sprintf("  Valeur (int): %d", selectedCaptain.PassiveIntValue), int(rightX+padding+10), int(detailY))
-				detailY += lineSpacing
-			}
-			if selectedCaptain.Threshold != 0 {
-				uiPrint(screen, fmt.Sprintf("  Seuil: %d", selectedCaptain.Threshold), int(rightX+padding+10), int(detailY))
-				detailY += lineSpacing
-			}
-			detailY += lineSpacing
+			drawLabel(screen, "Le talent agit quand le capitaine commande le navire amiral.", rightX+padding, detailY, 11.5, false, themeMuted)
+			detailY += lineSpacing + 6
 
 			// Status
 			statusText := "Statut: Disponible"
@@ -360,22 +338,16 @@ func (g *Game) drawCaptainUpgradeContent(screen *ebiten.Image, x, y, w, h float6
 	}
 
 	lineHeight := 80.0
-	visibleLines := int(listH / lineHeight)
-	startIndex := int(g.ui.CaptainUIScroll / lineHeight)
-	if startIndex < 0 {
-		startIndex = 0
-	}
+	scrollRegion(screen, &g.ui.CaptainUIScroll, listX, y, listW, listH, float64(len(g.captains))*lineHeight+padding*2)
+	screen = clipTo(screen, listX, y+2, listW, listH-4)
 
 	currentY := y + padding
 
-	for i := startIndex; i < len(g.captains) && i < startIndex+visibleLines+1; i++ {
-		if i < 0 || i >= len(g.captains) {
-			continue
-		}
+	for i := 0; i < len(g.captains); i++ {
 		captain := g.captains[i]
 
-		itemY := currentY - g.ui.CaptainUIScroll + float64(i-startIndex)*lineHeight
-		if itemY < y || itemY+lineHeight > y+listH {
+		itemY := currentY - g.ui.CaptainUIScroll + float64(i)*lineHeight
+		if itemY+lineHeight < y || itemY > y+listH {
 			continue
 		}
 
@@ -392,13 +364,7 @@ func (g *Game) drawCaptainUpgradeContent(screen *ebiten.Image, x, y, w, h float6
 		drawLabel(screen, rarityLabel(captain.Rarity), listX+86, itemY+40, 12.5, false, rarityColor(captain.Rarity))
 
 		// Stars
-		maxStars := 3
-		switch captain.Rarity {
-		case "rare":
-			maxStars = 4
-		case "legendary":
-			maxStars = 5
-		}
+		maxStars := captainMaxStars(captain.Rarity)
 		drawStars(screen, listX+230, itemY+38, captain.Stars, maxStars, 9, false)
 
 		// Progress / Cost
@@ -439,26 +405,7 @@ func (g *Game) updateCaptainListTab(x, y, w, h float64) bool {
 	mx, my := cursorPosition()
 	fmx, fmy := float64(mx), float64(my)
 
-	// Scroll Logic
-	if fmx >= leftX && fmx <= leftX+leftW && fmy >= y && fmy <= y+h {
-		_, dy := wheelDelta()
-		if dy != 0 {
-			g.ui.CaptainUIScroll -= dy * 20.0
-			if g.ui.CaptainUIScroll < 0 {
-				g.ui.CaptainUIScroll = 0
-			}
-			// Max scroll calculation
-			lineHeight := 50.0
-			maxScroll := float64(len(g.captains))*lineHeight - h + padding*2
-			if maxScroll < 0 {
-				maxScroll = 0
-			}
-			if g.ui.CaptainUIScroll > maxScroll {
-				g.ui.CaptainUIScroll = maxScroll
-			}
-			return true
-		}
-	}
+	// Le défilement est géré par ui_scroll.go.
 
 	// Click Logic
 	if isMouseJustPressed(ebiten.MouseButtonLeft) {
@@ -488,37 +435,20 @@ func (g *Game) updateCaptainUpgradeTab(x, y, w, h float64) bool {
 	mx, my := cursorPosition()
 	fmx, fmy := float64(mx), float64(my)
 
-	// Scroll
-	if fmx >= listX && fmx <= listX+listW && fmy >= y && fmy <= y+h {
-		_, dy := wheelDelta()
-		if dy != 0 {
-			g.ui.CaptainUIScroll -= dy * 20.0
-			if g.ui.CaptainUIScroll < 0 {
-				g.ui.CaptainUIScroll = 0
-			}
-			// Max scroll
-			lineHeight := 80.0
-			maxScroll := float64(len(g.captains))*lineHeight - h + padding*2
-			if maxScroll < 0 {
-				maxScroll = 0
-			}
-			if g.ui.CaptainUIScroll > maxScroll {
-				g.ui.CaptainUIScroll = maxScroll
-			}
-			return true
-		}
+	// Le défilement est géré par ui_scroll.go.
+	if fmy < y || fmy > y+h {
+		return false
 	}
 
 	if isMouseJustPressed(ebiten.MouseButtonLeft) {
 		// Upgrade Button Clicks
 		lineHeight := 80.0
-		startIndex := int(g.ui.CaptainUIScroll / lineHeight)
 		currentY := y + padding
 
-		for i := startIndex; i < len(g.captains); i++ {
+		for i := 0; i < len(g.captains); i++ {
 			captain := g.captains[i]
-			itemY := currentY - g.ui.CaptainUIScroll + float64(i-startIndex)*lineHeight
-			if itemY < y || itemY+lineHeight > y+h {
+			itemY := currentY - g.ui.CaptainUIScroll + float64(i)*lineHeight
+			if itemY+lineHeight < y || itemY > y+h {
 				continue
 			}
 
@@ -534,8 +464,9 @@ func (g *Game) updateCaptainUpgradeTab(x, y, w, h float64) bool {
 					// Disable button to prevent double click
 					g.ui.CaptainUIBusy = true
 					go func(id uuid.UUID) {
-						defer func() { g.ui.CaptainUIBusy = false }()
-						if err := g.api.UpgradeCaptainStars(id); err != nil {
+						err := g.api.UpgradeCaptainStars(id)
+						g.ui.CaptainUIBusy = false
+						if err != nil {
 							g.Log("Upgrade failed: %v", err)
 						} else {
 							// Reload captains to reflect change

@@ -9,7 +9,6 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/client/internal/domain"
 	"github.com/google/uuid"
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
@@ -18,203 +17,24 @@ import (
 // No logic or behavior changes were made - only code organization.
 
 func (g *Game) DrawWorldMap(screen *ebiten.Image) {
-	if g.waterShader != nil {
-		op := &ebiten.DrawRectShaderOptions{}
-		op.Uniforms = map[string]interface{}{
-			"Time":         float32(time.Now().UnixMilli()%100000) / 1000.0,
-			"CameraPos":    []float32{float32(g.camX), float32(g.camY)},
-			"CameraZoom":   float32(g.camZoom),
-			"ScreenCenter": []float32{float32(g.screenWidth / 2), float32(g.screenHeight / 2)},
+	// Mer en fausse 3D (sea_render.go). L'ancien shader ne sert plus que de secours.
+	if !g.drawSeaWater(screen) {
+		if g.waterShader != nil {
+			op := &ebiten.DrawRectShaderOptions{}
+			op.Uniforms = map[string]interface{}{
+				"Time":         float32(time.Now().UnixMilli()%100000) / 1000.0,
+				"CameraPos":    []float32{float32(g.camX), float32(g.camY)},
+				"CameraZoom":   float32(g.camZoom),
+				"ScreenCenter": []float32{float32(g.screenWidth / 2), float32(g.screenHeight / 2)},
+			}
+			screen.DrawRectShader(g.screenWidth, g.screenHeight, g.waterShader, op)
+		} else {
+			screen.Fill(color.RGBA{10, 30, 80, 255})
 		}
-		screen.DrawRectShader(g.screenWidth, g.screenHeight, g.waterShader, op)
-	} else {
-		screen.Fill(color.RGBA{10, 30, 80, 255})
 	}
 
 	w, h := float64(g.screenWidth), float64(g.screenHeight)
 	isModalOpen := g.IsModalOpen()
-
-	if g.player != nil && len(g.player.Islands) > 0 {
-		myIsland := g.player.Islands[0]
-		sx := (float64(myIsland.X)-g.camX)*g.camZoom + w/2
-		sy := (float64(myIsland.Y)-g.camY)*g.camZoom + h/2
-
-		if g.imgIsland != nil {
-			op := &ebiten.DrawImageOptions{}
-			scale := 0.1 * g.camZoom
-			bounds := g.imgIsland.Bounds()
-			iw, ih := bounds.Dx(), bounds.Dy()
-			op.GeoM.Scale(scale, scale)
-			op.GeoM.Translate(sx-(float64(iw)*scale)/2, sy-(float64(ih)*scale)/2)
-			screen.DrawImage(g.imgIsland, op)
-		} else {
-			ebitenutil.DrawRect(screen, sx-10, sy-10, 20, 20, color.RGBA{0, 255, 0, 255})
-		}
-		uiPrint(screen, myIsland.Name, int(sx)-20, int(sy)-40)
-	}
-
-	// Draw PVE targets
-	if len(g.ui.PveTargets) > 0 {
-		for _, target := range g.ui.PveTargets {
-			tx := (target.RealX-g.camX)*g.camZoom + w/2
-			ty := (target.RealY-g.camY)*g.camZoom + h/2
-
-			// Draw target icon (small fleet icon)
-			targetSize := 15.0 * g.camZoom
-			if targetSize < 5 {
-				targetSize = 5
-			}
-			if targetSize > 30 {
-				targetSize = 30
-			}
-
-			// Color based on tier
-			targetColor := color.RGBA{150, 150, 150, 255} // Tier 1: gray
-			switch target.Tier {
-			case 2:
-				targetColor = color.RGBA{100, 150, 255, 255} // Tier 2: blue
-			case 3:
-				targetColor = color.RGBA{255, 200, 0, 255} // Tier 3: gold
-			}
-
-			// Highlight on hover
-			if !isModalOpen && g.ui.HoverPveTarget == target.ID {
-				targetColor = color.RGBA{255, 255, 255, 255} // White on hover
-			}
-
-			uiFillRect(screen, float32(tx-targetSize/2), float32(ty-targetSize/2), float32(targetSize), float32(targetSize), targetColor, vecAA)
-			uiStrokeRect(screen, float32(tx-targetSize/2), float32(ty-targetSize/2), float32(targetSize), float32(targetSize), 1, color.White, vecAA)
-
-			// Draw name and tier above
-			nameY := ty - targetSize/2 - 20
-			if nameY > 20 {
-				uiPrint(screen, target.Name, int(tx)-40, int(nameY))
-				uiPrint(screen, fmt.Sprintf("Tier %d", target.Tier), int(tx)-20, int(nameY)+15)
-
-				// DANGER RATING (Hover only)
-				if !isModalOpen && g.ui.HoverPveTarget == target.ID {
-					// Find active fleet for calculation
-					var activeFleet *domain.Fleet
-
-					// Retrieve active fleet logic
-					if g.player != nil && len(g.player.Islands) > 0 {
-						island := g.player.Islands[0]
-						if island.ActiveFleetID != nil {
-							for _, f := range island.Fleets {
-								if f.ID == *island.ActiveFleetID {
-									activeFleet = &f
-									break
-								}
-							}
-						}
-					}
-
-					// Get Rating
-					rating := GetDangerRating(activeFleet, target)
-
-					// Draw Rating Text
-					ratingY := int(nameY) + 35
-					textW := len(rating.Label) * 6
-					textX := int(tx) - textW/2
-
-					uiFillRect(screen, float32(textX-5), float32(ratingY-2), float32(textW+10), 16, color.RGBA{0, 0, 0, 200}, vecAA)
-					uiPrint(screen, rating.Label, textX, ratingY)
-					uiFillRect(screen, float32(textX-15), float32(ratingY+2), 8, 8, rating.Color, vecAA)
-				}
-			}
-		}
-	}
-
-	// Draw PVP targets (RED)
-	if len(g.ui.PvpTargets) > 0 {
-		// Debug print count on screen (top left or near center)
-		uiPrint(screen, fmt.Sprintf("PvP Targets: %d", len(g.ui.PvpTargets)), 10, 50)
-
-		for _, target := range g.ui.PvpTargets {
-			tx := (float64(target.X)-g.camX)*g.camZoom + w/2
-			ty := (float64(target.Y)-g.camY)*g.camZoom + h/2
-
-			// Draw target icon (small fleet icon)
-			targetSize := 18.0 * g.camZoom // Slightly bigger than PvE
-			if targetSize < 8 {
-				targetSize = 8
-			}
-			if targetSize > 35 {
-				targetSize = 35
-			}
-
-			// Color: RED for PvP
-			targetColor := color.RGBA{255, 50, 50, 255}
-
-			// Highlight on hover
-			if !isModalOpen && g.ui.HoverPvpTarget == target.ID {
-				targetColor = color.RGBA{255, 100, 100, 255}
-			}
-
-			// Render Sprite
-			if target.IsFleet {
-				// Fleet Icon (Square or Ship Sprite)
-				uiFillRect(screen, float32(tx-targetSize/2), float32(ty-targetSize/2), float32(targetSize), float32(targetSize), targetColor, vecAA)
-				// Small arrow if moving
-				if target.Speed > 0 && target.TargetX != nil && target.TargetY != nil {
-					// Draw simple dir line
-					dx := *target.TargetX - target.RealX
-					dy := *target.TargetY - target.RealY
-					dist := math.Sqrt(dx*dx + dy*dy)
-					if dist > 0 {
-						lineLen := 10.0
-						vector.StrokeLine(screen, float32(tx), float32(ty), float32(tx+(dx/dist)*lineLen), float32(ty+(dy/dist)*lineLen), 2, color.RGBA{255, 255, 255, 200}, vecAA)
-					}
-				}
-			} else if g.imgIsland != nil {
-				op := &ebiten.DrawImageOptions{}
-				scale := 0.1 * g.camZoom
-				bounds := g.imgIsland.Bounds()
-				iw, ih := bounds.Dx(), bounds.Dy()
-				op.GeoM.Scale(scale, scale)
-				op.GeoM.Translate(tx-(float64(iw)*scale)/2, ty-(float64(ih)*scale)/2)
-				screen.DrawImage(g.imgIsland, op)
-			} else {
-				uiFillRect(screen, float32(tx-targetSize/2), float32(ty-targetSize/2), float32(targetSize), float32(targetSize), targetColor, vecAA)
-			}
-
-			// Show tooltip on hover instead of white border
-			// Fix: Ensure ID is not empty to avoid matching default "empty hover" state
-			if !isModalOpen && g.ui.HoverPvpTarget == target.ID && target.ID != "" {
-				// Guard: Don't show tooltip for own island or empty data
-				if (g.player != nil && target.Name == g.player.Username) || target.Name == "" || target.Tier == 0 {
-					continue
-				}
-
-				// Tooltip background
-				tooltipW := 220.0
-				tooltipH := 70.0 // Taller for 3 lines
-				tooltipX := tx + targetSize/2 + 10
-				tooltipY := ty - tooltipH/2
-
-				uiFillRect(screen, float32(tooltipX), float32(tooltipY), float32(tooltipW), float32(tooltipH), color.RGBA{20, 20, 30, 230}, vecAA)
-				uiStrokeRect(screen, float32(tooltipX), float32(tooltipY), float32(tooltipW), float32(tooltipH), 2, color.RGBA{218, 165, 32, 255}, vecAA)
-
-				// Tooltip content
-				uiPrint(screen, fmt.Sprintf("Joueur: %s", target.Name), int(tooltipX)+10, int(tooltipY)+10)
-				uiPrint(screen, fmt.Sprintf("TH Niveau: %d", target.Tier), int(tooltipX)+10, int(tooltipY)+25)
-				lootClass := g.computeLootClass(target.Tier)
-				uiPrint(screen, fmt.Sprintf("Butin: %s", lootClass), int(tooltipX)+10, int(tooltipY)+40)
-				// Note: Scouting info will be added later
-			}
-
-			nameY := ty - targetSize/2 - 25
-			if nameY > 20 {
-				displayName := target.Name
-				if displayName == "" {
-					displayName = "Unknown"
-				}
-				uiPrint(screen, fmt.Sprintf("%s (Lvl %d)", displayName, target.Tier), int(tx)-40, int(nameY))
-			}
-		}
-	} else {
-		uiPrint(screen, "No PvP Targets Loaded", 10, 50)
-	}
 
 	// Draw Resource Nodes
 	g.ui.ResourceNodesMutex.RLock()
@@ -263,31 +83,11 @@ func (g *Game) DrawWorldMap(screen *ebiten.Image) {
 	}
 	g.ui.ResourceNodesMutex.RUnlock()
 
-	// Draw Player Fleets (Moving/Returning only) - PROTECTED BY MUTEX
-	g.ui.PlayerMutex.RLock()
-	if g.player != nil && len(g.player.Islands) > 0 {
-		for _, f := range g.player.Islands[0].Fleets {
-			// Draw fleets that are traveling or stationed at sea
-			if (f.IsMoving() || f.State == domain.FleetStateSeaStationed) && len(f.Ships) > 0 {
-				// Use First Ship visual position
-				s := f.Ships[0]
-				tx := (s.RealX-g.camX)*g.camZoom + w/2
-				ty := (s.RealY-g.camY)*g.camZoom + h/2
+	// Îles, flottes (les tiennes, PvE, PvP), sillages, nuages et étiquettes.
+	g.drawSeaScene(screen, isModalOpen)
 
-				size := 12.0 * g.camZoom
-
-				// Draw Square
-				col := color.RGBA{0, 200, 0, 255} // Green
-				uiFillRect(screen, float32(tx-size/2), float32(ty-size/2), float32(size), float32(size), col, vecAA)
-
-				// Optional: Name
-				if g.camZoom > 0.5 {
-					uiPrint(screen, f.Name, int(tx), int(ty)-20)
-				}
-			}
-		}
-	}
-	g.ui.PlayerMutex.RUnlock()
+	// Repère du déplacement libre (bouton « Naviguer ici »).
+	g.drawSeaNavMarker(screen)
 
 	// Draw Wind Indicator
 	g.DrawWindIndicator(screen)
@@ -307,11 +107,6 @@ func (g *Game) DrawWorldMap(screen *ebiten.Image) {
 
 	if g.ui.ShowPveConfirmModal {
 		g.DrawPveConfirmModal(screen)
-	}
-
-	// Draw Free Navigation Confirmation
-	if g.ui.ShowNavFreeConfirm {
-		g.DrawNavFreeConfirmModal(screen)
 	}
 
 	// Draw PvP Result (reuse PvE result UI)
@@ -343,73 +138,12 @@ func (g *Game) DrawWorldMap(screen *ebiten.Image) {
 	g.DrawPursuitBanner(screen)
 }
 
-// DrawStationMenu renders the fleet selection modal for stationing
-func (g *Game) DrawStationMenu(screen *ebiten.Image) {
-	w, h := float64(g.screenWidth), float64(g.screenHeight)
-	overlayColor := color.RGBA{0, 0, 0, 200}
-	uiFillRect(screen, 0, 0, float32(w), float32(h), overlayColor, false)
-
-	panelW, panelH := 400.0, 500.0
-	panelX, panelY := (w-panelW)/2, (h-panelH)/2
-
-	// Panel Background
-	draw9Slice(screen, g, panelX, panelY, panelW, panelH, 16)
-
-	uiTitle(screen, "Stationner la flotte", int(panelX)+20, int(panelY)+20)
-
-	// Close Button
-	closeBtnX, closeBtnY := panelX+panelW-40, panelY+10
-	drawCloseButton(screen, float64(closeBtnX)+float64(30)/2, float64(closeBtnY)+float64(30)/2, 15)
-
-	// List Idle Fleets
-	yOffset := panelY + 60
-	if g.player != nil && len(g.player.Islands) > 0 {
-		fleets := g.player.Islands[0].Fleets
-		available := false
-		for _, f := range fleets {
-			// Fleet List Item
-			itemColor := color.RGBA{60, 60, 60, 255}
-
-			uiFillRect(screen, float32(panelX+20), float32(yOffset), float32(panelW-40), 40, itemColor, vecAA)
-
-			state := f.State
-			if state == "" {
-				state = domain.FleetStateIdle
-			} // Default
-			if f.StationedNodeID != nil {
-				state = domain.FleetStateStationed
-			}
-
-			label := fmt.Sprintf("%s (%d ships) [%s]", f.Name, len(f.Ships), state)
-			if f.HarvestRatePerHour > 0 {
-				label += fmt.Sprintf(" +%s %s/h", formatThousands(f.HarvestRatePerHour), harvestResName(domain.ResourceType(f.StoredResource)))
-			}
-			uiPrint(screen, label, int(panelX)+30, int(yOffset)+12)
-
-			// Send Button (Only if Idle)
-			if state == domain.FleetStateIdle && len(f.Ships) > 0 {
-				btnX := panelX + panelW - 100
-				btnY := yOffset + 5
-				drawButton(screen, float64(btnX), float64(btnY), 70, 30, "Send", kindFromColor(color.RGBA{0, 150, 0, 255}))
-			} else if state == domain.FleetStateStationed {
-				// RECALL Button
-				btnX := panelX + panelW - 100
-				btnY := yOffset + 5
-				uiFillRect(screen, float32(btnX), float32(btnY), 70, 30, color.RGBA{200, 100, 0, 255}, vecAA) // Orange
-				uiPrint(screen, "RECALL", int(btnX)+10, int(btnY)+8)
-			}
-
-			yOffset += 50
-			available = true
-		}
-		if !available {
-			uiPrint(screen, "No fleets created", int(panelX)+30, int(yOffset))
-		}
-	}
-}
-
 // UpdateWorldMapLogic handles logic/simulation for the World Map screen (Always runs).
 func (g *Game) UpdateWorldMapLogic() {
+	// Mer rouverte après un moment : les flottes sont replacées directement
+	// à leur position actuelle au lieu de foncer pour la rattraper.
+	g.seaResyncIfReopened()
+
 	// 1. Load Data (Always check polling)
 	if len(g.ui.PveTargets) == 0 && !g.ui.PveTargetsBusy && g.player != nil && len(g.player.Islands) > 0 {
 		g.loadPveTargets()
@@ -641,63 +375,52 @@ func (g *Game) UpdateWorldMapInteraction() {
 	mx, my := cursorPosition()
 	fmx, fmy := float64(mx), float64(my)
 
+	// Un appui compte pour la carte seulement s'il commence sur l'eau, pas
+	// sur un bouton, une fenêtre ou le chat.
+	if isPointerJustDown() {
+		g.ui.SeaPressOnMap = !isModalOpen && !g.ui.ShowPveEngageError && !g.IsHoveringAnyButton()
+	}
+	if isModalOpen {
+		g.ui.SeaPressOnMap = false
+		g.clearSeaNavMarker()
+	}
+
 	if g.ui.ShowStationMenu {
-		// Log input consumption if clicking
-		if isMouseJustPressed(ebiten.MouseButtonLeft) {
-			// g.Log("[UI_INPUT] StationMenu consuming input")
+		if consumeEscape() {
+			g.ui.ShowStationMenu = false
+			return
 		}
-
-		// Handle Station Menu Logic
-		panelW, panelH := 400.0, 500.0
-		panelX, panelY := (w-panelW)/2, (h-panelH)/2
-		closeBtnX, closeBtnY := panelX+panelW-40, panelY+10
-
 		if isMouseJustPressed(ebiten.MouseButtonLeft) {
-			if fmx >= closeBtnX && fmx <= closeBtnX+30 && fmy >= closeBtnY && fmy <= closeBtnY+30 {
+			ccx, ccy, cr := g.stationCloseButton()
+			if math.Hypot(fmx-ccx, fmy-ccy) <= cr+4 {
 				g.ui.ShowStationMenu = false
 				return
 			}
-			// Handle Fleet Selection
-			yOffset := panelY + 60
 			if g.player != nil && len(g.player.Islands) > 0 {
-				for _, f := range g.player.Islands[0].Fleets {
-					// ... (Keep existing logic simplified/copied)
-					state := f.State
-					if state == "" {
-						state = domain.FleetStateIdle
+				for i, f := range g.player.Islands[0].Fleets {
+					bx, by, bw, bh := g.stationRowButton(i)
+					if fmx < bx || fmx > bx+bw || fmy < by || fmy > by+bh {
+						continue
 					}
-					if f.StationedNodeID != nil {
-						state = domain.FleetStateStationed
+					switch stationFleetAction(f) {
+					case "send":
+						go func(fleetID, nodeID string) {
+							if err := g.api.StationFleet(fleetID, nodeID); err != nil {
+								g.Log("Failed to station: %v", err)
+							}
+							g.loadPlayerData()
+						}(f.ID.String(), g.ui.StationMenuNodeID)
+						g.ui.ShowStationMenu = false
+					case "recall":
+						go func(fleetID string) {
+							if err := g.api.RecallFleet(fleetID); err != nil {
+								g.Log("Failed to recall: %v", err)
+							}
+							g.loadPlayerData()
+						}(f.ID.String())
+						g.ui.ShowStationMenu = false
 					}
-
-					if state == domain.FleetStateIdle && len(f.Ships) > 0 {
-						btnX := panelX + panelW - 100
-						btnY := yOffset + 5
-						if fmx >= btnX && fmx <= btnX+70 && fmy >= btnY && fmy <= btnY+30 {
-							go func(fleetID, nodeID string) {
-								err := g.api.StationFleet(fleetID, nodeID)
-								if err != nil {
-									g.Log("Failed to station: %v", err)
-								}
-							}(f.ID.String(), g.ui.StationMenuNodeID)
-							g.ui.ShowStationMenu = false
-							return
-						}
-					} else if state == domain.FleetStateStationed {
-						btnX := panelX + panelW - 100
-						btnY := yOffset + 5
-						if fmx >= btnX && fmx <= btnX+70 && fmy >= btnY && fmy <= btnY+30 {
-							go func(fleetID string) {
-								err := g.api.RecallFleet(fleetID)
-								if err != nil {
-									g.Log("Failed to recall: %v", err)
-								}
-							}(f.ID.String())
-							g.ui.ShowStationMenu = false
-							return
-						}
-					}
-					yOffset += 50
+					return
 				}
 			}
 		}
@@ -720,15 +443,8 @@ func (g *Game) UpdateWorldMapInteraction() {
 			t := &g.ui.PveTargets[i]
 			tx := (t.RealX-g.camX)*g.camZoom + w/2
 			ty := (t.RealY-g.camY)*g.camZoom + h/2
-			targetSize := 15.0 * g.camZoom
-			if targetSize < 5 {
-				targetSize = 5
-			}
-			if targetSize > 30 {
-				targetSize = 30
-			}
 
-			if fmx >= tx-targetSize/2 && fmx <= tx+targetSize/2 && fmy >= ty-targetSize/2 && fmy <= ty+targetSize/2 {
+			if g.seaShipHit(tx, ty, fmx, fmy) {
 				if g.ui.HoverPveTarget != t.ID {
 					// Log new hover (SSOT Check)
 					// g.Log("[UI_TARGET] hover name=\"%s\" id=%s", t.Name, t.ID)
@@ -772,15 +488,12 @@ func (g *Game) UpdateWorldMapInteraction() {
 			for _, target := range g.ui.PvpTargets {
 				tx := (float64(target.X)-g.camX)*g.camZoom + w/2
 				ty := (float64(target.Y)-g.camY)*g.camZoom + h/2
-				targetSize := 18.0 * g.camZoom
-				if targetSize < 8 {
-					targetSize = 8
-				}
-				if targetSize > 35 {
-					targetSize = 35
+				hit := g.seaShipHit(tx, ty, fmx, fmy)
+				if !target.IsFleet {
+					hit = g.seaIslandHit(tx, ty, fmx, fmy)
 				}
 
-				if fmx >= tx-targetSize/2 && fmx <= tx+targetSize/2 && fmy >= ty-targetSize/2 && fmy <= ty+targetSize/2 {
+				if hit {
 					newHoverPvp = target.ID
 					break
 				}
@@ -794,12 +507,12 @@ func (g *Game) UpdateWorldMapInteraction() {
 		}
 	}
 
-	// Clicks
-	if isMouseJustPressed(ebiten.MouseButtonLeft) {
-		// 1. Check Return Button Click FIRST (before blocking on UI hover)
-		w := float64(g.screenWidth)
-		btnW, btnH := 100.0, 30.0
-		btnX, btnY := w-110, 200.0
+	// Glisser la carte (clic gauche sur PC, doigt sur téléphone).
+	g.updateSeaMapDrag()
+
+	// Bouton « Retour île » : réagit dès l'appui, comme les autres boutons.
+	if isMouseJustPressed(ebiten.MouseButtonLeft) && g.recallButtonVisible() {
+		btnX, btnY, btnW, btnH := g.recallButtonRect()
 		if g.isMovingToReturn(btnX, btnY, btnW, btnH) {
 			activeFleetID := g.player.Islands[0].ActiveFleetID
 			if activeFleetID != nil {
@@ -816,11 +529,20 @@ func (g *Game) UpdateWorldMapInteraction() {
 				return
 			}
 		}
+	}
 
-		// 2. Block map clicks if hovering ANY UI button (HUD, PvP button, or Return button itself)
+	// Bouton « Naviguer ici » du repère : réagit comme un bouton.
+	if isMouseJustPressed(ebiten.MouseButtonLeft) && g.seaNavButtonHit(fmx, fmy) {
+		g.confirmNavFree()
+		return
+	}
+
+	// Clics sur la carte : au relâchement, et seulement si on n'a pas glissé.
+	if g.seaMapTap() {
 		if g.ui.ShowPveEngageError || g.IsHoveringAnyButton() {
 			return
 		}
+		g.clearSeaNavMarker()
 
 		if g.ui.HoverResourceNode != "" {
 			g.ui.ShowStationMenu = true
@@ -903,8 +625,9 @@ func (g *Game) handleNavFreeClick(fmx, fmy float64) {
 	// Determine Transition Type
 	confirmType := "retarget"
 	switch activeFleet.State {
-	case domain.FleetStateIdle:
-		confirmType = "docked"
+	case domain.FleetStateIdle, "":
+		// Flotte au port : on ne propose rien (elle sort depuis le menu Flotte).
+		return
 	case domain.FleetStateChasingPvE:
 		confirmType = "stop_chasing"
 	case domain.FleetStateTravelingToAttack, domain.FleetStateReturningFromAttack:
@@ -912,7 +635,7 @@ func (g *Game) handleNavFreeClick(fmx, fmy float64) {
 		return
 	}
 
-	g.ui.ShowNavFreeConfirm = true
+	g.ui.ShowSeaNavMarker = true
 	g.ui.NavFreeConfirmTargetX = worldX
 	g.ui.NavFreeConfirmTargetY = worldY
 	g.ui.NavFreeConfirmType = confirmType
@@ -931,7 +654,7 @@ func (g *Game) confirmNavFree() {
 	fid := activeFleetID.String()
 	tx, ty := g.ui.NavFreeConfirmTargetX, g.ui.NavFreeConfirmTargetY
 
-	g.ui.ShowNavFreeConfirm = false
+	g.clearSeaNavMarker()
 
 	go func() {
 		err := g.api.NavigateFleet(fid, tx, ty)
@@ -959,7 +682,7 @@ func (g *Game) loadPveTargets() {
 
 		newTargets, err := g.api.GetPveTargets()
 		if err != nil {
-			g.ui.PveTargetsError = err.Error()
+			g.ui.PveTargetsError = friendlyError(err)
 			// g.Log("PVE: Failed to load targets: %v", err)
 			return
 		}
@@ -1014,7 +737,7 @@ func (g *Game) loadPveTargets() {
 					dy := serverY - oldRealY
 					dist := math.Sqrt(dx*dx + dy*dy)
 
-					if dist > 300 {
+					if dist > 300 || g.seaSnapping() {
 						// Hard Snap for respawns
 						finalTargets[i].RealX = serverX
 						finalTargets[i].RealY = serverY
@@ -1142,127 +865,35 @@ func (g *Game) engagePveTarget(targetID string) {
 
 // DrawPveConfirmModal renders the PvE chase confirmation dialog
 func (g *Game) DrawPveConfirmModal(screen *ebiten.Image) {
-	w, h := float64(g.screenWidth), float64(g.screenHeight)
-	overlayColor := color.RGBA{0, 0, 0, 200}
-	uiFillRect(screen, 0, 0, float32(w), float32(h), overlayColor, false)
+	panelW, panelH := 460.0, 270.0
+	panelX, panelY := g.seaWindow(screen, panelW, panelH, "Confirmer l'attaque")
 
-	panelW, panelH := 450.0, 250.0
-	panelX, panelY := (w-panelW)/2, (h-panelH)/2
+	drawLabel(screen, g.ui.PveConfirmTargetName, panelX+24, panelY+66, 17, true, themeText)
+	drawLabel(screen, fmt.Sprintf("Niveau %d", g.ui.PveConfirmTier), panelX+24, panelY+92, 13, false, themeMuted)
+	seaWrap(screen, fmt.Sprintf("Ta flotte « %s » va prendre la cible en chasse et l'attaquer dès qu'elle l'aura rattrapée.", g.ui.PveConfirmFleetName), panelX+24, panelY+122, panelW-48, 14, themeText)
 
-	// Draw Panel
-	draw9Slice(screen, g, panelX, panelY, panelW, panelH, 16)
+	btnW, btnH := 140.0, 42.0
+	cancelX, cancelY := panelX+40, panelY+panelH-62
+	confirmX, confirmY := panelX+panelW-40-btnW, cancelY
+	drawButton(screen, cancelX, cancelY, btnW, btnH, "Annuler", btnSecondary)
+	drawButton(screen, confirmX, confirmY, btnW, btnH, "Attaquer", btnDanger)
 
-	// Title
-	uiTitle(screen, "Confirmer l'attaque", int(panelX)+20, int(panelY)+20)
-
-	// Content
-	msg1 := fmt.Sprintf("Lancer l'attaque contre %s (Niveau %d)", g.ui.PveConfirmTargetName, g.ui.PveConfirmTier)
-	msg2 := fmt.Sprintf("avec la flotte %s ?", g.ui.PveConfirmFleetName)
-
-	uiPrint(screen, msg1, int(panelX)+30, int(panelY)+70)
-	uiPrint(screen, msg2, int(panelX)+30, int(panelY)+90)
-
-	// Infos
-	uiPrint(screen, "La flotte poursuivra sa cible jusqu'à l'engagement.", int(panelX)+30, int(panelY)+120)
-
-	// Inputs
-	mx, my := cursorPosition()
-	fmx, fmy := float64(mx), float64(my)
-
-	// Buttons
-	btnW, btnH := 120.0, 40.0
-
-	// Cancel (Red)
-	cancelX, cancelY := panelX+50, panelY+panelH-60
-	cancelCol := color.RGBA{180, 50, 50, 255}
-	if fmx >= cancelX && fmx <= cancelX+btnW && fmy >= cancelY && fmy <= cancelY+btnH {
-		cancelCol = color.RGBA{220, 70, 70, 255}
-		if isMouseJustPressed(ebiten.MouseButtonLeft) {
-			g.ui.ShowPveConfirmModal = false
-			if g.seaDMS != nil {
-				g.seaDMS.SetMode(DMSCalm, "pve_cancel")
-			}
-			return
-		}
+	if !isMouseJustPressed(ebiten.MouseButtonLeft) {
+		return
 	}
-	drawButton(screen, float64(cancelX), float64(cancelY), float64(btnW), float64(btnH), "Annuler", kindFromColor(cancelCol))
-
-	// Confirm (Green)
-	confirmX, confirmY := panelX+panelW-50-btnW, panelY+panelH-60
-	confirmCol := color.RGBA{50, 150, 50, 255}
-	if fmx >= confirmX && fmx <= confirmX+btnW && fmy >= confirmY && fmy <= confirmY+btnH {
-		confirmCol = color.RGBA{70, 200, 70, 255}
-		if isMouseJustPressed(ebiten.MouseButtonLeft) {
-			// Execute Chase
-			g.confirmPveChase()
-			g.ui.ShowPveConfirmModal = false
-			return
+	if isHovered(cancelX, cancelY, btnW, btnH) {
+		g.ui.ShowPveConfirmModal = false
+		if g.seaDMS != nil {
+			g.seaDMS.SetMode(DMSCalm, "pve_cancel")
 		}
+		return
 	}
-	drawButton(screen, float64(confirmX), float64(confirmY), float64(btnW), float64(btnH), "Confirmer", kindFromColor(confirmCol))
+	if isHovered(confirmX, confirmY, btnW, btnH) {
+		g.confirmPveChase()
+		g.ui.ShowPveConfirmModal = false
+	}
 }
 
-// DrawNavFreeConfirmModal renders the Free Navigation confirmation dialog
-func (g *Game) DrawNavFreeConfirmModal(screen *ebiten.Image) {
-	w, h := float64(g.screenWidth), float64(g.screenHeight)
-	panelW, panelH := 450.0, 200.0
-	px, py := (w-panelW)/2, (h-panelH)/2
-
-	// Semi-transparent overlay
-	overlay := ebiten.NewImage(int(w), int(h))
-	overlay.Fill(color.RGBA{0, 0, 0, 180})
-	screen.DrawImage(overlay, nil)
-
-	// Panel Background
-	ebitenutil.DrawRect(screen, px, py, panelW, panelH, color.RGBA{20, 30, 45, 255})
-	ebitenutil.DrawRect(screen, px+2, py+2, panelW-4, panelH-4, color.RGBA{40, 50, 70, 255})
-
-	// Title based on type
-	title := "Navigation Libre"
-	msg := "Voulez-vous mettre le cap ?"
-	switch g.ui.NavFreeConfirmType {
-	case "docked":
-		title = "Départ en Mer"
-		msg = "Souhaitez-vous passer en navigation libre ?"
-	case "retarget":
-		title = "Changement de Cap"
-		msg = "Souhaitez-vous changer de destination ?"
-	case "stop_chasing":
-		title = "Abandon de Poursuite"
-		msg = "Souhaitez-vous abandonner la cible pour ce nouveau cap ?"
-	}
-
-	uiPrint(screen, title, int(px+20), int(py+20))
-	uiPrint(screen, msg, int(px+20), int(py+60))
-	uiPrint(screen, fmt.Sprintf("Coordonnées : (%d, %d)", g.ui.NavFreeConfirmTargetX, g.ui.NavFreeConfirmTargetY), int(px+20), int(py+90))
-
-	// Buttons
-	btnW, btnH := 120.0, 40.0
-
-	// CONFIRM
-	confX, confY := px+panelW/2-btnW-20, py+panelH-60
-	confColor := color.RGBA{50, 150, 50, 255}
-	ebitenutil.DrawRect(screen, confX, confY, btnW, btnH, confColor)
-	uiPrint(screen, "CONFIRMER", int(confX+25), int(confY+12))
-
-	// CANCEL
-	canX, canY := px+panelW/2+20, py+panelH-60
-	canColor := color.RGBA{150, 50, 50, 255}
-	ebitenutil.DrawRect(screen, canX, canY, btnW, btnH, canColor)
-	uiPrint(screen, "ANNULER", int(canX+35), int(canY+12))
-
-	// Click Handling
-	if isMouseJustPressed(ebiten.MouseButtonLeft) {
-		mx, my := cursorPosition()
-		fmx, fmy := float64(mx), float64(my)
-
-		if fmx >= confX && fmx <= confX+btnW && fmy >= confY && fmy <= confY+btnH {
-			g.confirmNavFree()
-		} else if fmx >= canX && fmx <= canX+btnW && fmy >= canY && fmy <= canY+btnH {
-			g.ui.ShowNavFreeConfirm = false
-		}
-	}
-}
 func (g *Game) confirmPveChase() {
 	g.Log("[UI_PVE] send /pve/attack target_id=%s fleet_id=%s", g.ui.PveConfirmTargetID, g.ui.PveConfirmFleetID)
 
@@ -1280,7 +911,7 @@ func (g *Game) confirmPveChase() {
 				g.ui.PveTargets = nil
 				g.loadPveTargets()
 			} else {
-				g.ui.PveEngageError = err.Error()
+				g.ui.PveEngageError = friendlyError(err)
 				g.ui.ShowPveEngageError = true
 			}
 			return
@@ -1381,7 +1012,7 @@ func (g *Game) engagePvpTarget(targetID string) {
 		// Send fleet to attack (travel system)
 		travelTime, distance, err := g.api.SendPvpAttack(fleetID.String(), targetID)
 		if err != nil {
-			g.ui.PveEngageError = err.Error()
+			g.ui.PveEngageError = friendlyError(err)
 			g.ui.ShowPveEngageError = true
 			g.Log("[PVP] engage failed err=%v", err)
 			return
@@ -1402,70 +1033,6 @@ func (g *Game) loadWeather() {
 			g.ui.WindNextChange = next
 		}
 	}()
-}
-
-// DrawWindIndicator draws the compass arrow
-func (g *Game) DrawWindIndicator(screen *ebiten.Image) {
-	centerX := float64(g.screenWidth) - 60
-	centerY := 120.0
-	radius := 40.0
-
-	// Draw Circle Background
-	vector.DrawFilledCircle(screen, float32(centerX), float32(centerY), float32(radius), color.RGBA{0, 0, 0, 150}, vecAA)
-	vector.StrokeCircle(screen, float32(centerX), float32(centerY), float32(radius), 2, color.White, vecAA)
-
-	// Calculate Arrow Tip
-	// Wind Direction 0 = East? North?
-	// Usually 0=North, 90=East.
-	// Math: Cos=X, Sin=Y logic uses 0=East (Right), 90=South (Down) in screen coords?
-	// Let's assume standard Math: 0=Right, 90=Down (screen Y+).
-	// If server generates 0-360 random:
-	rad := g.ui.WindDirection * (math.Pi / 180.0)
-
-	tipX := centerX + math.Cos(rad)*radius*0.8
-	tipY := centerY + math.Sin(rad)*radius*0.8
-
-	// Draw Line
-	vector.StrokeLine(screen, float32(centerX), float32(centerY), float32(tipX), float32(tipY), 3, color.RGBA{100, 200, 255, 255}, vecAA)
-
-	// Label
-	uiPrint(screen, fmt.Sprintf("WIND %.0f", g.ui.WindDirection), int(centerX)-20, int(centerY)+45)
-}
-
-// DrawRecallButton draws a "Retour à l'île" button below the wind indicator
-func (g *Game) DrawRecallButton(screen *ebiten.Image) {
-	if g.player == nil || len(g.player.Islands) == 0 {
-		return
-	}
-	activeFleetID := g.player.Islands[0].ActiveFleetID
-	if activeFleetID == nil {
-		return
-	}
-
-	// Find active fleet to check if it's already home/idle
-	var activeFleet *domain.Fleet
-	for i := range g.player.Islands[0].Fleets {
-		if g.player.Islands[0].Fleets[i].ID == *activeFleetID {
-			activeFleet = &g.player.Islands[0].Fleets[i]
-			break
-		}
-	}
-
-	if activeFleet == nil || activeFleet.State == domain.FleetStateIdle || activeFleet.State == domain.FleetStateReturning || activeFleet.State == domain.FleetStateReturningFromAttack {
-		return
-	}
-
-	w := float64(g.screenWidth)
-	btnW, btnH := 100.0, 30.0
-	btnX, btnY := w-110, 200.0 // Below Wind Indicator (centerY=120 + radius=40 + margin)
-
-	// Draw Button
-	col := color.RGBA{40, 60, 90, 200}
-	if g.isMovingToReturn(btnX, btnY, btnW, btnH) {
-		col = color.RGBA{60, 90, 130, 255}
-	}
-	ebitenutil.DrawRect(screen, btnX, btnY, btnW, btnH, col)
-	uiPrint(screen, "RETOUR ILE", int(btnX+15), int(btnY+8))
 }
 
 func (g *Game) isMovingToReturn(x, y, w, h float64) bool {
@@ -1490,7 +1057,7 @@ func (g *Game) loadResourceNodes() {
 
 		nodes, err := g.api.GetResourceNodes()
 		if err != nil {
-			g.ui.ResourceNodesError = err.Error()
+			g.ui.ResourceNodesError = friendlyError(err)
 			g.Log("Failed to load resource nodes: %v", err)
 			return
 		}
@@ -1617,7 +1184,7 @@ func (g *Game) loadPlayerData() {
 							}
 						}
 
-						if os.RealX != 0 || os.RealY != 0 {
+						if (os.RealX != 0 || os.RealY != 0) && !g.seaSnapping() {
 							ns.RealX = os.RealX
 							ns.RealY = os.RealY
 						} else {

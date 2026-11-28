@@ -3,11 +3,13 @@ package client
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	neturl "net/url"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 
@@ -31,6 +33,47 @@ type ErrRequirementsNotMet struct {
 
 func (e *ErrRequirementsNotMet) Error() string {
 	return e.Title
+}
+
+// serverError transforme un refus du serveur en message lisible par le
+// joueur : la phrase envoyée par le serveur ({"error": "..."}), sans code
+// HTTP ni détail technique. body peut être nil (il est alors lu ici).
+func serverError(resp *http.Response, body []byte) error {
+	if body == nil {
+		body, _ = io.ReadAll(resp.Body)
+	}
+	var e struct {
+		Error        string               `json:"error"`
+		Message      string               `json:"message"`
+		Title        string               `json:"title"`
+		Subtitle     string               `json:"subtitle"`
+		Requirements []domain.Requirement `json:"requirements"`
+	}
+	if json.Unmarshal(body, &e) == nil {
+		if len(e.Requirements) > 0 {
+			// Prérequis manquants : le serveur envoie la liste complète.
+			title := e.Title
+			if title == "" {
+				title = "Prérequis manquants"
+			}
+			return &ErrRequirementsNotMet{Title: title, Subtitle: e.Subtitle, Requirements: e.Requirements}
+		}
+		if e.Error != "" {
+			return fmt.Errorf("%s", e.Error)
+		}
+		if e.Message != "" {
+			return fmt.Errorf("%s", e.Message)
+		}
+	}
+	switch {
+	case resp.StatusCode == http.StatusUnauthorized:
+		return fmt.Errorf("session expirée, veuillez vous reconnecter")
+	case resp.StatusCode == http.StatusTooManyRequests:
+		return fmt.Errorf("trop de demandes, attends un instant")
+	case resp.StatusCode >= 500:
+		return fmt.Errorf("le serveur a rencontré un problème, réessaie dans un instant")
+	}
+	return fmt.Errorf("action refusée par le serveur")
 }
 
 func NewAPIClient(baseURL string) *APIClient {
@@ -116,7 +159,7 @@ func accountError(resp *http.Response) error {
 		if resp.StatusCode == http.StatusUnauthorized {
 			return fmt.Errorf("pseudo ou mot de passe incorrect")
 		}
-		return fmt.Errorf("le serveur a refusé (%s)", resp.Status)
+		return fmt.Errorf("le serveur a refusé la demande, réessaie")
 	}
 	return fmt.Errorf("%s", e.Error)
 }
@@ -129,10 +172,13 @@ type LoginResponse struct {
 	Token    string    `json:"token,omitempty"` // Auth token for Bearer authentication
 }
 
-func (c *APIClient) Login(username, password string) (*LoginResponse, error) {
-	reqBody, _ := json.Marshal(map[string]string{
+// Login se connecte avec pseudo et mot de passe. remember demande au serveur
+// un jeton de 30 jours (case « Se souvenir de moi »).
+func (c *APIClient) Login(username, password string, remember bool) (*LoginResponse, error) {
+	reqBody, _ := json.Marshal(map[string]any{
 		"username": username,
 		"password": password,
+		"remember": remember,
 	})
 
 	resp, err := http.Post(c.BaseURL+"/login", "application/json", bytes.NewBuffer(reqBody))
@@ -156,6 +202,41 @@ func (c *APIClient) Login(username, password string) (*LoginResponse, error) {
 	return &res, nil
 }
 
+// ResumeSession se reconnecte avec un jeton gardé par « Se souvenir de moi »,
+// sans mot de passe. Le serveur renvoie un jeton neuf de 30 jours.
+func (c *APIClient) ResumeSession(token string) (*LoginResponse, error) {
+	c.Token = token
+	resp, err := c.doAuthorizedRequest(http.MethodPost, "/session/resume", nil)
+	if err != nil {
+		c.Token = ""
+		return nil, c.unreachable(err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		c.Token = ""
+		if resp.StatusCode == http.StatusUnauthorized {
+			return nil, ErrSessionExpired
+		}
+		return nil, accountError(resp)
+	}
+
+	var res LoginResponse
+	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
+		c.Token = ""
+		return nil, err
+	}
+
+	c.PlayerID = res.PlayerID
+	c.IslandID = res.IslandID
+	c.Token = res.Token
+	return &res, nil
+}
+
+// ErrSessionExpired : le jeton mémorisé n'est plus valable (plus de 30 jours
+// sans jouer, ou clé du serveur changée). Il faut retaper son mot de passe.
+var ErrSessionExpired = errors.New("session expirée, retape ton mot de passe")
+
 func (c *APIClient) GetStatus() (*domain.Player, error) {
 	// Le serveur reconnaît le joueur grâce au jeton de connexion (plus de player_id dans l'URL).
 	resp, err := c.doAuthorizedRequest("GET", "/status", nil)
@@ -165,7 +246,7 @@ func (c *APIClient) GetStatus() (*domain.Player, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("status failed: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	// The server returns a StatusResponse wrapper { player, islands, captains }
@@ -210,7 +291,7 @@ func (c *APIClient) SendChat(message string) error {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("chat send failed: %s", string(body))
+		return serverError(resp, body)
 	}
 	return nil
 }
@@ -230,7 +311,7 @@ func (c *APIClient) FetchChat(since time.Time) ([]domain.ChatMessage, error) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("chat fetch failed: %s", string(body))
+		return nil, serverError(resp, body)
 	}
 	var out struct {
 		Messages   []domain.ChatMessage `json:"messages"`
@@ -262,7 +343,7 @@ func (c *APIClient) FetchChatBefore(before time.Time, limit int) ([]domain.ChatM
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		return nil, "", fmt.Errorf("chat fetch failed: %s", string(body))
+		return nil, "", serverError(resp, body)
 	}
 	var out struct {
 		Messages   []domain.ChatMessage `json:"messages"`
@@ -290,20 +371,10 @@ func (c *APIClient) Build(buildingType string, x, y float64) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusUnauthorized {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", string(body))
+		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
 	if resp.StatusCode != http.StatusOK {
-		// Try to parse error message from JSON response
-		body, _ := io.ReadAll(resp.Body)
-		var errorResp struct {
-			Error string `json:"error"`
-		}
-		if err := json.Unmarshal(body, &errorResp); err == nil && errorResp.Error != "" {
-			return fmt.Errorf("%s", errorResp.Error)
-		}
-		// Fallback to generic error if JSON parsing fails
-		return fmt.Errorf("construction impossible: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 	return nil
 }
@@ -320,11 +391,10 @@ func (c *APIClient) ResetProgress() error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusUnauthorized {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", string(body))
+		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("reset failed: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 	return nil
 }
@@ -342,12 +412,11 @@ func (c *APIClient) Upgrade(playerID, buildingID string) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusUnauthorized {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", string(body))
+		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("upgrade failed: %s - %s", resp.Status, string(body))
+		return serverError(resp, body)
 	}
 	return nil
 }
@@ -364,11 +433,10 @@ func (c *APIClient) AddResources() error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusUnauthorized {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", string(body))
+		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("add resources failed: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 	return nil
 }
@@ -390,7 +458,7 @@ func (c *APIClient) StartResearch(techID string) error {
 		}
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
-			return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", errRes.Error)
+			return fmt.Errorf("session expirée, veuillez vous reconnecter")
 		}
 		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
@@ -400,9 +468,9 @@ func (c *APIClient) StartResearch(techID string) error {
 		}
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
-			return fmt.Errorf("research failed: %s", errRes.Error)
+			return fmt.Errorf("%s", errRes.Error)
 		}
-		return fmt.Errorf("research failed: %s - %s", resp.Status, string(bodyBytes))
+		return serverError(resp, bodyBytes)
 	}
 	return nil
 }
@@ -422,12 +490,11 @@ func (c *APIClient) BuildShip(shipType string) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusUnauthorized {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", string(body))
+		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("ship build failed: %s - %s", resp.Status, string(body))
+		return serverError(resp, body)
 	}
 	return nil
 }
@@ -452,7 +519,7 @@ func (c *APIClient) AddShipToFleet(fleetID, shipID uuid.UUID) error {
 		}
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
-			return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", errRes.Error)
+			return fmt.Errorf("session expirée, veuillez vous reconnecter")
 		}
 		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
@@ -464,7 +531,7 @@ func (c *APIClient) AddShipToFleet(fleetID, shipID uuid.UUID) error {
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return fmt.Errorf("%s", errRes.Error)
 		}
-		return fmt.Errorf("échec assignation: %s - %s", resp.Status, string(bodyBytes))
+		return serverError(resp, bodyBytes)
 	}
 	return nil
 }
@@ -496,6 +563,9 @@ type Captain struct {
 	NavalSpeedBonusPct         float64 `json:"naval_speed_bonus_pct,omitempty"`
 	NavalDamageReductionPct    float64 `json:"naval_damage_reduction_pct,omitempty"`
 	RumConsumptionReductionPct float64 `json:"rum_consumption_reduction_pct,omitempty"`
+	// Talent en français (valeurs du niveau actuel) et XP du niveau suivant
+	EffectLines []string `json:"effect_lines,omitempty"`
+	NextLevelXP int      `json:"next_level_xp"`
 	// UI Convenience fields (from server)
 	Shards       int  `json:"shards"`
 	NextStarCost int  `json:"next_star_cost"`
@@ -515,7 +585,7 @@ func (c *APIClient) GetCaptains() ([]Captain, error) {
 		}
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
-			return nil, fmt.Errorf("session expirée, veuillez vous reconnecter: %s", errRes.Error)
+			return nil, fmt.Errorf("session expirée, veuillez vous reconnecter")
 		}
 		return nil, fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
@@ -528,13 +598,24 @@ func (c *APIClient) GetCaptains() ([]Captain, error) {
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return nil, fmt.Errorf("%s", errRes.Error)
 		}
-		return nil, fmt.Errorf("échec récupération capitaines: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var captains []Captain
 	if err := json.NewDecoder(resp.Body).Decode(&captains); err != nil {
 		return nil, fmt.Errorf("erreur parsing capitaines: %v", err)
 	}
+	// Les plus rares d'abord (UL, légendaires...), puis par niveau et par nom.
+	sort.SliceStable(captains, func(i, j int) bool {
+		ri, rj := captainRarityRank(captains[i].Rarity), captainRarityRank(captains[j].Rarity)
+		if ri != rj {
+			return ri > rj
+		}
+		if captains[i].Level != captains[j].Level {
+			return captains[i].Level > captains[j].Level
+		}
+		return captains[i].Name < captains[j].Name
+	})
 
 	return captains, nil
 }
@@ -557,7 +638,7 @@ func (c *APIClient) AssignCaptain(captainID, shipID string) error {
 		}
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
-			return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", errRes.Error)
+			return fmt.Errorf("session expirée, veuillez vous reconnecter")
 		}
 		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
@@ -570,7 +651,7 @@ func (c *APIClient) AssignCaptain(captainID, shipID string) error {
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return fmt.Errorf("%s", errRes.Error)
 		}
-		return fmt.Errorf("échec assignation capitaine: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 
 	return nil
@@ -593,7 +674,7 @@ func (c *APIClient) UnassignCaptain(captainID string) error {
 		}
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
-			return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", errRes.Error)
+			return fmt.Errorf("session expirée, veuillez vous reconnecter")
 		}
 		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
@@ -606,7 +687,7 @@ func (c *APIClient) UnassignCaptain(captainID string) error {
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return fmt.Errorf("%s", errRes.Error)
 		}
-		return fmt.Errorf("échec retrait capitaine: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 
 	return nil
@@ -624,11 +705,10 @@ func (c *APIClient) DevAddResources(amount float64) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", string(body))
+		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("failed: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 	return nil
 }
@@ -641,11 +721,10 @@ func (c *APIClient) DevFinishBuilding() error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", string(body))
+		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("failed: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 	return nil
 }
@@ -658,11 +737,10 @@ func (c *APIClient) DevFinishResearch() error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", string(body))
+		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("failed: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 	return nil
 }
@@ -675,11 +753,10 @@ func (c *APIClient) DevFinishShip() error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", string(body))
+		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("failed: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 	return nil
 }
@@ -695,11 +772,10 @@ func (c *APIClient) DevTimeSkip(hours int) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", string(body))
+		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("failed: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 	return nil
 }
@@ -727,7 +803,7 @@ func (c *APIClient) SimulateEngagement(fleetAID, fleetBID string) (*domain.Engag
 		}
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
-			return nil, fmt.Errorf("session expirée, veuillez vous reconnecter: %s", errRes.Error)
+			return nil, fmt.Errorf("session expirée, veuillez vous reconnecter")
 		}
 		return nil, fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
@@ -756,7 +832,7 @@ func (c *APIClient) SimulateEngagement(fleetAID, fleetBID string) (*domain.Engag
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return nil, fmt.Errorf("%s", errRes.Error)
 		}
-		return nil, fmt.Errorf("échec simulation engagement: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var result domain.EngagementResult
@@ -775,6 +851,7 @@ type SummonResult struct {
 	IsDuplicate   bool            `json:"is_duplicate"`
 	ShardsGranted int             `json:"shards_granted,omitempty"`
 	Captain       *domain.Captain `json:"captain,omitempty"`
+	EffectLines   []string        `json:"effect_lines,omitempty"`
 }
 
 // SummonCaptainResponse represents the response from summon endpoint (supports x1 and x10)
@@ -811,7 +888,7 @@ func (c *APIClient) SummonCaptain(count int) (*SummonCaptainResponse, error) {
 		}
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
-			return nil, fmt.Errorf("session expirée, veuillez vous reconnecter: %s", errRes.Error)
+			return nil, fmt.Errorf("session expirée, veuillez vous reconnecter")
 		}
 		return nil, fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
@@ -824,7 +901,7 @@ func (c *APIClient) SummonCaptain(count int) (*SummonCaptainResponse, error) {
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return nil, fmt.Errorf("%s", errRes.Error)
 		}
-		return nil, fmt.Errorf("échec recrutement: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var result SummonCaptainResponse
@@ -847,8 +924,7 @@ func (c *APIClient) GrantTickets(amount int) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusUnauthorized {
-		body, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", string(body))
+		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
 
 	if resp.StatusCode != http.StatusOK {
@@ -859,7 +935,7 @@ func (c *APIClient) GrantTickets(amount int) error {
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return fmt.Errorf("%s", errRes.Error)
 		}
-		return fmt.Errorf("échec attribution tickets: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 
 	return nil
@@ -882,7 +958,7 @@ func (c *APIClient) UpgradeCaptainStars(captainID uuid.UUID) error {
 		}
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
-			return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", errRes.Error)
+			return fmt.Errorf("session expirée, veuillez vous reconnecter")
 		}
 		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
@@ -895,7 +971,7 @@ func (c *APIClient) UpgradeCaptainStars(captainID uuid.UUID) error {
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return fmt.Errorf("%s", errRes.Error)
 		}
-		return fmt.Errorf("échec amélioration: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 
 	return nil
@@ -928,7 +1004,7 @@ func (c *APIClient) ExchangeShards(rarity string, count int) (*ExchangeShardsRes
 		}
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
-			return nil, fmt.Errorf("session expirée, veuillez vous reconnecter: %s", errRes.Error)
+			return nil, fmt.Errorf("session expirée, veuillez vous reconnecter")
 		}
 		return nil, fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
@@ -941,7 +1017,7 @@ func (c *APIClient) ExchangeShards(rarity string, count int) (*ExchangeShardsRes
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return nil, fmt.Errorf("%s", errRes.Error)
 		}
-		return nil, fmt.Errorf("échec échange: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var result ExchangeShardsResponse
@@ -972,7 +1048,7 @@ func (c *APIClient) SetShipCrew(shipID string, warriors, archers, gunners int) e
 		}
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
-			return fmt.Errorf("session expirée, veuillez vous reconnecter: %s", errRes.Error)
+			return fmt.Errorf("session expirée, veuillez vous reconnecter")
 		}
 		return fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
@@ -985,7 +1061,7 @@ func (c *APIClient) SetShipCrew(shipID string, warriors, archers, gunners int) e
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return fmt.Errorf("%s", errRes.Error)
 		}
-		return fmt.Errorf("échec mise à jour équipage: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 
 	return nil
@@ -1007,7 +1083,7 @@ func (c *APIClient) GetPveTargets() ([]domain.PveTarget, error) {
 		}
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
-			return nil, fmt.Errorf("session expirée, veuillez vous reconnecter: %s", errRes.Error)
+			return nil, fmt.Errorf("session expirée, veuillez vous reconnecter")
 		}
 		return nil, fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
@@ -1020,7 +1096,7 @@ func (c *APIClient) GetPveTargets() ([]domain.PveTarget, error) {
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return nil, fmt.Errorf("%s", errRes.Error)
 		}
-		return nil, fmt.Errorf("échec récupération cibles PVE: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var response struct {
@@ -1056,7 +1132,7 @@ func (c *APIClient) EngagePve(fleetID uuid.UUID, targetID string, seed *int64) (
 		}
 		bodyBytes, _ := io.ReadAll(resp.Body)
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
-			return nil, fmt.Errorf("session expirée, veuillez vous reconnecter: %s", errRes.Error)
+			return nil, fmt.Errorf("session expirée, veuillez vous reconnecter")
 		}
 		return nil, fmt.Errorf("session expirée, veuillez vous reconnecter")
 	}
@@ -1080,7 +1156,7 @@ func (c *APIClient) EngagePve(fleetID uuid.UUID, targetID string, seed *int64) (
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return nil, fmt.Errorf("%s", errRes.Error)
 		}
-		return nil, fmt.Errorf("échec engagement PVE: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var response struct {
@@ -1122,7 +1198,7 @@ func (c *APIClient) AssignCrew(shipID uuid.UUID, warriors, archers, gunners int)
 			if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 				return fmt.Errorf("%s: %s", unitType, errRes.Error)
 			}
-			return fmt.Errorf("échec assignation %s: %s", unitType, resp.Status)
+			return serverError(resp, bodyBytes)
 		}
 	}
 	return nil
@@ -1157,7 +1233,7 @@ func (c *APIClient) UnassignCrew(shipID uuid.UUID, warriors, archers, gunners in
 			if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 				return fmt.Errorf("%s: %s", unitType, errRes.Error)
 			}
-			return fmt.Errorf("échec retrait %s: %s", unitType, resp.Status)
+			return serverError(resp, bodyBytes)
 		}
 	}
 	return nil
@@ -1188,7 +1264,7 @@ func (c *APIClient) MilitiaRecruit(islandID uuid.UUID, warriors, archers, gunner
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return nil, fmt.Errorf("%s", errRes.Error)
 		}
-		return nil, fmt.Errorf("échec recrutement: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var res RecruitResponse
@@ -1217,7 +1293,7 @@ func (c *APIClient) StationFleet(fleetID string, nodeID string) error {
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return fmt.Errorf("%s", errRes.Error)
 		}
-		return fmt.Errorf("station fleet failed: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 	return nil
 }
@@ -1240,7 +1316,7 @@ func (c *APIClient) RecallFleet(fleetID string) error {
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return fmt.Errorf("%s", errRes.Error)
 		}
-		return fmt.Errorf("recall fleet failed: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 	return nil
 }
@@ -1267,7 +1343,7 @@ func (c *APIClient) NavigateFleet(fleetID string, x, y int) error {
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return fmt.Errorf("%s", errRes.Error)
 		}
-		return fmt.Errorf("navigation failed: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 	return nil
 }
@@ -1280,7 +1356,7 @@ func (c *APIClient) GetWeather() (float64, time.Time, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return 0, time.Time{}, fmt.Errorf("weather failed: %s", resp.Status)
+		return 0, time.Time{}, serverError(resp, nil)
 	}
 
 	var res struct {
@@ -1302,7 +1378,7 @@ func (c *APIClient) GetResourceNodes() ([]domain.ResourceNode, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("get resource nodes failed: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var res struct {
@@ -1322,7 +1398,7 @@ func (c *APIClient) GetPvpTargets() ([]domain.PveTarget, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("pvp targets failed: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var res struct {
@@ -1335,8 +1411,25 @@ func (c *APIClient) GetPvpTargets() ([]domain.PveTarget, error) {
 	return res.Targets, nil
 }
 
+// SetActiveFleet choisit la flotte active de l'île (défense PvP, PvE par défaut).
 func (c *APIClient) SetActiveFleet(fleetID uuid.UUID) error {
-	return fmt.Errorf("not implemented")
+	reqBody, _ := json.Marshal(map[string]string{"fleet_id": fleetID.String()})
+	resp, err := c.doAuthorizedRequest("POST", "/fleets/set-active", bytes.NewBuffer(reqBody))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		var errRes struct {
+			Error string `json:"error"`
+		}
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
+			return fmt.Errorf("%s", errRes.Error)
+		}
+		return serverError(resp, nil)
+	}
+	return nil
 }
 
 func (c *APIClient) DevGrantCaptain(playerID uuid.UUID, templateID string) error {
@@ -1388,7 +1481,7 @@ func (c *APIClient) TransferToFleet(fleetID uuid.UUID, resource domain.ResourceT
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return nil, fmt.Errorf("%s", errRes.Error)
 		}
-		return nil, fmt.Errorf("transfer failed: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var res CargoTransferResponse
@@ -1426,7 +1519,7 @@ func (c *APIClient) TransferToIsland(fleetID uuid.UUID, resource domain.Resource
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return nil, fmt.Errorf("%s", errRes.Error)
 		}
-		return nil, fmt.Errorf("transfer failed: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var res CargoTransferResponse
@@ -1458,7 +1551,7 @@ func (c *APIClient) StartIntercept(attackerFleetID, targetFleetID string) error 
 		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
 			return fmt.Errorf("%s", errRes.Error)
 		}
-		return fmt.Errorf("intercept failed: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 	return nil
 }
@@ -1476,7 +1569,7 @@ func (c *APIClient) AbortIntercept(fleetID string) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("abort failed: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 	return nil
 }
@@ -1490,21 +1583,21 @@ type PlayerSummary struct {
 }
 
 type GuildInfo struct {
-	ID          uuid.UUID      `json:"id"`
-	Name        string         `json:"name"`
-	OwnerID     uuid.UUID      `json:"owner_id"`
+	ID          uuid.UUID       `json:"id"`
+	Name        string          `json:"name"`
+	OwnerID     uuid.UUID       `json:"owner_id"`
 	Members     []PlayerSummary `json:"members"`
-	MemberCount int            `json:"member_count"`
-	CreatedAt   time.Time      `json:"created_at"`
+	MemberCount int             `json:"member_count"`
+	CreatedAt   time.Time       `json:"created_at"`
 }
 
 type LeaderboardEntry struct {
-	Rank     int       `json:"rank"`
-	ID       uuid.UUID `json:"id"`
-	Name     string    `json:"name"`
-	Reputation int    `json:"reputation"`
-	Members  int       `json:"members,omitempty"`
-	Username string    `json:"username,omitempty"`
+	Rank       int       `json:"rank"`
+	ID         uuid.UUID `json:"id"`
+	Name       string    `json:"name"`
+	Reputation int       `json:"reputation"`
+	Members    int       `json:"members,omitempty"`
+	Username   string    `json:"username,omitempty"`
 }
 
 // SearchFriends searches for players by username
@@ -1518,7 +1611,7 @@ func (c *APIClient) SearchFriends(query string) ([]PlayerSummary, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("search failed: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var result []PlayerSummary
@@ -1546,7 +1639,7 @@ func (c *APIClient) AddFriend(friendID uuid.UUID) error {
 		if err := json.NewDecoder(resp.Body).Decode(&errRes); err == nil && errRes.Error != "" {
 			return fmt.Errorf("%s", errRes.Error)
 		}
-		return fmt.Errorf("add friend failed: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 
 	return nil
@@ -1563,7 +1656,7 @@ func (c *APIClient) RemoveFriend(friendID uuid.UUID) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("remove friend failed: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 
 	return nil
@@ -1578,7 +1671,7 @@ func (c *APIClient) ListFriends() ([]PlayerSummary, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("list friends failed: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var result []PlayerSummary
@@ -1606,7 +1699,7 @@ func (c *APIClient) CreateGuild(name string) (*GuildInfo, error) {
 		if err := json.NewDecoder(resp.Body).Decode(&errRes); err == nil && errRes.Error != "" {
 			return nil, fmt.Errorf("%s", errRes.Error)
 		}
-		return nil, fmt.Errorf("create guild failed: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var result GuildInfo
@@ -1632,7 +1725,7 @@ func (c *APIClient) GetGuild() (*GuildInfo, error) {
 		if err := json.NewDecoder(resp.Body).Decode(&errRes); err == nil && errRes.Error != "" {
 			return nil, fmt.Errorf("%s", errRes.Error)
 		}
-		return nil, fmt.Errorf("get guild failed: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var result GuildInfo
@@ -1658,7 +1751,7 @@ func (c *APIClient) LeaveGuild() error {
 		if err := json.NewDecoder(resp.Body).Decode(&errRes); err == nil && errRes.Error != "" {
 			return fmt.Errorf("%s", errRes.Error)
 		}
-		return fmt.Errorf("leave guild failed: %s", resp.Status)
+		return serverError(resp, nil)
 	}
 
 	return nil
@@ -1673,7 +1766,7 @@ func (c *APIClient) GetLeaderboardPlayers() ([]LeaderboardEntry, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("get leaderboard failed: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var result []LeaderboardEntry
@@ -1693,7 +1786,7 @@ func (c *APIClient) GetLeaderboardGuilds() ([]LeaderboardEntry, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("get leaderboard failed: %s", resp.Status)
+		return nil, serverError(resp, nil)
 	}
 
 	var result []LeaderboardEntry
@@ -1704,3 +1797,14 @@ func (c *APIClient) GetLeaderboardGuilds() ([]LeaderboardEntry, error) {
 	return result, nil
 }
 
+func captainRarityRank(r string) int {
+	switch r {
+	case "ultra":
+		return 4
+	case "legendary":
+		return 3
+	case "rare":
+		return 2
+	}
+	return 1
+}
