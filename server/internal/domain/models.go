@@ -706,3 +706,15 @@ type PvPVictory struct {
 func (PvPVictory) TableName() string {
 	return "pvp_victories"
 }
+
+// PlayerItem : objets du Sac (inventaire) d'un joueur. Le catalogue est dans
+// configs/items.json ; ici on ne garde que la quantité possédée.
+type PlayerItem struct {
+	PlayerID uuid.UUID `json:"player_id" gorm:"type:uuid;primaryKey"`
+	ItemID   string    `json:"item_id" gorm:"primaryKey"`
+	Qty      int       `json:"qty" gorm:"default:0"`
+}
+
+func (PlayerItem) TableName() string {
+	return "player_items"
+}

@@ -174,6 +174,31 @@ func rewardText(r client.QuestReward) string {
 		}
 		parts = append(parts, s)
 	}
+	if t := rewardItemsText(r.Items); t != "" {
+		parts = append(parts, t)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// rewardItemsText : les objets d'une récompense en bref : les accélérateurs
+// en durée totale (« accél. 1 h 10 »), le reste en nombre d'objets.
+func rewardItemsText(items []client.ItemGrant) string {
+	var parts []string
+	if t := speedupTotalText(items); t != "" {
+		parts = append(parts, t)
+	}
+	others := 0
+	for _, it := range items {
+		if _, _, ok := speedupFromID(it.Item); !ok {
+			others += int(it.Qty)
+		}
+	}
+	switch {
+	case others == 1:
+		parts = append(parts, "+1 objet")
+	case others > 1:
+		parts = append(parts, fmt.Sprintf("+%d objets", others))
+	}
 	return strings.Join(parts, ", ")
 }
 
@@ -454,6 +479,15 @@ func (g *Game) drawQuestReward(screen *ebiten.Image, rw client.QuestReward, x, y
 			s += "s"
 		}
 		drawText(screen, s, f, x, y+1, themeGold, alignLeft)
+		x += textWidth(s, f) + 10
+	}
+	if s := rewardItemsText(rw.Items); s != "" && x+40 < maxX {
+		icon := "bag"
+		if speedupTotalText(rw.Items) != "" {
+			icon = "clock"
+		}
+		drawIcon(screen, icon, x+9, y+9, 18, themeGold)
+		drawText(screen, ellipsize(s, f, maxX-x-22), f, x+22, y+1, themeGold, alignLeft)
 	}
 }
 

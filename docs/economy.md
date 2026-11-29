@@ -23,6 +23,14 @@ Format:
 }
 ```
 
+## Tables par niveau (lot 1)
+
+Depuis le lot 1, chaque bâtiment a une table `levels` (coût et chrono de
+chaque niveau, de 1 à 30), générée par `tools/balance/generate_buildings.py`.
+Quand une table existe, elle remplace les formules ci-dessous pour le coût et
+le chrono ; la production et le stockage restent calculés par formule.
+Voir `docs/progression.md` pour la courbe visée et les réglages.
+
 ## Formulas
 Level `n` stats are calculated relative to Base (Level 1) values:
 

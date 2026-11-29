@@ -12,6 +12,9 @@ func loadQuestTestConfig(t *testing.T) {
 	if err := LoadConfig("../../configs/buildings.json"); err != nil {
 		t.Fatalf("buildings.json: %v", err)
 	}
+	if err := LoadItemsConfig("../../configs/items.json"); err != nil {
+		t.Fatalf("items.json: %v", err)
+	}
 	if err := LoadQuestConfig("../../configs/quests.json"); err != nil {
 		t.Fatalf("quests.json: %v", err)
 	}
@@ -25,49 +28,70 @@ func TestQuestConfigShape(t *testing.T) {
 		count[d.Family]++
 		tickets += d.Reward.Tickets
 	}
-	if count[QuestFamilyStory] != 15 || count[QuestFamilyBuilding] != 96 || count[QuestFamilyChallenge] != 24 {
-		t.Errorf("familles : %v (attendu 15 / 96 / 24)", count)
+	// Bâtiments : 30 niveaux pour 11 bâtiments, 1 seul pour la Taverne.
+	if count[QuestFamilyStory] != 15 || count[QuestFamilyBuilding] != 331 || count[QuestFamilyChallenge] != 24 {
+		t.Errorf("familles : %v (attendu 15 / 331 / 24)", count)
 	}
 	if tickets != 13 {
 		t.Errorf("tickets : %d (attendu 13)", tickets)
 	}
-	// Remboursement Bâtiments : 50 % jusqu'au niveau 5, 6 % ensuite.
+	// Remboursement Bâtiments : 60 % jusqu'au niveau 5, 15 % ensuite.
 	d, ok := GetQuestDef("bld:Hôtel de Ville:2")
-	if !ok || d.Reward.Gold != 470 || d.Phase != 1 {
+	if !ok || d.Reward.Gold != 130 || d.Phase != 1 {
 		t.Errorf("HdV 2 : %+v", d)
 	}
 	d, _ = GetQuestDef("bld:Hôtel de Ville:7")
-	if d.Phase != 2 || d.Reward.Gold != 230 {
+	if d.Phase != 2 || d.Reward.Gold != 900 {
 		t.Errorf("HdV 7 : %+v", d.Reward)
 	}
-	if d, _ := GetQuestDef("bld:Scierie:1"); d.Reward.Wood != 50 || d.Title != "Construire : Scierie" {
+	if d, _ := GetQuestDef("bld:Scierie:1"); d.Title != "Construire : Scierie" {
 		t.Errorf("Scierie 1 : %+v", d)
 	}
-	if d, _ := GetQuestDef("bld:Tavern:2"); d.Title != "Taverne niveau 2" {
+	if d, ok := GetQuestDef("bld:Tavern:1"); !ok || d.Title != "Construire : Taverne" {
 		t.Errorf("nom affiché de la Taverne : %q", d.Title)
+	}
+	if _, ok := GetQuestDef("bld:Tavern:2"); ok {
+		t.Errorf("la Taverne ne s'améliore pas : pas de quête niveau 2")
+	}
+	if _, ok := GetQuestDef("bld:Hôtel de Ville:30"); !ok {
+		t.Errorf("les quêtes Bâtiments doivent aller jusqu'au niveau 30")
+	}
+	// 10 % du chrono en accélérateurs de construction : HdV 10 = 6 h -> 36 min.
+	d, _ = GetQuestDef("bld:Hôtel de Ville:10")
+	secs := 0
+	for _, g := range d.Reward.Items {
+		it, ok := GetItemDef(g.Item)
+		if !ok || it.Speedup == nil || it.Speedup.Scope != SpeedupScopeBuilding {
+			t.Fatalf("HdV 10 : objet inattendu %+v", g)
+		}
+		secs += it.Speedup.Seconds * int(g.Qty)
+	}
+	if secs < 33*60 || secs > 39*60 {
+		t.Errorf("HdV 10 : %d s d'accélérateurs, attendu ~36 min", secs)
 	}
 }
 
-// Le calibrage annoncé : ~90 % du coût jusqu'au niveau 5, ~20 % ensuite.
+// Le calibrage annoncé : 60 % du coût jusqu'au niveau 5, 15 % ensuite.
 func TestQuestRewardBudget(t *testing.T) {
 	loadQuestTestConfig(t)
-	var phase [3]QuestReward
+	var spent, got [3]float64
 	for _, d := range QuestDefs() {
-		phase[d.Phase] = phase[d.Phase].Add(d.Reward)
-	}
-	check := func(name string, got, lo, hi float64) {
-		if got < lo || got > hi {
-			t.Errorf("%s = %.0f, attendu entre %.0f et %.0f", name, got, lo, hi)
+		if d.Family != QuestFamilyBuilding {
+			continue
 		}
+		st, err := GetBuildingStats(d.Objective.Building, d.Objective.Level)
+		if err != nil {
+			t.Fatal(err)
+		}
+		spent[d.Phase] += st.Cost[domain.Wood] + st.Cost[domain.Stone] + st.Cost[domain.Gold]
+		got[d.Phase] += d.Reward.Wood + d.Reward.Stone + d.Reward.Gold
 	}
-	// Dépenses jusqu'au niveau 5 ≈ 33k bois, 20k pierre, 46k or.
-	check("phase 1 bois", phase[1].Wood, 0.80*33000, 1.0*33000)
-	check("phase 1 pierre", phase[1].Stone, 0.80*20000, 1.0*20000)
-	check("phase 1 or", phase[1].Gold, 0.85*46000, 1.05*46000)
-	// Niveaux 6 à 8 ≈ 52,6k bois, 39,7k pierre, 74,7k or : petit coup de pouce.
-	check("phase 2 bois", phase[2].Wood, 0.10*52600, 0.30*52600)
-	check("phase 2 pierre", phase[2].Stone, 0.10*39700, 0.30*39700)
-	check("phase 2 or", phase[2].Gold, 0.10*74700, 0.30*74700)
+	if r := got[1] / spent[1]; r < 0.58 || r > 0.62 {
+		t.Errorf("phase 1 : %.3f du coût rendu, attendu 0,60", r)
+	}
+	if r := got[2] / spent[2]; r < 0.145 || r > 0.155 {
+		t.Errorf("phase 2 : %.3f du coût rendu, attendu 0,15", r)
+	}
 }
 
 func newQuestState() *QuestPlayerState {
@@ -195,11 +219,11 @@ func TestQuestObjectives(t *testing.T) {
 func TestComputeStorageLimits(t *testing.T) {
 	loadQuestTestConfig(t)
 	base := ComputeStorageLimits(nil, nil)
-	if base[domain.Wood] != 5000 || base[domain.Gold] != 10000 {
+	if base[domain.Wood] != 20000 || base[domain.Gold] != 25000 {
 		t.Errorf("capacité de base : %v", base)
 	}
 	withWarehouse := ComputeStorageLimits([]domain.Building{{Type: "Entrepôt", Level: 1}}, nil)
-	if withWarehouse[domain.Wood] != 20000 || withWarehouse[domain.Gold] != 50000 {
+	if withWarehouse[domain.Wood] != 40000 || withWarehouse[domain.Gold] != 60000 {
 		t.Errorf("Entrepôt 1 : %v", withWarehouse)
 	}
 }

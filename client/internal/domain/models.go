@@ -162,6 +162,12 @@ type Island struct {
 
 	// BuildCosts : coût de construction (niveau 1) par type, calculé par le serveur.
 	BuildCosts map[string]map[ResourceType]float64 `json:"build_costs,omitempty"`
+	// BuildTimes : chrono (secondes) de construction (niveau 1) par type.
+	BuildTimes map[string]float64 `json:"build_times,omitempty"`
+	// BuildQueues : chantiers simultanés autorisés (0 = vieux serveur, donc 1).
+	BuildQueues int `json:"build_queues,omitempty"`
+	// FreeFinishSeconds : sous ce temps restant, un chrono se termine gratuitement.
+	FreeFinishSeconds int `json:"free_finish_seconds,omitempty"`
 }
 
 // Fleet represents a group of ships
@@ -224,8 +230,10 @@ type Building struct {
 	FinishTime   time.Time `json:"finish_time"`
 	// NextLevelCost : coût réel du niveau suivant, calculé par le serveur.
 	NextLevelCost map[ResourceType]float64 `json:"next_level_cost,omitempty"`
-
-	ConstructionTotalDuration float64 `json:"-"`
+	// NextLevelTime : chrono (secondes) du niveau suivant, calculé par le serveur.
+	NextLevelTime float64 `json:"next_level_time,omitempty"`
+	// ConstructionTotalDuration : durée totale (secondes) du chantier en cours.
+	ConstructionTotalDuration float64 `json:"construction_total_duration,omitempty"`
 }
 
 // --- Naval & Combat Models ---

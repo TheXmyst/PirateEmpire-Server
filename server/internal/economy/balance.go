@@ -227,3 +227,35 @@ func ComputeTicketRewards(lastDailyDay, today string, grantedTownHall, townHall 
 	}
 	return r
 }
+
+// =====================================================================
+// Départ d'un nouveau joueur (plan de progression, novembre 2026)
+// =====================================================================
+
+// StartingResources : ressources d'une île toute neuve.
+func StartingResources() map[domain.ResourceType]float64 {
+	return map[domain.ResourceType]float64{
+		domain.Wood:          5000,
+		domain.Stone:         5000,
+		domain.Gold:          5000,
+		domain.Rum:           1000,
+		domain.CaptainTicket: float64(StartingCaptainTickets),
+	}
+}
+
+// StartingItems : objets donnés à l'inscription (le coffre de bienvenue sera
+// remis par le tutoriel quand il existera).
+func StartingItems() []Grant {
+	return []Grant{{Item: "chest_welcome", Qty: 1}}
+}
+
+// MaxBuildQueues : nombre de chantiers simultanés selon le niveau d'HdV.
+func MaxBuildQueues(townHallLevel int) int {
+	if townHallLevel >= SecondQueueTownHall {
+		return 2
+	}
+	return 1
+}
+
+// SecondQueueTownHall : niveau d'HdV qui ouvre la 2e file de construction.
+const SecondQueueTownHall = 3

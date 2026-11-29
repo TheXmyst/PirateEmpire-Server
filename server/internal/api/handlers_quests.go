@@ -197,6 +197,9 @@ func ClaimQuest(c echo.Context) error {
 			for r, v := range res {
 				island.Resources[r] += v
 			}
+			if err := addItems(tx, player.ID, d.Reward.Items); err != nil {
+				return err
+			}
 			st.Claimed[d.ID] = true
 			resp.Claimed = append(resp.Claimed, d.ID)
 			resp.Granted = resp.Granted.Add(d.Reward)

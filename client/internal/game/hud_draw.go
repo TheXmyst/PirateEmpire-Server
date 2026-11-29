@@ -58,6 +58,7 @@ func (g *Game) dockButtons() []dockButton {
 		{id: "build", label: "Construire", icon: "hammer", big: true, active: g.ui.ShowConstruction},
 		{id: "captain", label: "Capitaines", icon: "hat", active: g.ui.ShowCaptainUI},
 		{id: "social", label: "Social", icon: "people", active: g.ui.ShowSocialUI},
+		{id: "bag", label: "Sac", icon: "bag", active: g.inv.open},
 	}
 	if onSea {
 		btns[1].label, btns[1].icon = "Île", "island"
@@ -91,7 +92,7 @@ func (g *Game) dockButtons() []dockButton {
 
 // dockRect : le fond de la barre du bas.
 func (g *Game) dockRect() hudRect {
-	n := 4
+	n := 5
 	wide := 0.0
 	if g.state != StateWorldMap {
 		wide = dockBigW + dockGap
@@ -157,6 +158,9 @@ func (g *Game) hudHit(x, y float64) bool {
 		return true
 	}
 	if g.questTrackerVisible() && g.questTrackerRect().has(x, y) {
+		return true
+	}
+	if _, ok := g.dashboardButtonAt(x, y); ok {
 		return true
 	}
 	if _, ok := g.touchButtonAt(x, y); ok {
@@ -290,6 +294,11 @@ func (g *Game) drawDock(screen *ebiten.Image) {
 		}
 		drawIcon(screen, b.icon, r.x+r.w/2, r.y+28, 32, fg)
 		drawText(screen, b.label, bodyFace(13, true), r.x+r.w/2, r.y+r.h-24, fg, alignCenter)
+		if b.id == "bag" {
+			if n := g.chestsToOpen(); n > 0 {
+				drawBadge(screen, r.x+r.w-6, r.y+6, n)
+			}
+		}
 	}
 }
 

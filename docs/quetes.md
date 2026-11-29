@@ -1,12 +1,12 @@
 # Les quêtes de progression
 
 Le journal de quêtes guide le joueur du premier bâtiment jusqu'à ses premières
-victoires en mer. Il y a **135 quêtes** en trois familles :
+victoires en mer. Il y a **370 quêtes** en trois familles :
 
 | Famille | Combien | Comment elles s'ouvrent |
 |---|---|---|
 | Histoire | 15 | une à la fois, dans l'ordre du fichier |
-| Bâtiments | 96 | une par niveau (1 à 8) de chaque bâtiment ; on voit les niveaux atteints et le suivant |
+| Bâtiments | 331 | une par niveau (1 à 30) de chaque bâtiment (la Taverne : 1) ; on voit les niveaux atteints et le suivant |
 | Défis | 24 | selon le niveau d'Hôtel de Ville (`min_townhall`) et/ou une autre quête (`after`) |
 
 ## Où ça se règle
@@ -14,11 +14,14 @@ victoires en mer. Il y a **135 quêtes** en trois familles :
 Tout est dans `server/configs/quests.json` (relancer le serveur après une modification) :
 
 - `building_quests` : la règle des quêtes Bâtiments. Chaque niveau rapporte
-  `early_refund` (50 %) de son coût jusqu'au niveau `early_max_level` (5, ou
-  `townhall_early_max_level` = 6 pour l'Hôtel de Ville), puis `late_refund` (6 %).
-  Si tu changes les coûts dans `buildings.json`, les récompenses suivent toutes seules.
+  `early_refund` (60 %) de son coût jusqu'au niveau `early_max_level` (5, aussi
+  pour l'Hôtel de Ville avec `townhall_early_max_level`), puis `late_refund` (15 %),
+  plus `speedup_rate` (10 %) du chrono du niveau en accélérateurs de construction
+  (voir `docs/items.md`). Si tu changes les coûts ou les chronos dans
+  `buildings.json`, les récompenses suivent toutes seules.
 - `quests` : les quêtes Histoire et Défis, avec leur texte, leur fiche « Guide »
-  (`tutorial`), leur objectif et leur récompense (`wood`, `stone`, `gold`, `rum`, `tickets`).
+  (`tutorial`), leur objectif et leur récompense (`wood`, `stone`, `gold`, `rum`, `tickets`,
+  et `items` : `[{"item": "speed_1h", "qty": 1}]`).
 
 Types d'objectifs possibles : `building_level`, `buildings_level` (liste ou `["all"]`),
 `buildings_built`, `tech_count`, `tech`, `ships_owned` (avec `ship_type` en option),

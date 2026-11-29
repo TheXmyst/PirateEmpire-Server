@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 
+	"github.com/TheXmyst/Sea-Dogs/server/internal/api"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -16,6 +17,7 @@ func main() {
 	listCmd := flag.NewFlagSet("list", flag.ExitOnError)
 	grantCmd := flag.NewFlagSet("grant", flag.ExitOnError)
 	moveCmd := flag.NewFlagSet("move", flag.ExitOnError)
+	wipeCmd := flag.NewFlagSet("wipe-progress", flag.ExitOnError)
 
 	// 2. Define Flags
 	listDbFlag := listCmd.String("db", "", "Path to database file")
@@ -27,8 +29,11 @@ func main() {
 	moveUser := moveCmd.String("user", "", "Username to move")
 	moveTarget := moveCmd.String("target", "", "Target username (to join their sea)")
 
+	wipeDbFlag := wipeCmd.String("db", "", "Path to database file")
+	wipeYes := wipeCmd.Bool("yes", false, "Confirm: reset the progress of EVERY player")
+
 	if len(os.Args) < 2 {
-		fmt.Println("Expected 'list', 'grant', or 'move' subcommands")
+		fmt.Println("Expected 'list', 'grant', 'move', 'fix-captains' or 'wipe-progress' subcommands")
 		os.Exit(1)
 	}
 
@@ -48,8 +53,11 @@ func main() {
 		dbPath = *moveDbFlag
 	case "fix-captains":
 		// No specific flags for now, uses default db detection
+	case "wipe-progress":
+		wipeCmd.Parse(os.Args[2:])
+		dbPath = *wipeDbFlag
 	default:
-		fmt.Println("Expected 'list', 'grant', 'move', or 'fix-captains' subcommands")
+		fmt.Println("Expected 'list', 'grant', 'move', 'fix-captains' or 'wipe-progress' subcommands")
 		os.Exit(1)
 	}
 
@@ -73,6 +81,22 @@ func main() {
 
 	// 5. Build Logic
 	switch cmd {
+	case "wipe-progress":
+		// Remise à zéro de TOUS les joueurs (comptes conservés). Serveur arrêté !
+		if !*wipeYes {
+			fmt.Println("Ceci remet à zéro la progression de TOUS les joueurs (les comptes restent).")
+			fmt.Println("Arrête d'abord le serveur, fais une copie de la base, puis relance avec -yes.")
+			os.Exit(1)
+		}
+		if err := db.AutoMigrate(&domain.PlayerItem{}); err != nil {
+			log.Fatalf("migration player_items: %v", err)
+		}
+		n, err := api.WipeAllProgress(db)
+		if err != nil {
+			log.Fatalf("Remise à zéro échouée : %v", err)
+		}
+		fmt.Printf("Remise à zéro terminée : %d joueurs repartent de zéro.\n", n)
+
 	case "list":
 		var players []domain.Player
 		db.Preload("Islands").Preload("Islands.Buildings").Find(&players)

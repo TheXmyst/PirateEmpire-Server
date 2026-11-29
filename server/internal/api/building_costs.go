@@ -23,16 +23,28 @@ func fillBuildingCosts(island *dto.IslandDTO) {
 	if island == nil {
 		return
 	}
+	thLevel := 0
 	for i := range island.Buildings {
 		b := &island.Buildings[i]
+		if b.Type == "Hôtel de Ville" {
+			thLevel = b.Level
+		}
 		if stats, err := economy.GetBuildingStats(b.Type, b.Level+1); err == nil {
 			b.NextLevelCost = costToDTO(stats.Cost)
+			b.NextLevelTime = stats.BuildTime.Seconds()
+			if b.Constructing {
+				b.ConstructionTotalDuration = stats.BuildTime.Seconds()
+			}
 		}
 	}
 	island.BuildCosts = make(map[string]dto.ResourceMap)
+	island.BuildTimes = make(map[string]float64)
 	for _, bType := range economy.BuildingTypes() {
 		if stats, err := economy.GetBuildingStats(bType, 1); err == nil {
 			island.BuildCosts[bType] = costToDTO(stats.Cost)
+			island.BuildTimes[bType] = stats.BuildTime.Seconds()
 		}
 	}
+	island.BuildQueues = economy.MaxBuildQueues(thLevel)
+	island.FreeFinishSeconds = economy.FreeFinishSeconds()
 }

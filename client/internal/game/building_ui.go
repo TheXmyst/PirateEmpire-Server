@@ -110,12 +110,26 @@ func (g *Game) DrawBuildingModal(screen *ebiten.Image) {
 		have = g.player.Islands[0].Resources
 	}
 	drawCost(screen, g.getBuildingCost(sb.Type, sb.Level), have, x+36, y+192)
+	if d := g.getBuildingDuration(sb.Type, sb.Level+1); d > 0 && !sb.Constructing {
+		drawLabel(screen, "Durée", x+w-36-120, y+172, 13, false, themeMuted)
+		drawLabel(screen, humanDuration(int(d.Seconds())), x+w-36-120, y+192, 15, true, themeText)
+	}
 
-	// Bouton Améliorer
+	// Bouton Améliorer, ou Accélérer pendant le chantier
 	btnW, btnH := 200.0, 50.0
 	btnX, btnY := x+w/2-btnW/2, y+h-80
 	if sb.Constructing {
-		drawButton(screen, btnX, btnY, btnW, btnH, "En cours…", btnDisabled)
+		left, _ := g.buildingTimerLeft(sb.ID)
+		drawText(screen, "Fin dans "+humanDuration(int(left.Seconds())), bodyFace(14, true), x+w/2, btnY-28, themeOrange, alignCenter)
+		label, free := g.timerAction("building", left)
+		switch {
+		case label == "":
+			drawButton(screen, btnX, btnY, btnW, btnH, "En cours…", btnDisabled)
+		case free:
+			drawButton(screen, btnX, btnY, btnW, btnH, "Terminer (gratuit)", btnSuccess)
+		default:
+			drawButton(screen, btnX, btnY, btnW, btnH, "Accélérer", btnPrimary)
+		}
 	} else {
 		drawButton(screen, btnX, btnY, btnW, btnH, "Améliorer", btnPrimary)
 	}
@@ -149,6 +163,16 @@ func (g *Game) UpdateBuildingModal() bool {
 		// Button Rect
 		btnW, btnH := 200.0, 50.0
 		btnX, btnY := x+w/2-btnW/2, y+h-80
+
+		// Accélérer le chantier (accélérateurs du Sac ou fin gratuite)
+		if sb.Constructing && fmx >= btnX && fmx <= btnX+btnW && fmy >= btnY && fmy <= btnY+btnH {
+			left, _ := g.buildingTimerLeft(sb.ID)
+			if label, free := g.timerAction("building", left); label != "" {
+				g.speedupTimer("building", sb.ID.String(), free)
+				g.selectedBuilding = nil
+			}
+			return true
+		}
 
 		// Check Upgrade Button (prerequisites checked server-side)
 		if !sb.Constructing {
@@ -195,6 +219,11 @@ type CurvePreset struct {
 }
 
 func (g *Game) getBuildingDuration(bType string, level int) time.Duration {
+	// Le chrono calculé par le serveur (le vrai) ; le calcul local ne sert
+	// qu'avec un vieux serveur.
+	if d := g.buildingDurationFromServer(bType, level); d > 0 {
+		return d
+	}
 	// 1. Define Curves (Must match buildings.json)
 	curves := map[string]CurvePreset{
 		"production": {10, 4, 2.29984, 7200, 1.17222},

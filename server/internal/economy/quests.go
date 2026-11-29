@@ -79,6 +79,8 @@ type QuestReward struct {
 	Gold    float64 `json:"gold,omitempty"`
 	Rum     float64 `json:"rum,omitempty"`
 	Tickets int     `json:"tickets,omitempty"`
+	// Items : objets du Sac (accélérateurs, caisses, coffres…).
+	Items []Grant `json:"items,omitempty"`
 }
 
 // Resources renvoie la récompense sous forme de ressources de l'île.
@@ -101,7 +103,11 @@ func (r QuestReward) Resources() map[domain.ResourceType]float64 {
 
 // Add additionne deux récompenses.
 func (r QuestReward) Add(o QuestReward) QuestReward {
-	return QuestReward{r.Wood + o.Wood, r.Stone + o.Stone, r.Gold + o.Gold, r.Rum + o.Rum, r.Tickets + o.Tickets}
+	return QuestReward{
+		Wood: r.Wood + o.Wood, Stone: r.Stone + o.Stone, Gold: r.Gold + o.Gold, Rum: r.Rum + o.Rum,
+		Tickets: r.Tickets + o.Tickets,
+		Items:   MergeGrants(append(append([]Grant{}, r.Items...), o.Items...)),
+	}
 }
 
 // QuestObjective : ce qu'il faut accomplir.
@@ -134,12 +140,14 @@ type QuestDef struct {
 
 // BuildingQuestRules : règle de génération des quêtes Bâtiments.
 type BuildingQuestRules struct {
-	MaxLevel              int      `json:"max_level"`
-	EarlyMaxLevel         int      `json:"early_max_level"`
-	TownHallEarlyMaxLevel int      `json:"townhall_early_max_level"`
-	EarlyRefund           float64  `json:"early_refund"`
-	LateRefund            float64  `json:"late_refund"`
-	Order                 []string `json:"order"`
+	MaxLevel              int     `json:"max_level"`
+	EarlyMaxLevel         int     `json:"early_max_level"`
+	TownHallEarlyMaxLevel int     `json:"townhall_early_max_level"`
+	EarlyRefund           float64 `json:"early_refund"`
+	LateRefund            float64 `json:"late_refund"`
+	// SpeedupRate : part du chrono du niveau rendue en accélérateurs de construction.
+	SpeedupRate float64  `json:"speedup_rate"`
+	Order       []string `json:"order"`
 }
 
 type questFile struct {
@@ -256,7 +264,11 @@ func generateBuildingQuests(r BuildingQuestRules) ([]QuestDef, error) {
 		if btype == "Hôtel de Ville" {
 			earlyMax = r.TownHallEarlyMaxLevel
 		}
-		for lvl := 1; lvl <= r.MaxLevel; lvl++ {
+		maxLvl := r.MaxLevel
+		if btype == "Tavern" {
+			maxLvl = 1 // la Taverne ne s'améliore pas
+		}
+		for lvl := 1; lvl <= maxLvl; lvl++ {
 			rate, phase := r.EarlyRefund, 1
 			if lvl > earlyMax {
 				rate, phase = r.LateRefund, 2
@@ -267,6 +279,9 @@ func generateBuildingQuests(r BuildingQuestRules) ([]QuestDef, error) {
 				Stone: roundTo10(cost[domain.Stone] * rate),
 				Gold:  roundTo10(cost[domain.Gold] * rate),
 				Rum:   roundTo10(cost[domain.Rum] * rate),
+			}
+			if r.SpeedupRate > 0 {
+				rw.Items = SpeedupGrantsFor(ComputeBuildTime(btype, lvl, cfg).Seconds()*r.SpeedupRate, SpeedupScopeBuilding)
 			}
 			name := BuildingDisplayName(btype)
 			title := fmt.Sprintf("%s niveau %d", name, lvl)
@@ -609,10 +624,10 @@ func ClaimableQuests(s *QuestPlayerState) []QuestDef {
 // BaseStorageLimits : capacité d'une île sans Entrepôt (même valeurs que le
 // moteur, voir engine.calculateResources).
 var BaseStorageLimits = map[domain.ResourceType]float64{
-	domain.Wood:  5000.0,
-	domain.Stone: 5000.0,
-	domain.Rum:   3000.0,
-	domain.Gold:  10000.0,
+	domain.Wood:  20000.0,
+	domain.Stone: 20000.0,
+	domain.Rum:   5000.0,
+	domain.Gold:  25000.0,
 }
 
 // ComputeStorageLimits calcule la capacité de stockage d'une île comme le fait
@@ -625,7 +640,7 @@ func ComputeStorageLimits(buildings []domain.Building, techs []string) map[domai
 		limits[k] = v
 	}
 	for _, b := range buildings {
-		if b.Constructing || b.Level < 1 {
+		if b.Level < 1 { // premier chantier (une amélioration garde son niveau)
 			continue
 		}
 		stats, err := GetBuildingStats(b.Type, b.Level)

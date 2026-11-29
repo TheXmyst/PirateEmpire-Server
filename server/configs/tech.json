@@ -1019,7 +1019,7 @@
       },
       "research_time_sec": 600,
       "effects": {
-        "extra_queue": 1
+        "build_reduce": 0.1
       }
     },
     {
@@ -1092,7 +1092,7 @@
       },
       "research_time_sec": 14400,
       "effects": {
-        "extra_queue": 1
+        "build_reduce": 0.1
       }
     },
     {
