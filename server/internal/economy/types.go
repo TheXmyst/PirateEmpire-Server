@@ -31,6 +31,30 @@ type BuildingConfig struct {
 	BaseStorage      map[string]float64 `json:"base_storage"`
 	StorageGrowth    map[string]float64 `json:"storage_growth"`
 	Prerequisites    []Requirement      `json:"prerequisites"`
+	// Levels : table générée par tools/balance/generate_buildings.py.
+	// Quand elle est présente, elle remplace les formules base x croissance
+	// pour le coût et le chrono de chaque niveau.
+	Levels []LevelEntry `json:"levels"`
+}
+
+// LevelEntry : coût et chrono (secondes) d'un niveau de bâtiment.
+type LevelEntry struct {
+	Level int                `json:"level"`
+	Cost  map[string]float64 `json:"cost"`
+	Time  float64            `json:"time"`
+}
+
+// levelEntry renvoie l'entrée de table du niveau demandé, si elle existe.
+func (c BuildingConfig) levelEntry(level int) (LevelEntry, bool) {
+	if level >= 1 && level <= len(c.Levels) && c.Levels[level-1].Level == level {
+		return c.Levels[level-1], true
+	}
+	for _, e := range c.Levels {
+		if e.Level == level {
+			return e, true
+		}
+	}
+	return LevelEntry{}, false
 }
 
 type Requirement struct {

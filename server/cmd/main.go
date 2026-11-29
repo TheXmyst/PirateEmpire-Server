@@ -68,6 +68,10 @@ func main() {
 	if err := economy.LoadConfig("configs/buildings.json"); err != nil {
 		panic(err)
 	}
+	// Objets du Sac (avant les quêtes : leurs récompenses peuvent en contenir)
+	if err := economy.LoadItemsConfig("configs/items.json"); err != nil {
+		panic(err)
+	}
 	// Quêtes de progression (après les bâtiments : les quêtes Bâtiments en dépendent)
 	if err := economy.LoadQuestConfig("configs/quests.json"); err != nil {
 		panic(err)
@@ -218,6 +222,11 @@ func main() {
 		// Quêtes de progression
 		protected.GET("/quests", api.GetQuests)
 		protected.POST("/quests/claim", api.ClaimQuest)
+
+		// Sac (inventaire), objets et accélérateurs
+		protected.GET("/inventory", api.GetInventory)
+		protected.POST("/items/use", api.UseItem)
+		protected.POST("/timers/speedup", api.SpeedupTimer)
 	}
 
 	// Dev Routes (require authentication + admin check is done in handlers)

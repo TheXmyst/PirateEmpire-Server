@@ -169,6 +169,9 @@ func (g *Game) updateGame() error {
 	g.UpdateFleetUI()
 	g.updateQuests()
 	_ = g.UpdateQuestUI()
+	g.updateInventory()
+	_ = g.UpdateInventoryUI()
+	g.UpdateDashboard()
 	g.UpdateHUDInput()
 	g.UpdateSocialUI()
 
@@ -232,6 +235,7 @@ func (g *Game) drawGame(screen *ebiten.Image) {
 	g.DrawConstructionMenu(screen)
 	g.DrawFleetUI(screen)
 	g.DrawSocialUI(screen)
+	g.drawInventoryUI(screen)
 	g.drawQuestUI(screen)
 
 	if g.techUI != nil {

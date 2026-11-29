@@ -22,6 +22,9 @@ func setupQuestDB(t *testing.T) (*domain.Player, *domain.Island) {
 	if err := economy.LoadConfig("../../configs/buildings.json"); err != nil {
 		t.Fatal(err)
 	}
+	if err := economy.LoadItemsConfig("../../configs/items.json"); err != nil {
+		t.Fatal(err)
+	}
 	if err := economy.LoadQuestConfig("../../configs/quests.json"); err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +33,7 @@ func setupQuestDB(t *testing.T) (*domain.Player, *domain.Island) {
 		t.Fatal(err)
 	}
 	if err := db.AutoMigrate(&domain.Player{}, &domain.Island{}, &domain.Building{}, &domain.Ship{}, &domain.Fleet{},
-		&domain.Captain{}, &domain.PvEVictory{}, &domain.PlayerQuestClaim{}); err != nil {
+		&domain.Captain{}, &domain.PvEVictory{}, &domain.PlayerQuestClaim{}, &domain.PlayerItem{}); err != nil {
 		t.Fatal(err)
 	}
 	old := repository.DB
@@ -101,29 +104,38 @@ func TestClaimQuestFlow(t *testing.T) {
 		t.Errorf("Scierie 3 ne doit pas être réclamable (code %d)", code)
 	}
 
-	// Réclamer Scierie 1 : +50 bois.
+	reward := func(id string) float64 {
+		d, ok := economy.GetQuestDef(id)
+		if !ok {
+			t.Fatalf("quête %s introuvable", id)
+		}
+		return d.Reward.Wood
+	}
+	// Réclamer Scierie 1 : +60 % du bois qu'elle a coûté.
+	want := 1000 + reward("bld:Scierie:1")
 	code, out = questCall(t, ClaimQuest, p, `{"id":"bld:Scierie:1"}`)
 	if code != 200 {
 		t.Fatalf("claim : %d %v", code, out)
 	}
-	if w := islandWood(t, island.ID); w != 1050 {
-		t.Errorf("bois après Scierie 1 : %.0f, attendu 1050", w)
+	if w := islandWood(t, island.ID); w != want {
+		t.Errorf("bois après Scierie 1 : %.0f, attendu %.0f", w, want)
 	}
 	// Deux fois la même : refusé, rien de plus.
 	if code, _ := questCall(t, ClaimQuest, p, `{"id":"bld:Scierie:1"}`); code != 400 {
 		t.Errorf("double réclamation acceptée (code %d)", code)
 	}
-	if w := islandWood(t, island.ID); w != 1050 {
+	if w := islandWood(t, island.ID); w != want {
 		t.Errorf("le bois a changé après une double réclamation : %.0f", w)
 	}
 
-	// Tout réclamer : Histoire 1 (300 bois) + HdV 1 (100 bois) + Scierie 2 (70 bois).
+	// Tout réclamer : Histoire 1 + HdV 1 + Scierie 2.
+	want += reward("story_first_building") + reward("bld:Hôtel de Ville:1") + reward("bld:Scierie:2")
 	code, out = questCall(t, ClaimQuest, p, `{"all":true}`)
 	if code != 200 || len(out["claimed"].([]interface{})) != 3 {
 		t.Fatalf("claim all : %d %v", code, out)
 	}
-	if w := islandWood(t, island.ID); w != 1520 {
-		t.Errorf("bois après tout réclamer : %.0f, attendu 1520", w)
+	if w := islandWood(t, island.ID); w != want {
+		t.Errorf("bois après tout réclamer : %.0f, attendu %.0f", w, want)
 	}
 	if n := out["claimable"].(float64); n != 0 {
 		t.Errorf("il ne doit plus rien rester à réclamer, obtenu %v", n)
@@ -132,14 +144,14 @@ func TestClaimQuestFlow(t *testing.T) {
 
 func TestClaimQuestRefusesWhenStorageFull(t *testing.T) {
 	p, island := setupQuestDB(t)
-	// Sans Entrepôt, le bois est limité à 5 000.
+	// Sans Entrepôt, le bois est limité à 20 000.
 	repository.DB.Model(&domain.Island{}).Where("id = ?", island.ID).
-		Update("resources", []byte(`{"wood":4990,"stone":0,"gold":0}`))
+		Update("resources", []byte(`{"wood":19995,"stone":0,"gold":0}`))
 	code, out := questCall(t, ClaimQuest, p, `{"id":"bld:Scierie:1"}`)
 	if code != 400 || !strings.Contains(out["error"].(string), "entrepôt") {
 		t.Errorf("attendu un refus « entrepôt plein », obtenu %d %v", code, out)
 	}
-	if w := islandWood(t, island.ID); w != 4990 {
+	if w := islandWood(t, island.ID); w != 19995 {
 		t.Errorf("le bois ne doit pas bouger : %.0f", w)
 	}
 }

@@ -30,7 +30,7 @@ func (g *Game) anyWindowOpen() bool {
 	return u.ShowConstruction || u.ShowShipyard || u.ShowTechUI || u.ShowFleetUI ||
 		u.ShowCaptainUI || u.ShowSocialUI || u.ShowTavernUI || u.ShowMilitiaUI ||
 		u.ShowInfirmaryUI || u.ShowPrereqModal || u.ShowCrewModal || u.ShowCaptainModal ||
-		g.selectedBuilding != nil || (g.techUI != nil && g.techUI.Visible) || g.quest.open
+		g.selectedBuilding != nil || (g.techUI != nil && g.techUI.Visible) || g.quest.open || g.inv.open
 }
 
 // buildingDisplayName : nom français d'un type de bâtiment.
@@ -44,21 +44,15 @@ func buildingDisplayName(t string) string {
 	return t
 }
 
-// DrawDashboard : le panneau « En cours » (constructions, recherche,
-// navires, recrutement), à gauche sous la carte du capitaine.
-func (g *Game) DrawDashboard(screen *ebiten.Image) {
+// dashboardJobs : les chronos du panneau « En cours » (constructions,
+// recherche, navires, recrutement), avec la place de leur bouton.
+func (g *Game) dashboardJobs() (panel hudRect, jobs []timerJob) {
 	if g.player == nil || len(g.player.Islands) == 0 {
 		return
 	}
 	island := g.player.Islands[0]
 	now := time.Now()
 
-	type job struct {
-		label     string
-		remaining time.Duration
-		progress  float64
-	}
-	var jobs []job
 	// progressOf : avancement à partir de la durée totale (en secondes) ;
 	// sans durée connue, une estimation grossière comme avant.
 	progressOf := func(finish time.Time, total float64, remaining time.Duration) float64 {
@@ -79,7 +73,9 @@ func (g *Game) DrawDashboard(screen *ebiten.Image) {
 	for _, b := range island.Buildings {
 		if b.Constructing && !b.FinishTime.IsZero() && b.FinishTime.After(now) {
 			rem := b.FinishTime.Sub(now)
-			jobs = append(jobs, job{b.Type, rem, progressOf(b.FinishTime, b.ConstructionTotalDuration, rem)})
+			label := fmt.Sprintf("%s niv. %d", buildingDisplayName(b.Type), b.Level+1)
+			jobs = append(jobs, timerJob{label: label, remaining: rem,
+				progress: progressOf(b.FinishTime, b.ConstructionTotalDuration, rem), kind: "building", id: b.ID.String()})
 		}
 	}
 	if g.player.ResearchingTechID != "" && !g.player.ResearchFinishTime.IsZero() && g.player.ResearchFinishTime.After(now) {
@@ -94,49 +90,102 @@ func (g *Game) DrawDashboard(screen *ebiten.Image) {
 				name = t.Name
 			}
 		}
-		jobs = append(jobs, job{"Recherche : " + name, rem, p})
+		jobs = append(jobs, timerJob{label: "Recherche : " + name, remaining: rem, progress: p, kind: "research"})
 	}
 	for _, s := range island.Ships {
 		if s.State == "UnderConstruction" && !s.FinishTime.IsZero() && s.FinishTime.After(now) {
 			rem := s.FinishTime.Sub(now)
-			jobs = append(jobs, job{"Navire : " + s.Type, rem, progressOf(s.FinishTime, s.ConstructionTotalDuration, rem)})
+			jobs = append(jobs, timerJob{label: "Navire : " + s.Type, remaining: rem,
+				progress: progressOf(s.FinishTime, s.ConstructionTotalDuration, rem), kind: "ship", id: s.ID.String()})
 		}
 	}
 	if island.MilitiaRecruiting && island.MilitiaRecruitDoneAt != nil && island.MilitiaRecruitDoneAt.After(now) {
 		rem := island.MilitiaRecruitDoneAt.Sub(now)
 		total := island.MilitiaRecruitWarriors + island.MilitiaRecruitArchers + island.MilitiaRecruitGunners
 		// Durée estimée : 5 minutes.
-		jobs = append(jobs, job{fmt.Sprintf("Recrutement (%d)", total), rem, progressOf(*island.MilitiaRecruitDoneAt, 300, rem)})
+		jobs = append(jobs, timerJob{label: fmt.Sprintf("Recrutement (%d)", total), remaining: rem,
+			progress: progressOf(*island.MilitiaRecruitDoneAt, 300, rem), kind: "militia"})
 	}
 	if len(jobs) == 0 {
 		return
 	}
 
-	const w, rowH = 250.0, 44.0
-	x := hudMargin
-	y := g.questTrackerBottom() // sous l'encart des quêtes
-	h := 40 + float64(len(jobs))*rowH
-	drawThemePanel(screen, x, y, w, h, 14)
-	drawText(screen, "En cours", titleFace(20), x+12, y+6, themeGold, alignLeft)
-	fLabel, fTime := bodyFace(13, false), bodyFace(13, true)
-	ry := y + 36
-	for _, j := range jobs {
-		secs := int(j.remaining.Seconds())
-		var t string
-		if secs >= 3600 {
-			t = fmt.Sprintf("%d:%02d:%02d", secs/3600, (secs/60)%60, secs%60)
-		} else {
-			t = fmt.Sprintf("%02d:%02d", secs/60, secs%60)
+	const w, rowH = 270.0, 50.0
+	panel = hudRect{hudMargin, g.questTrackerBottom(), w, 40 + float64(len(jobs))*rowH}
+	ry := panel.y + 36
+	for i := range jobs {
+		j := &jobs[i]
+		j.action, j.free = g.timerAction(j.kind, j.remaining)
+		if j.action != "" {
+			j.btn = hudRect{panel.x + w - 12 - 82, ry + 19, 82, 24}
 		}
+		ry += rowH
+	}
+	return
+}
+
+// DrawDashboard : le panneau « En cours », à gauche sous l'encart des quêtes.
+// Chaque chrono a son bouton « Accélérer » (accélérateurs du Sac) ou
+// « Gratuit » (moins de 5 minutes restantes).
+func (g *Game) DrawDashboard(screen *ebiten.Image) {
+	panel, jobs := g.dashboardJobs()
+	if len(jobs) == 0 {
+		return
+	}
+	x, w := panel.x, panel.w
+	drawThemePanel(screen, x, panel.y, w, panel.h, 14)
+	drawText(screen, "En cours", titleFace(20), x+12, panel.y+6, themeGold, alignLeft)
+	fLabel, fTime := bodyFace(13, false), bodyFace(13, true)
+	ry := panel.y + 36
+	for _, j := range jobs {
+		t := formatDuration(int(j.remaining.Seconds()))
 		tw := textWidth(t, fTime)
 		drawText(screen, ellipsize(j.label, fLabel, w-24-tw-8), fLabel, x+12, ry, themeText, alignLeft)
 		drawText(screen, t, fTime, x+w-12, ry, themeText, alignRight)
 		bx, bw := x+12, w-24
-		fillRoundRect(screen, bx, ry+22, bw, 6, 3, color.NRGBA{255, 255, 255, 30})
-		if j.progress > 0 {
-			fillRoundRect(screen, bx, ry+22, math.Max(6, bw*j.progress), 6, 3, themeGold)
+		if j.action != "" {
+			bw = j.btn.x - 8 - bx
 		}
-		ry += rowH
+		by := ry + 27
+		fillRoundRect(screen, bx, by, bw, 6, 3, color.NRGBA{255, 255, 255, 30})
+		if j.progress > 0 {
+			fillRoundRect(screen, bx, by, math.Max(6, bw*j.progress), 6, 3, themeGold)
+		}
+		if j.action != "" {
+			kind := btnSecondary
+			if j.free {
+				kind = btnSuccess
+			}
+			if g.inv.busy || g.IsModalOpen() {
+				kind = btnDisabled
+			}
+			drawButton(screen, j.btn.x, j.btn.y, j.btn.w, j.btn.h, j.action, kind)
+		}
+		ry += 50
+	}
+}
+
+// dashboardButtonAt : le bouton d'un chrono sous le point (x, y).
+func (g *Game) dashboardButtonAt(x, y float64) (timerJob, bool) {
+	if g.state != StatePlaying {
+		return timerJob{}, false
+	}
+	_, jobs := g.dashboardJobs()
+	for _, j := range jobs {
+		if j.action != "" && j.btn.has(x, y) {
+			return j, true
+		}
+	}
+	return timerJob{}, false
+}
+
+// UpdateDashboard : clics sur « Accélérer » / « Gratuit ».
+func (g *Game) UpdateDashboard() {
+	if g.IsModalOpen() || g.inv.busy || !isMouseJustPressed(ebiten.MouseButtonLeft) {
+		return
+	}
+	if j, ok := g.dashboardButtonAt(cursorPositionF()); ok {
+		g.speedupTimer(j.kind, j.id, j.free)
 	}
 }
 

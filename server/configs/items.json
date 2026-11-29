@@ -1,0 +1,412 @@
+{
+    "_comment": "Catalogue des objets (Sac). Catégories : speedup (scope any/building/research), resource, chest (loot = table de butin), shield. Les tables de butin ont des tranches par niveau d'Hôtel de Ville (max_townhall) : la première tranche qui convient est utilisée. Une récompense s'écrit {\"item\": id, \"qty\": n} ou {\"res\": wood|stone|gold|rum|tickets, \"qty\": n}. Ne change jamais l'id d'un objet déjà distribué.",
+    "free_finish_seconds": 300,
+    "items": [
+        {
+            "id": "speed_1min",
+            "name": "Accélérateur 1 min",
+            "category": "speedup",
+            "sort": 100,
+            "speedup": {
+                "seconds": 60,
+                "scope": "any"
+            },
+            "description": "Réduit n'importe quel chrono de 1 min."
+        },
+        {
+            "id": "speed_5min",
+            "name": "Accélérateur 5 min",
+            "category": "speedup",
+            "sort": 101,
+            "speedup": {
+                "seconds": 300,
+                "scope": "any"
+            },
+            "description": "Réduit n'importe quel chrono de 5 min."
+        },
+        {
+            "id": "speed_15min",
+            "name": "Accélérateur 15 min",
+            "category": "speedup",
+            "sort": 102,
+            "speedup": {
+                "seconds": 900,
+                "scope": "any"
+            },
+            "description": "Réduit n'importe quel chrono de 15 min."
+        },
+        {
+            "id": "speed_1h",
+            "name": "Accélérateur 1 h",
+            "category": "speedup",
+            "sort": 103,
+            "speedup": {
+                "seconds": 3600,
+                "scope": "any"
+            },
+            "description": "Réduit n'importe quel chrono de 1 h."
+        },
+        {
+            "id": "speed_3h",
+            "name": "Accélérateur 3 h",
+            "category": "speedup",
+            "sort": 104,
+            "speedup": {
+                "seconds": 10800,
+                "scope": "any"
+            },
+            "description": "Réduit n'importe quel chrono de 3 h."
+        },
+        {
+            "id": "speed_8h",
+            "name": "Accélérateur 8 h",
+            "category": "speedup",
+            "sort": 105,
+            "speedup": {
+                "seconds": 28800,
+                "scope": "any"
+            },
+            "description": "Réduit n'importe quel chrono de 8 h."
+        },
+        {
+            "id": "speed_24h",
+            "name": "Accélérateur 24 h",
+            "category": "speedup",
+            "sort": 106,
+            "speedup": {
+                "seconds": 86400,
+                "scope": "any"
+            },
+            "description": "Réduit n'importe quel chrono de 24 h."
+        },
+        {
+            "id": "speed_build_5min",
+            "name": "Construction 5 min",
+            "category": "speedup",
+            "sort": 207,
+            "speedup": {
+                "seconds": 300,
+                "scope": "building"
+            },
+            "description": "Réduit un chrono de construction de 5 min."
+        },
+        {
+            "id": "speed_build_1h",
+            "name": "Construction 1 h",
+            "category": "speedup",
+            "sort": 208,
+            "speedup": {
+                "seconds": 3600,
+                "scope": "building"
+            },
+            "description": "Réduit un chrono de construction de 1 h."
+        },
+        {
+            "id": "speed_build_8h",
+            "name": "Construction 8 h",
+            "category": "speedup",
+            "sort": 209,
+            "speedup": {
+                "seconds": 28800,
+                "scope": "building"
+            },
+            "description": "Réduit un chrono de construction de 8 h."
+        },
+        {
+            "id": "speed_research_5min",
+            "name": "Recherche 5 min",
+            "category": "speedup",
+            "sort": 310,
+            "speedup": {
+                "seconds": 300,
+                "scope": "research"
+            },
+            "description": "Réduit un chrono de recherche de 5 min."
+        },
+        {
+            "id": "speed_research_1h",
+            "name": "Recherche 1 h",
+            "category": "speedup",
+            "sort": 311,
+            "speedup": {
+                "seconds": 3600,
+                "scope": "research"
+            },
+            "description": "Réduit un chrono de recherche de 1 h."
+        },
+        {
+            "id": "speed_research_8h",
+            "name": "Recherche 8 h",
+            "category": "speedup",
+            "sort": 312,
+            "speedup": {
+                "seconds": 28800,
+                "scope": "research"
+            },
+            "description": "Réduit un chrono de recherche de 8 h."
+        },
+        {
+            "id": "crate_wood_1k",
+            "name": "Caisse de bois (1 k)",
+            "category": "resource",
+            "sort": 413,
+            "resource": {
+                "resource": "wood",
+                "amount": 1000
+            },
+            "description": "Ajoute 1 000 bois à ton île."
+        },
+        {
+            "id": "crate_wood_5k",
+            "name": "Caisse de bois (5 k)",
+            "category": "resource",
+            "sort": 414,
+            "resource": {
+                "resource": "wood",
+                "amount": 5000
+            },
+            "description": "Ajoute 5 000 bois à ton île."
+        },
+        {
+            "id": "crate_wood_25k",
+            "name": "Caisse de bois (25 k)",
+            "category": "resource",
+            "sort": 415,
+            "resource": {
+                "resource": "wood",
+                "amount": 25000
+            },
+            "description": "Ajoute 25 000 bois à ton île."
+        },
+        {
+            "id": "crate_wood_100k",
+            "name": "Caisse de bois (100 k)",
+            "category": "resource",
+            "sort": 416,
+            "resource": {
+                "resource": "wood",
+                "amount": 100000
+            },
+            "description": "Ajoute 100 000 bois à ton île."
+        },
+        {
+            "id": "crate_wood_500k",
+            "name": "Caisse de bois (500 k)",
+            "category": "resource",
+            "sort": 417,
+            "resource": {
+                "resource": "wood",
+                "amount": 500000
+            },
+            "description": "Ajoute 500 000 bois à ton île."
+        },
+        {
+            "id": "crate_stone_1k",
+            "name": "Caisse de pierre (1 k)",
+            "category": "resource",
+            "sort": 418,
+            "resource": {
+                "resource": "stone",
+                "amount": 1000
+            },
+            "description": "Ajoute 1 000 pierre à ton île."
+        },
+        {
+            "id": "crate_stone_5k",
+            "name": "Caisse de pierre (5 k)",
+            "category": "resource",
+            "sort": 419,
+            "resource": {
+                "resource": "stone",
+                "amount": 5000
+            },
+            "description": "Ajoute 5 000 pierre à ton île."
+        },
+        {
+            "id": "crate_stone_25k",
+            "name": "Caisse de pierre (25 k)",
+            "category": "resource",
+            "sort": 420,
+            "resource": {
+                "resource": "stone",
+                "amount": 25000
+            },
+            "description": "Ajoute 25 000 pierre à ton île."
+        },
+        {
+            "id": "crate_stone_100k",
+            "name": "Caisse de pierre (100 k)",
+            "category": "resource",
+            "sort": 421,
+            "resource": {
+                "resource": "stone",
+                "amount": 100000
+            },
+            "description": "Ajoute 100 000 pierre à ton île."
+        },
+        {
+            "id": "crate_stone_500k",
+            "name": "Caisse de pierre (500 k)",
+            "category": "resource",
+            "sort": 422,
+            "resource": {
+                "resource": "stone",
+                "amount": 500000
+            },
+            "description": "Ajoute 500 000 pierre à ton île."
+        },
+        {
+            "id": "crate_gold_1k",
+            "name": "Coffret d'or (1 k)",
+            "category": "resource",
+            "sort": 423,
+            "resource": {
+                "resource": "gold",
+                "amount": 1000
+            },
+            "description": "Ajoute 1 000 or à ton île."
+        },
+        {
+            "id": "crate_gold_5k",
+            "name": "Coffret d'or (5 k)",
+            "category": "resource",
+            "sort": 424,
+            "resource": {
+                "resource": "gold",
+                "amount": 5000
+            },
+            "description": "Ajoute 5 000 or à ton île."
+        },
+        {
+            "id": "crate_gold_25k",
+            "name": "Coffret d'or (25 k)",
+            "category": "resource",
+            "sort": 425,
+            "resource": {
+                "resource": "gold",
+                "amount": 25000
+            },
+            "description": "Ajoute 25 000 or à ton île."
+        },
+        {
+            "id": "crate_gold_100k",
+            "name": "Coffret d'or (100 k)",
+            "category": "resource",
+            "sort": 426,
+            "resource": {
+                "resource": "gold",
+                "amount": 100000
+            },
+            "description": "Ajoute 100 000 or à ton île."
+        },
+        {
+            "id": "crate_gold_500k",
+            "name": "Coffret d'or (500 k)",
+            "category": "resource",
+            "sort": 427,
+            "resource": {
+                "resource": "gold",
+                "amount": 500000
+            },
+            "description": "Ajoute 500 000 or à ton île."
+        },
+        {
+            "id": "crate_rum_500",
+            "name": "Tonneau de rhum (500)",
+            "category": "resource",
+            "sort": 428,
+            "resource": {
+                "resource": "rum",
+                "amount": 500
+            },
+            "description": "Ajoute 500 rhum à ton île."
+        },
+        {
+            "id": "crate_rum_2500",
+            "name": "Tonneau de rhum (2,5 k)",
+            "category": "resource",
+            "sort": 429,
+            "resource": {
+                "resource": "rum",
+                "amount": 2500
+            },
+            "description": "Ajoute 2 500 rhum à ton île."
+        },
+        {
+            "id": "crate_rum_10k",
+            "name": "Tonneau de rhum (10 k)",
+            "category": "resource",
+            "sort": 430,
+            "resource": {
+                "resource": "rum",
+                "amount": 10000
+            },
+            "description": "Ajoute 10 000 rhum à ton île."
+        },
+        {
+            "id": "shield_8h",
+            "name": "Bouclier de paix 8 h",
+            "category": "shield",
+            "sort": 600,
+            "shield": {
+                "seconds": 28800
+            },
+            "description": "Personne ne peut attaquer ton île pendant 8 h. Attaquer un autre joueur annule le bouclier."
+        },
+        {
+            "id": "shield_24h",
+            "name": "Bouclier de paix 24 h",
+            "category": "shield",
+            "sort": 601,
+            "shield": {
+                "seconds": 86400
+            },
+            "description": "Personne ne peut attaquer ton île pendant 24 h. Attaquer un autre joueur annule le bouclier."
+        },
+        {
+            "id": "chest_welcome",
+            "name": "Coffre de bienvenue",
+            "category": "chest",
+            "sort": 500,
+            "chest": {
+                "loot": "welcome"
+            },
+            "description": "Un cadeau pour bien démarrer : des ressources et des accélérateurs."
+        }
+    ],
+    "loot_tables": {
+        "welcome": {
+            "brackets": [
+                {
+                    "max_townhall": 30,
+                    "grants": [
+                        {
+                            "res": "wood",
+                            "qty": 6000
+                        },
+                        {
+                            "res": "stone",
+                            "qty": 6000
+                        },
+                        {
+                            "res": "gold",
+                            "qty": 6000
+                        },
+                        {
+                            "item": "speed_build_5min",
+                            "qty": 5
+                        },
+                        {
+                            "item": "speed_15min",
+                            "qty": 2
+                        },
+                        {
+                            "item": "speed_1h",
+                            "qty": 1
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}

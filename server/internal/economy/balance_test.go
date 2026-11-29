@@ -99,7 +99,7 @@ func TestRumConsumptionRebalance(t *testing.T) {
 	}
 }
 
-func TestShippedConfigsRebalance(t *testing.T) {
+func TestShippedConfigsProgressionPlan(t *testing.T) {
 	if err := LoadConfig("../../configs/buildings.json"); err != nil {
 		t.Fatalf("buildings.json: %v", err)
 	}
@@ -107,23 +107,45 @@ func TestShippedConfigsRebalance(t *testing.T) {
 		t.Fatalf("ships.json: %v", err)
 	}
 
-	// Distillerie : 112/h au niveau 10
+	// Plan de progression (novembre 2026) : production x1,15 par niveau,
+	// coûts et chronos en tables (tools/balance/generate_buildings.py).
 	d, _ := GetBuildingStats("Distillerie", 10)
-	if d.Production != 112 {
-		t.Errorf("Distillerie niv. 10: attendu 112/h, obtenu %.0f", d.Production)
+	if d.Production != 106 {
+		t.Errorf("Distillerie niv. 10: attendu 106/h, obtenu %.0f", d.Production)
 	}
-	// Hôtel de Ville niveau 10 : 9 115 or
+	s, _ := GetBuildingStats("Scierie", 1)
+	if s.Production != 240 {
+		t.Errorf("Scierie niv. 1: attendu 240/h, obtenu %.0f", s.Production)
+	}
 	th, _ := GetBuildingStats("Hôtel de Ville", 10)
-	if math.Abs(th.Cost[domain.Gold]-9115) > 1 {
-		t.Errorf("HdV niv. 10: attendu 9115 or, obtenu %.0f", th.Cost[domain.Gold])
+	if th.Cost[domain.Gold] != 13000 {
+		t.Errorf("HdV niv. 10: attendu 13000 or, obtenu %.0f", th.Cost[domain.Gold])
 	}
-	// La courbe de construction se raccorde au niveau 10 (5 h pour l'HdV)
-	if th.BuildTime < 4*time.Hour+59*time.Minute || th.BuildTime > 5*time.Hour+time.Minute {
-		t.Errorf("HdV niv. 10: attendu ~5 h, obtenu %s", th.BuildTime)
+	if th.BuildTime != 6*time.Hour {
+		t.Errorf("HdV niv. 10: attendu 6 h, obtenu %s", th.BuildTime)
 	}
 	th1, _ := GetBuildingStats("Hôtel de Ville", 1)
-	if th1.BuildTime != time.Minute {
-		t.Errorf("HdV niv. 1: attendu 1 min, obtenu %s", th1.BuildTime)
+	if th1.BuildTime != 10*time.Second {
+		t.Errorf("HdV niv. 1: attendu 10 s, obtenu %s", th1.BuildTime)
+	}
+	th30, err := GetBuildingStats("Hôtel de Ville", 30)
+	if err != nil || th30.BuildTime != 6*24*time.Hour {
+		t.Errorf("HdV niv. 30: attendu 6 jours, obtenu %v (%v)", th30, err)
+	}
+	// Chaque niveau coûte plus que le précédent, pour tous les bâtiments.
+	for _, b := range BuildingTypes() {
+		prev := 0.0
+		for lvl := 1; lvl <= 30; lvl++ {
+			st, err := GetBuildingStats(b, lvl)
+			if err != nil {
+				break
+			}
+			tot := st.Cost[domain.Wood] + st.Cost[domain.Stone] + st.Cost[domain.Gold]
+			if tot < prev {
+				t.Errorf("%s niv. %d moins cher que le niveau précédent", b, lvl)
+			}
+			prev = tot
+		}
 	}
 	// Le Sloop est désormais le navire le plus rapide
 	sloop, _ := GetShipStats("sloop")

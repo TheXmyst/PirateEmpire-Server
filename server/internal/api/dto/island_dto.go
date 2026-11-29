@@ -31,6 +31,12 @@ type IslandDTO struct {
 	// BuildCosts : coût de construction (niveau 1) de chaque type de bâtiment,
 	// calculé par le serveur pour que le client affiche les vrais prix.
 	BuildCosts map[string]ResourceMap `json:"build_costs,omitempty"`
+	// BuildTimes : chrono (secondes) de construction (niveau 1) de chaque type.
+	BuildTimes map[string]float64 `json:"build_times,omitempty"`
+	// BuildQueues : nombre de chantiers simultanés autorisés (1, puis 2 dès l'HdV 3).
+	BuildQueues int `json:"build_queues,omitempty"`
+	// FreeFinishSeconds : sous ce temps restant, un chrono se termine gratuitement.
+	FreeFinishSeconds int `json:"free_finish_seconds,omitempty"`
 }
 
 // BuildingDTO represents a building for API responses with string UUIDs
@@ -45,4 +51,9 @@ type BuildingDTO struct {
 	FinishTime   time.Time `json:"finish_time"`
 	// NextLevelCost : coût réel du niveau suivant (vide au niveau maximum).
 	NextLevelCost ResourceMap `json:"next_level_cost,omitempty"`
+	// NextLevelTime : chrono (secondes) du niveau suivant.
+	NextLevelTime float64 `json:"next_level_time,omitempty"`
+	// ConstructionTotalDuration : durée totale (secondes) du chantier en cours,
+	// pour la barre d'avancement.
+	ConstructionTotalDuration float64 `json:"construction_total_duration,omitempty"`
 }

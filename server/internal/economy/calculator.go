@@ -112,6 +112,11 @@ func ComputeBuildTime(buildingType string, level int, bCfg BuildingConfig) time.
 	// Debug Hook (Env var check could be cached, but for now strict check)
 	debug := os.Getenv("DEBUG_BUILD_TIME") == "true"
 
+	// 0. Table de niveaux (prioritaire)
+	if e, ok := bCfg.levelEntry(level); ok && e.Time > 0 {
+		return time.Duration(e.Time) * time.Second
+	}
+
 	// 1. Resolve Category and Curve
 	category := bCfg.Category
 	if category == "" {
@@ -163,6 +168,12 @@ func legacyBuildTime(level int, bCfg BuildingConfig) time.Duration {
 // ComputeBuildingCost calculates the cost for a specific level based on F2P formulas
 func ComputeBuildingCost(cfg BuildingConfig, level int) map[domain.ResourceType]float64 {
 	costs := make(map[domain.ResourceType]float64)
+	if e, ok := cfg.levelEntry(level); ok && len(e.Cost) > 0 {
+		for res, v := range e.Cost {
+			costs[domain.ResourceType(res)] = v
+		}
+		return costs
+	}
 	// Cost = Base * (Growth ^ (Level - 1))
 	growthMult := math.Pow(cfg.CostGrowth, float64(level-1))
 

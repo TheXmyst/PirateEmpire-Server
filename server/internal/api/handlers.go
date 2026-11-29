@@ -224,14 +224,8 @@ func Register(c echo.Context) error {
 		X:           finalX,
 		Y:           finalY,
 		LastUpdated: time.Now(),
-		Resources: map[domain.ResourceType]float64{
-			domain.Wood:  2500.0,
-			domain.Gold:  3000.0,
-			domain.Stone: 2500.0,
-			domain.Rum:   1000.0,
-			// Rééquilibrage : quelques tickets pour découvrir la Taverne
-			domain.CaptainTicket: float64(economy.StartingCaptainTickets),
-		},
+		// Plan de progression : départ commun (voir economy.StartingResources)
+		Resources: economy.StartingResources(),
 	}
 
 	// Transaction to save both
@@ -244,6 +238,10 @@ func Register(c echo.Context) error {
 	if err := tx.Create(&island).Error; err != nil {
 		tx.Rollback()
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Could not create island"})
+	}
+	if err := addItems(tx, player.ID, economy.StartingItems()); err != nil {
+		tx.Rollback()
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Could not create inventory"})
 	}
 
 	// Transaction Committed
@@ -583,15 +581,12 @@ func Build(c echo.Context) error {
 		return c.JSON(http.StatusNotFound, map[string]string{"error": errorMsg})
 	}
 
-	// CHECK GLOBAL CONSTRUCTION LIMIT
-	for _, b := range island.Buildings {
-		if b.Constructing {
-			tx.Rollback()
-			errorMsg := "Another building is already under construction"
-			fmt.Printf("Build failed: player_id=%s, island_id=%s, building_type=%s, reason=%s\n",
-				playerID, req.IslandID, req.Type, errorMsg)
-			return c.JSON(http.StatusBadRequest, map[string]string{"error": errorMsg})
-		}
+	// CHECK CONSTRUCTION QUEUES (1 file, 2 dès l'HdV 3)
+	if msg := buildQueueFullMessage(&island); msg != "" {
+		tx.Rollback()
+		fmt.Printf("Build failed: player_id=%s, island_id=%s, building_type=%s, reason=queue full\n",
+			playerID, req.IslandID, req.Type)
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": msg})
 	}
 
 	// CHECK ONE-PER-ISLAND FOR TAVERN
@@ -708,6 +703,25 @@ func Build(c echo.Context) error {
 	})
 }
 
+// buildQueueFullMessage renvoie un message si toutes les files de
+// construction de l'île sont occupées, "" sinon.
+func buildQueueFullMessage(island *domain.Island) string {
+	busy := 0
+	for _, b := range island.Buildings {
+		if b.Constructing {
+			busy++
+		}
+	}
+	max := economy.MaxBuildQueues(economy.TownHallLevel(island))
+	if busy < max {
+		return ""
+	}
+	if max == 1 {
+		return fmt.Sprintf("Un chantier est déjà en cours. La 2e file de construction s'ouvre à l'Hôtel de Ville niveau %d.", economy.SecondQueueTownHall)
+	}
+	return fmt.Sprintf("Tes %d files de construction sont occupées.", max)
+}
+
 type UpgradeRequest struct {
 	PlayerID   uuid.UUID `json:"player_id"`
 	BuildingID uuid.UUID `json:"building_id"`
@@ -755,11 +769,9 @@ func Upgrade(c echo.Context) error {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "La Taverne ne peut pas être améliorée"})
 	}
 
-	// CHECK GLOBAL CONSTRUCTION LIMIT (New Rule)
-	for _, b := range island.Buildings {
-		if b.Constructing {
-			return c.JSON(http.StatusBadRequest, map[string]string{"error": "Un autre bâtiment est déjà en construction"})
-		}
+	// CHECK CONSTRUCTION QUEUES (1 file, 2 dès l'HdV 3)
+	if msg := buildQueueFullMessage(&island); msg != "" {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": msg})
 	}
 
 	nextLevel := building.Level + 1
@@ -982,12 +994,19 @@ func ResetProgress(c echo.Context) error {
 	// 6. Reset Island to initial state (same as Register)
 	island.Level = 1
 	island.LastUpdated = time.Now()
-	island.Resources = map[domain.ResourceType]float64{
-		domain.Wood:          2500.0,
-		domain.Gold:          3000.0,
-		domain.Stone:         2500.0,
-		domain.Rum:           1000.0,
-		domain.CaptainTicket: 0.0, // Explicitly reset tickets to 0
+	island.Resources = economy.StartingResources()
+	// Le Sac et les quêtes repartent aussi de zéro.
+	if err := tx.Where("player_id = ?", playerID).Delete(&domain.PlayerItem{}).Error; err != nil {
+		tx.Rollback()
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to reset inventory"})
+	}
+	if err := tx.Where("player_id = ?", playerID).Delete(&domain.PlayerQuestClaim{}).Error; err != nil {
+		tx.Rollback()
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to reset quests"})
+	}
+	if err := addItems(tx, playerID, economy.StartingItems()); err != nil {
+		tx.Rollback()
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Failed to reset inventory"})
 	}
 	if err := tx.Save(&island).Error; err != nil {
 		tx.Rollback()

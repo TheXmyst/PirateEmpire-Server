@@ -361,15 +361,7 @@ func (g *Game) DrawShipyardUpgradeBar(screen *ebiten.Image, x, y, w float64) {
 	}
 
 	// Check if busy
-	isBusy := false
-	if g.player != nil && len(g.player.Islands) > 0 {
-		for _, b := range g.player.Islands[0].Buildings {
-			if b.Constructing {
-				isBusy = true
-				break
-			}
-		}
-	}
+	isBusy := g.buildQueueFull()
 
 	kind, btnText := btnPrimary, "Améliorer"
 	if isBusy {

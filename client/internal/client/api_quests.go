@@ -15,6 +15,8 @@ type QuestReward struct {
 	Gold    float64 `json:"gold"`
 	Rum     float64 `json:"rum"`
 	Tickets int     `json:"tickets"`
+	// Items : objets du Sac (accélérateurs, caisses, coffres…).
+	Items []ItemGrant `json:"items"`
 }
 
 // Quest : une quête proposée au joueur.

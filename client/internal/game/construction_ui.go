@@ -131,15 +131,7 @@ func (g *Game) DrawConstructionMenu(screen *ebiten.Image) {
 	gap := 10.0
 
 	// Check Global Construction Status
-	isBusy := false
-	if g.player != nil && len(g.player.Islands) > 0 {
-		for _, b := range g.player.Islands[0].Buildings {
-			if b.Constructing {
-				isBusy = true
-				break
-			}
-		}
-	}
+	isBusy := g.buildQueueFull()
 
 	listH := winY + winH - 16 - startY
 	scrollRegion(screen, &g.ui.ConstructionScrollY, winX, startY, winW, listH, float64(len(items))*(itemH+gap))
@@ -241,12 +233,21 @@ func (g *Game) DrawConstructionMenu(screen *ebiten.Image) {
 		}
 		if blocked != "" {
 			kind, btnText = btnSecondary, "Prérequis"
+		} else if existing != nil && existing.Constructing {
+			kind, btnText = btnDisabled, "En cours"
 		} else if isBusy {
 			kind, btnText = btnDisabled, "Occupé"
 		} else if !canAfford {
 			kind, btnText = btnDisabled, "Ressources"
 		}
 		drawButton(screen, btnX, btnY+4, btnW, btnH, btnText, kind)
+
+		// Chrono du chantier, sous le bouton
+		if existing != nil && existing.Constructing {
+			drawText(screen, humanDuration(int(time.Until(existing.FinishTime).Seconds()))+" restant", bodyFace(11, true), btnX+btnW/2, btnY+btnH+8, themeOrange, alignCenter)
+		} else if d := g.getBuildingDuration(item.Type, currentLevel+1); d > 0 {
+			drawText(screen, humanDuration(int(d.Seconds())), bodyFace(11, true), btnX+btnW/2, btnY+btnH+8, themeMuted, alignCenter)
+		}
 	}
 }
 
@@ -312,15 +313,13 @@ func (g *Game) UpdateConstructionMenu() {
 						}
 					}
 
-					// Check Busy
-					for _, b := range island.Buildings {
-						if b.Constructing {
-							g.Log("Bloqué: Construction en cours")
-							g.showError = true
-							g.errorMessage = "Construction déjà en cours !"
-							g.errorDebounce = 30
-							return
-						}
+					// Toutes les files de construction prises ?
+					if g.buildQueueFull() {
+						g.Log("Bloqué: files de construction pleines")
+						g.showError = true
+						g.errorMessage = g.buildQueueFullMessage()
+						g.errorDebounce = 30
+						return
 					}
 
 					// Identify if Build or Upgrade

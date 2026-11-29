@@ -1,0 +1,77 @@
+# Le Sac : objets, accélérateurs et coffres
+
+Le Sac (bouton « Sac » de la barre du bas) garde les objets du joueur. Ils
+viennent des quêtes, des coffres et (plus tard) des quêtes du jour, du PvE et
+de la boutique.
+
+## Le catalogue : `server/configs/items.json`
+
+Relancer le serveur après une modification. Le serveur refuse de démarrer si
+le fichier a une erreur (catégorie inconnue, table de butin manquante, objet
+de butin qui n'existe pas, identifiant en double).
+
+| Catégorie | Ce que fait l'objet | S'utilise |
+|---|---|---|
+| `speedup` | retire `seconds` à un chrono. `scope` : `any` (tout), `building` (constructions), `research` (recherches) | sur un chrono, bouton « Accélérer » |
+| `resource` | ajoute `amount` de `resource` à l'île | depuis le Sac, « Utiliser » ou « Tout » |
+| `chest` | tire le contenu de la table `loot` | depuis le Sac, « Ouvrir » |
+| `shield` | protège l'île `seconds` de plus | depuis le Sac |
+
+`sort` donne l'ordre d'affichage. **Ne change jamais l'`id` d'un objet déjà
+distribué** : les joueurs le perdraient.
+
+### Tables de butin (`loot_tables`)
+
+Chaque table a des tranches par niveau d'Hôtel de Ville : la première dont
+`max_townhall` est supérieur ou égal au niveau du joueur est utilisée. Une
+tranche a un contenu fixe (`grants`) et, en option, `picks` tirages pondérés
+dans `random` (`weight`). Une ligne s'écrit `{"item": id, "qty": n}` ou
+`{"res": "wood|stone|gold|rum|tickets", "qty": n}`.
+
+### Fin gratuite
+
+`free_finish_seconds` (300 = 5 min) : sous ce temps restant, un chrono se
+termine gratuitement (bouton « Gratuit »). C'est le standard du genre : les
+tout premiers chronos (quelques secondes à quelques minutes) ne bloquent pas.
+
+## Accélérer un chrono
+
+`POST /timers/speedup` avec `kind` = `building`, `research`, `ship` ou
+`militia`, et `id` (bâtiment ou navire) :
+
+- `{"free": true}` : fin gratuite, refusée au-dessus du seuil ;
+- `{"auto": true}` : le serveur choisit les accélérateurs (c'est ce que fait le
+  bouton « Accélérer ») : d'abord les spécialisés (construction ou recherche),
+  du plus long au plus court, puis les universels, sans gâcher plus que le
+  plus petit objet qui couvre le reste. Le temps sous le seuil gratuit n'est
+  pas compté. S'il n'y a pas assez d'objets, tout ce qui sert est utilisé ;
+- `{"items": {"speed_1h": 2}}` : objets choisis par le joueur (pour un futur
+  écran de choix).
+
+Le chrono terminé est mis juste avant « maintenant » ; le moteur termine le
+bâtiment à son prochain tour (moins d'une seconde).
+
+## Utiliser un objet
+
+`POST /items/use` avec `{"item_id": "...", "qty": n}`. Si les ressources ne
+tiennent pas dans l'entrepôt, le serveur refuse et l'objet reste dans le Sac
+(rien n'est perdu). `GET /inventory` renvoie le Sac.
+
+## D'où viennent les objets (lot 1)
+
+- **Coffre de bienvenue** (à l'inscription, et après une remise à zéro) :
+  6 000 bois, pierre et or, 5 accélérateurs construction 5 min, 2 x 15 min et
+  1 x 1 h. Le tutoriel (lot 2) le donnera à la bonne étape.
+- **Quêtes Bâtiments** : 10 % du chrono du niveau en accélérateurs de
+  construction (`speedup_rate` dans `quests.json`), arrondis aux objets
+  8 h / 1 h / 5 min ; un reste de moins de 5 min donne un objet de 5 min.
+- Les quêtes Histoire et Défis peuvent aussi donner des objets (`items` dans
+  la récompense).
+
+## Côté code
+
+- `server/internal/economy/items.go` : catalogue, butin, planification des accélérateurs.
+- `server/internal/api/handlers_items.go` : `/inventory`, `/items/use`, `/timers/speedup`.
+- Table `player_items` (joueur, objet, quantité).
+- Client : `client/internal/game/inventory_ui.go` (Sac, boutons des chronos),
+  `client/internal/client/api_items.go`.

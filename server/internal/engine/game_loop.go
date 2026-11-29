@@ -551,11 +551,9 @@ func calculateResources(island *domain.Island, delta time.Duration) bool {
 	}
 
 	// 2. Base Limits
-	limits := map[domain.ResourceType]float64{
-		domain.Wood:  5000.0,
-		domain.Stone: 5000.0,
-		domain.Rum:   3000.0,
-		domain.Gold:  10000.0,
+	limits := map[domain.ResourceType]float64{}
+	for res, v := range economy.BaseStorageLimits {
+		limits[res] = v
 	}
 
 	// 3. Process Buildings
@@ -569,9 +567,13 @@ func calculateResources(island *domain.Island, delta time.Duration) bool {
 				b.Level++
 				fmt.Printf("[GAME LOOP] Building %s Finished Construction! New Level: %d\n", b.ID, b.Level)
 				buildingsChanged = true
-			} else {
-				continue
+			} else if b.Level < 1 {
+				continue // premier chantier : rien ne tourne encore
 			}
+			// Amélioration en cours : le bâtiment garde son niveau actuel
+			// (production et capacité), comme dans les autres jeux du genre.
+			// Avant, un Entrepôt en travaux perdait sa capacité et le
+			// surplus de ressources était détruit.
 		}
 
 		stats, err := economy.GetBuildingStats(b.Type, b.Level)
