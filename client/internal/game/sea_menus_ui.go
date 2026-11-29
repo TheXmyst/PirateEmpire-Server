@@ -183,6 +183,10 @@ func (g *Game) DrawStationMenu(screen *ebiten.Image) {
 		}
 		sub += " · " + fleetStateLabel(f)
 		drawLabel(screen, sub, px+36, rowY+32, 12, false, themeMuted)
+		if f.HarvestRatePerHour > 0 {
+			drawLabel(screen, fmt.Sprintf("+%s %s/h", formatThousands(f.HarvestRatePerHour), harvestResName(domain.ResourceType(f.StoredResource))),
+				px+36+textWidth(sub, bodyFace(12, false))+10, rowY+32, 12, true, themeGold)
+		}
 
 		switch stationFleetAction(f) {
 		case "send":
