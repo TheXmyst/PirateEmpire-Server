@@ -187,9 +187,14 @@ func rewardItemsText(items []client.ItemGrant) string {
 	if t := speedupTotalText(items); t != "" {
 		parts = append(parts, t)
 	}
+	if t := crateTotalText(items); t != "" {
+		parts = append(parts, t)
+	}
 	others := 0
 	for _, it := range items {
-		if _, _, ok := speedupFromID(it.Item); !ok {
+		_, _, isSpeed := speedupFromID(it.Item)
+		_, _, isCrate := crateFromID(it.Item)
+		if !isSpeed && !isCrate {
 			others += int(it.Qty)
 		}
 	}
@@ -200,6 +205,22 @@ func rewardItemsText(items []client.ItemGrant) string {
 		parts = append(parts, fmt.Sprintf("+%d objets", others))
 	}
 	return strings.Join(parts, ", ")
+}
+
+// crateTotalText : les caisses de ressources en bref (« caisses 500 bois,
+// 1 500 or »).
+func crateTotalText(items []client.ItemGrant) string {
+	tot := crateTotals(items)
+	var parts []string
+	for _, res := range []string{"wood", "stone", "gold", "rum"} {
+		if v := tot[res]; v > 0 {
+			parts = append(parts, formatThousands(v)+" "+resourceNameFR[res])
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "caisses " + strings.Join(parts, ", ")
 }
 
 func progressLabel(x client.Quest) string {

@@ -23,6 +23,14 @@ Tout est dans `server/configs/quests.json` (relancer le serveur après une modif
   (`tutorial`), leur objectif et leur récompense (`wood`, `stone`, `gold`, `rum`, `tickets`,
   et `items` : `[{"item": "speed_1h", "qty": 1}]`).
 
+- `crate_bonus_rate` (0.5) : en plus de sa récompense, chaque quête donne des
+  caisses de ressources dans le Sac valant cette part de son bois, sa pierre, son or
+  et son rhum (arrondi à la caisse de 100 au-dessus). Les caisses s'ouvrent quand on
+  veut, donc elles ne sont jamais bloquées par un entrepôt plein. Les quêtes
+  réclamées avant l'arrivée des caisses les reçoivent au démarrage du serveur
+  (colonne `crates_granted` de `player_quest_claims`, une seule fois par quête).
+  Attention : changer ce taux ne redonne rien aux quêtes déjà réclamées.
+
 Types d'objectifs possibles : `building_level`, `buildings_level` (liste ou `["all"]`),
 `buildings_built`, `tech_count`, `tech`, `ships_owned` (avec `ship_type` en option),
 `fleet_size`, `ship_crewed`, `militia_all_types`, `captains_owned`, `captain_rarity`,

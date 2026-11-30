@@ -672,6 +672,9 @@ type PlayerQuestClaim struct {
 	PlayerID  uuid.UUID `json:"player_id" gorm:"type:uuid;primaryKey"`
 	QuestID   string    `json:"quest_id" gorm:"primaryKey"`
 	ClaimedAt time.Time `json:"claimed_at"`
+	// CratesGranted : les caisses de ressources de la quête ont été données
+	// (à la réclamation, ou par le rattrapage au démarrage du serveur).
+	CratesGranted bool `json:"crates_granted" gorm:"not null;default:false"`
 }
 
 func (PlayerQuestClaim) TableName() string {

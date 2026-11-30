@@ -335,6 +335,38 @@ func SpeedupGrantsFor(seconds float64, scope string) []Grant {
 	return MergeGrants(out)
 }
 
+// ResourceCrateGrantsFor découpe une quantité de ressource (« wood »,
+// « stone », « gold », « rum ») en caisses du Sac, de la plus grosse à la plus
+// petite. La quantité est d'abord arrondie au-dessus à la plus petite caisse :
+// une récompense non nulle donne toujours au moins une caisse.
+func ResourceCrateGrantsFor(resource string, amount float64) []Grant {
+	if amount <= 0 {
+		return nil
+	}
+	itemsMu.RLock()
+	var pool []ItemDef
+	for _, d := range itemDefs {
+		if d.Category == ItemCategoryResource && d.Resource != nil && d.Resource.Resource == resource {
+			pool = append(pool, d)
+		}
+	}
+	itemsMu.RUnlock()
+	if len(pool) == 0 {
+		return nil
+	}
+	sort.Slice(pool, func(i, j int) bool { return pool[i].Resource.Amount > pool[j].Resource.Amount })
+	smallest := pool[len(pool)-1].Resource.Amount
+	left := math.Ceil(amount/smallest) * smallest
+	var out []Grant
+	for _, d := range pool {
+		if n := math.Floor((left + 1e-6) / d.Resource.Amount); n > 0 {
+			out = append(out, Grant{Item: d.ID, Qty: n})
+			left -= n * d.Resource.Amount
+		}
+	}
+	return out
+}
+
 // SpeedupStock : un accélérateur possédé (pour le choix automatique).
 type SpeedupStock struct {
 	ItemID  string

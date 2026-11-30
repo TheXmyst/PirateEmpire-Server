@@ -76,6 +76,12 @@ func main() {
 	if err := economy.LoadQuestConfig("configs/quests.json"); err != nil {
 		panic(err)
 	}
+	// Caisses de ressources des quêtes : rattrapage des quêtes déjà réclamées.
+	if n, crates, err := api.BackfillQuestCrates(db); err != nil {
+		fmt.Printf("[QUESTS] rattrapage des caisses échoué : %v\n", err)
+	} else if n > 0 {
+		fmt.Printf("[QUESTS] rattrapage : %d caisses données à %d joueurs\n", crates, n)
+	}
 
 	// Charger le monde en mémoire (une seule grosse lecture, au démarrage).
 	world, err := engine.LoadWorld(db)

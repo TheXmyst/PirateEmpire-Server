@@ -61,6 +61,9 @@ func TestQuestConfigShape(t *testing.T) {
 	secs := 0
 	for _, g := range d.Reward.Items {
 		it, ok := GetItemDef(g.Item)
+		if ok && it.Resource != nil {
+			continue // caisses de ressources (crate_bonus_rate)
+		}
 		if !ok || it.Speedup == nil || it.Speedup.Scope != SpeedupScopeBuilding {
 			t.Fatalf("HdV 10 : objet inattendu %+v", g)
 		}

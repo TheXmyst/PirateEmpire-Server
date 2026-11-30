@@ -146,10 +146,32 @@
             "description": "Réduit un chrono de recherche de 8 h."
         },
         {
+            "id": "crate_wood_100",
+            "name": "Caisse de bois (100)",
+            "category": "resource",
+            "sort": 413,
+            "resource": {
+                "resource": "wood",
+                "amount": 100
+            },
+            "description": "Ajoute 100 bois à ton île."
+        },
+        {
+            "id": "crate_wood_500",
+            "name": "Caisse de bois (500)",
+            "category": "resource",
+            "sort": 414,
+            "resource": {
+                "resource": "wood",
+                "amount": 500
+            },
+            "description": "Ajoute 500 bois à ton île."
+        },
+        {
             "id": "crate_wood_1k",
             "name": "Caisse de bois (1 k)",
             "category": "resource",
-            "sort": 413,
+            "sort": 415,
             "resource": {
                 "resource": "wood",
                 "amount": 1000
@@ -160,7 +182,7 @@
             "id": "crate_wood_5k",
             "name": "Caisse de bois (5 k)",
             "category": "resource",
-            "sort": 414,
+            "sort": 416,
             "resource": {
                 "resource": "wood",
                 "amount": 5000
@@ -171,7 +193,7 @@
             "id": "crate_wood_25k",
             "name": "Caisse de bois (25 k)",
             "category": "resource",
-            "sort": 415,
+            "sort": 417,
             "resource": {
                 "resource": "wood",
                 "amount": 25000
@@ -182,7 +204,7 @@
             "id": "crate_wood_100k",
             "name": "Caisse de bois (100 k)",
             "category": "resource",
-            "sort": 416,
+            "sort": 418,
             "resource": {
                 "resource": "wood",
                 "amount": 100000
@@ -193,7 +215,7 @@
             "id": "crate_wood_500k",
             "name": "Caisse de bois (500 k)",
             "category": "resource",
-            "sort": 417,
+            "sort": 419,
             "resource": {
                 "resource": "wood",
                 "amount": 500000
@@ -201,10 +223,32 @@
             "description": "Ajoute 500 000 bois à ton île."
         },
         {
+            "id": "crate_stone_100",
+            "name": "Caisse de pierre (100)",
+            "category": "resource",
+            "sort": 420,
+            "resource": {
+                "resource": "stone",
+                "amount": 100
+            },
+            "description": "Ajoute 100 pierre à ton île."
+        },
+        {
+            "id": "crate_stone_500",
+            "name": "Caisse de pierre (500)",
+            "category": "resource",
+            "sort": 421,
+            "resource": {
+                "resource": "stone",
+                "amount": 500
+            },
+            "description": "Ajoute 500 pierre à ton île."
+        },
+        {
             "id": "crate_stone_1k",
             "name": "Caisse de pierre (1 k)",
             "category": "resource",
-            "sort": 418,
+            "sort": 422,
             "resource": {
                 "resource": "stone",
                 "amount": 1000
@@ -215,7 +259,7 @@
             "id": "crate_stone_5k",
             "name": "Caisse de pierre (5 k)",
             "category": "resource",
-            "sort": 419,
+            "sort": 423,
             "resource": {
                 "resource": "stone",
                 "amount": 5000
@@ -226,7 +270,7 @@
             "id": "crate_stone_25k",
             "name": "Caisse de pierre (25 k)",
             "category": "resource",
-            "sort": 420,
+            "sort": 424,
             "resource": {
                 "resource": "stone",
                 "amount": 25000
@@ -237,7 +281,7 @@
             "id": "crate_stone_100k",
             "name": "Caisse de pierre (100 k)",
             "category": "resource",
-            "sort": 421,
+            "sort": 425,
             "resource": {
                 "resource": "stone",
                 "amount": 100000
@@ -248,7 +292,7 @@
             "id": "crate_stone_500k",
             "name": "Caisse de pierre (500 k)",
             "category": "resource",
-            "sort": 422,
+            "sort": 426,
             "resource": {
                 "resource": "stone",
                 "amount": 500000
@@ -256,10 +300,32 @@
             "description": "Ajoute 500 000 pierre à ton île."
         },
         {
+            "id": "crate_gold_100",
+            "name": "Coffret d'or (100)",
+            "category": "resource",
+            "sort": 427,
+            "resource": {
+                "resource": "gold",
+                "amount": 100
+            },
+            "description": "Ajoute 100 or à ton île."
+        },
+        {
+            "id": "crate_gold_500",
+            "name": "Coffret d'or (500)",
+            "category": "resource",
+            "sort": 428,
+            "resource": {
+                "resource": "gold",
+                "amount": 500
+            },
+            "description": "Ajoute 500 or à ton île."
+        },
+        {
             "id": "crate_gold_1k",
             "name": "Coffret d'or (1 k)",
             "category": "resource",
-            "sort": 423,
+            "sort": 429,
             "resource": {
                 "resource": "gold",
                 "amount": 1000
@@ -270,7 +336,7 @@
             "id": "crate_gold_5k",
             "name": "Coffret d'or (5 k)",
             "category": "resource",
-            "sort": 424,
+            "sort": 430,
             "resource": {
                 "resource": "gold",
                 "amount": 5000
@@ -281,7 +347,7 @@
             "id": "crate_gold_25k",
             "name": "Coffret d'or (25 k)",
             "category": "resource",
-            "sort": 425,
+            "sort": 431,
             "resource": {
                 "resource": "gold",
                 "amount": 25000
@@ -292,7 +358,7 @@
             "id": "crate_gold_100k",
             "name": "Coffret d'or (100 k)",
             "category": "resource",
-            "sort": 426,
+            "sort": 432,
             "resource": {
                 "resource": "gold",
                 "amount": 100000
@@ -303,7 +369,7 @@
             "id": "crate_gold_500k",
             "name": "Coffret d'or (500 k)",
             "category": "resource",
-            "sort": 427,
+            "sort": 433,
             "resource": {
                 "resource": "gold",
                 "amount": 500000
@@ -311,10 +377,21 @@
             "description": "Ajoute 500 000 or à ton île."
         },
         {
+            "id": "crate_rum_100",
+            "name": "Tonneau de rhum (100)",
+            "category": "resource",
+            "sort": 434,
+            "resource": {
+                "resource": "rum",
+                "amount": 100
+            },
+            "description": "Ajoute 100 rhum à ton île."
+        },
+        {
             "id": "crate_rum_500",
             "name": "Tonneau de rhum (500)",
             "category": "resource",
-            "sort": 428,
+            "sort": 435,
             "resource": {
                 "resource": "rum",
                 "amount": 500
@@ -325,7 +402,7 @@
             "id": "crate_rum_2500",
             "name": "Tonneau de rhum (2,5 k)",
             "category": "resource",
-            "sort": 429,
+            "sort": 436,
             "resource": {
                 "resource": "rum",
                 "amount": 2500
@@ -336,7 +413,7 @@
             "id": "crate_rum_10k",
             "name": "Tonneau de rhum (10 k)",
             "category": "resource",
-            "sort": 430,
+            "sort": 437,
             "resource": {
                 "resource": "rum",
                 "amount": 10000
