@@ -28,9 +28,9 @@ func TestQuestConfigShape(t *testing.T) {
 		count[d.Family]++
 		tickets += d.Reward.Tickets
 	}
-	// Bâtiments : 30 niveaux pour 11 bâtiments, 1 seul pour la Taverne.
-	if count[QuestFamilyStory] != 15 || count[QuestFamilyBuilding] != 331 || count[QuestFamilyChallenge] != 24 {
-		t.Errorf("familles : %v (attendu 15 / 331 / 24)", count)
+	// Bâtiments : 30 niveaux pour 10 bâtiments, 1 seul pour la Taverne (Chambre des Plans pas encore constructible).
+	if count[QuestFamilyStory] != 15 || count[QuestFamilyBuilding] != 301 || count[QuestFamilyChallenge] != 24 {
+		t.Errorf("familles : %v (attendu 15 / 301 / 24)", count)
 	}
 	if tickets != 13 {
 		t.Errorf("tickets : %d (attendu 13)", tickets)
