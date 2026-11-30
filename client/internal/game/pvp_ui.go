@@ -45,7 +45,7 @@ func (g *Game) executePvpAttack() {
 		defer func() { g.ui.PvpAttackBusy = false }()
 
 		// Send fleet to attack (travel system)
-		travelTime, distance, err := g.api.SendPvpAttack(fleetID, targetID)
+		travelTime, distance, err := g.api.SendPvpAttack(fleetID, targetID, g.ui.LoadChoice)
 		if err != nil {
 			g.ui.PvpAttackError = friendlyError(err)
 			return

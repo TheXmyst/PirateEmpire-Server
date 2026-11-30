@@ -16,6 +16,7 @@ import (
 type SendPvpAttackRequest struct {
 	FleetID        string `json:"fleet_id"`
 	TargetIslandID string `json:"target_island_id"`
+	LoadPct        int    `json:"load_pct,omitempty"` // 100, 125 ou 150 (0 = garder le réglage)
 }
 
 // SendPvpAttackResponse response for send attack
@@ -111,6 +112,9 @@ func SendPvpAttack(c echo.Context) error {
 	fmt.Printf("[FLEET_STATE] fleet=%s from=%s to=%s reason=SendPvpAttack\n", fleet.ID, oldState, fleet.State)
 
 	fleet.TargetIslandID = &targetIslandID
+	if req.LoadPct > 0 {
+		fleet.LoadPct = economy.NormalizeLoadPct(req.LoadPct)
+	}
 	fleet.TargetX = &targetIsland.X
 	fleet.TargetY = &targetIsland.Y
 

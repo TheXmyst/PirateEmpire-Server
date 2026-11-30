@@ -697,6 +697,9 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) {
 			if n := len(f.Ships); n > 1 {
 				sub += fmt.Sprintf(" · %d navires", n)
 			}
+			if ol := overloadLabel(&f); ol != "" {
+				sub = ol
+			}
 			lx, ly := g.seaToScreen(lead.RealX, lead.RealY-labelUp)
 			labels = append(labels, seaLabel{x: lx, y: ly - 8, title: f.Name, sub: sub, accent: color.NRGBA{108, 196, 138, 255}})
 		}

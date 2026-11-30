@@ -35,6 +35,7 @@ type CombatResult struct {
 	MilitiaLostA         int        `json:"militia_lost_a,omitempty"`
 	CaptainInjuredUntilA *time.Time `json:"captain_injured_until_a,omitempty"`
 	CaptainInjuredNameA  string     `json:"captain_injured_name_a,omitempty"`
+	LootLeftA            float64    `json:"loot_left_a,omitempty"` // butin laissé faute de place dans la cale
 }
 
 // CombatRound represents a single round of combat

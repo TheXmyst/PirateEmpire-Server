@@ -182,6 +182,9 @@ func (g *Game) DrawStationMenu(screen *ebiten.Image) {
 			sub += "s"
 		}
 		sub += " · " + fleetStateLabel(f)
+		if ol := overloadLabel(&f); ol != "" {
+			sub += " · " + ol
+		}
 		drawLabel(screen, sub, px+36, rowY+32, 12, false, themeMuted)
 
 		switch stationFleetAction(f) {
@@ -338,6 +341,7 @@ func (g *Game) DrawPvpFleetSelection(screen *ebiten.Image) {
 		drawButton(screen, bx, by, bw, bh, "Choisir", btnPrimary)
 		if click && isHovered(bx, by, bw, bh) {
 			g.ui.PvpSelectedFleetID = f.ID.String()
+			g.ui.LoadChoice = normalizeLoad(f.LoadPct)
 			g.ui.ShowPvpConfirm = true
 		}
 	}
@@ -357,7 +361,7 @@ func (g *Game) DrawPvpConfirmation(screen *ebiten.Image) {
 	if !g.ui.ShowPvpConfirm || g.ui.PvpSelectedTarget == nil || g.ui.PvpSelectedFleetID == "" {
 		return
 	}
-	mw, mh := 460.0, 320.0
+	mw, mh := 460.0, 400.0
 	mx, my := g.seaWindow(screen, mw, mh, "Confirmer l'attaque")
 	strokeRoundRect(screen, mx, my, mw, mh, 18, 2, themeRed)
 
@@ -374,7 +378,8 @@ func (g *Game) DrawPvpConfirmation(screen *ebiten.Image) {
 	drawLabel(screen, "Flotte : "+fleetName, mx+24, my+90, 15, true, themeText)
 	yy := my + 128
 	yy = seaWrap(screen, "• Les navires détruits sont perdus pour de bon.", mx+24, yy, mw-48, 13, themeOrange)
-	seaWrap(screen, "• Ta flotte sera bloquée 5 à 10 minutes après le combat.", mx+24, yy+2, mw-48, 13, themeOrange)
+	yy = seaWrap(screen, "• Ta flotte sera bloquée 5 à 10 minutes après le combat.", mx+24, yy+2, mw-48, 13, themeOrange)
+	g.drawLoadSelector(screen, mx+24, yy+10, mw-48)
 	if g.ui.PvpAttackError != "" {
 		seaWrap(screen, g.ui.PvpAttackError, mx+24, my+mh-96, mw-48, 13, themeRed)
 	}

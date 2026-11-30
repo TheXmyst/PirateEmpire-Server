@@ -196,6 +196,7 @@ type Fleet struct {
 	TargetPveID     *string                  `json:"target_pve_id,omitempty"`
 	AttackLoot      map[ResourceType]float64 `json:"attack_loot,omitempty"`
 	LastCombat      *FleetCombatReport       `json:"last_combat,omitempty"`
+	LoadPct         int                      `json:"load_pct,omitempty"`
 	Cargo           map[ResourceType]float64 `json:"cargo,omitempty"`
 	StationedAt     *time.Time               `json:"stationed_at,omitempty"`
 	StationedNodeID *string                  `json:"stationed_node_id,omitempty"`
@@ -421,6 +422,8 @@ type FleetCombatReport struct {
 	Loot   map[string]float64 `json:"loot,omitempty"`
 
 	MilitiaLost         int        `json:"militia_lost,omitempty"`
+	LootLeft            float64    `json:"loot_left,omitempty"`
+	Overload            string     `json:"-"` // rempli par le client
 	CaptainName         string     `json:"captain_name,omitempty"`
 	CaptainInjuredUntil *time.Time `json:"captain_injured_until,omitempty"`
 }

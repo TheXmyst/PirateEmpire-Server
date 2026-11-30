@@ -16,6 +16,7 @@ import (
 type SendPveAttackRequest struct {
 	FleetID     string `json:"fleet_id"`
 	TargetPveID string `json:"target_pve_id"` // UUID of the NPC target
+	LoadPct     int    `json:"load_pct,omitempty"` // 100, 125 ou 150 (0 = garder le réglage)
 }
 
 // SendPveAttackResponse response for send pve attack
@@ -98,6 +99,9 @@ func SendPveAttack(c echo.Context) error {
 
 	// Clear other target types
 	fleet.TargetIslandID = nil
+	if req.LoadPct > 0 {
+		fleet.LoadPct = economy.NormalizeLoadPct(req.LoadPct)
+	}
 
 	if err := db.Save(&fleet).Error; err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur sauvegarde flotte"})
