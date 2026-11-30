@@ -57,6 +57,22 @@ La simulation compte aussi ce qui arrivera dans les lots suivants (quêtes du
 jour, PvE, accélérateurs quotidiens) : sans eux, le milieu de partie est un
 peu plus lent que le tableau.
 
+## Prérequis des bâtiments et paliers de l'Académie
+
+- Un bâtiment ne dépasse jamais l'HdV, et l'HdV N demande tous les bâtiments construits au niveau N-1. Du coup, dans `buildings.json`, un `req_townhall` ne sert **qu'au niveau 1** (ouverture du bâtiment). Au-delà, il est soit inutile, soit il crée une boucle (ex. Mine d'Or 4 → HdV 5 → Mine d'Or 4, corrigé le 30/11/2026).
+- `TestPrerequisitesReachable` (economy/prereq_reachability_test.go) rejoue toute la progression HdV 1 → 30 sans limite de ressources et échoue si un prérequis bloque. Lance `go test ./internal/economy/` après chaque modification de `buildings.json` ou `tech.json`.
+- Paliers de recherche (`tech.json`, 13 recherches chacun) :
+
+| Palier | HdV / Académie | Durée | Coût bois / pierre / or / rhum |
+| --- | --- | --- | --- |
+| 1 | 3 / 1 | 10 min | 200 / 0 / 500 / 0 |
+| 2 | 6 / 6 | 4 h | 600 / 600 / 1 500 / 0 |
+| 3 | 10 / 10 | 18 h | 3 000 / 3 500 / 9 000 / 0 |
+| 4 | 15 / 15 | 2 j | 20 000 / 25 000 / 65 000 / 5 000 |
+| 5 | 20 / 20 | 4 j | 90 000 / 120 000 / 300 000 / 20 000 |
+
+  Tout l'arbre prend environ 90 jours (file occupée ~70 % du temps sur la courbe cible). Le client garde une copie dans `client/internal/game/resources/data/tech.json` : la recopier à chaque changement.
+
 ## Remettre tout le monde à zéro
 
 Quand l'économie change trop, `admin_tool wipe-progress` remet tous les
