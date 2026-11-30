@@ -236,12 +236,12 @@ func TestComputeStorageLimits(t *testing.T) {
 func TestBuildingsLevelAllIgnoresCappedTavern(t *testing.T) {
 	loadQuestTestConfig(t)
 	s := newQuestState()
-	for _, n := range []string{"Hôtel de Ville", "Scierie", "Mine d'Or", "Entrepôt", "Carrière", "Distillerie", "Académie", "Chantier Naval", "Milice", "Infirmary", "La Chambre des Plans"} {
+	for _, n := range []string{"Hôtel de Ville", "Scierie", "Mine d'Or", "Entrepôt", "Carrière", "Distillerie", "Académie", "Chantier Naval", "Milice", "Infirmary"} {
 		s.Buildings = append(s.Buildings, domain.Building{Type: n, Level: 5})
 	}
 	s.Buildings = append(s.Buildings, domain.Building{Type: "Tavern", Level: 1})
 	d := QuestDef{Objective: QuestObjective{Type: "buildings_level", Buildings: []string{"all"}, Level: 5}}
-	if p, tgt := QuestProgress(d, s); p != tgt || tgt != 11 {
-		t.Errorf("tous au niveau 5 + Taverne 1 : %v/%v, attendu 11/11 (Taverne exclue)", p, tgt)
+	if p, tgt := QuestProgress(d, s); p != tgt || tgt != 10 {
+		t.Errorf("tous au niveau 5 + Taverne 1 : %v/%v, attendu 10/10 (Taverne exclue)", p, tgt)
 	}
 }

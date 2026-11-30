@@ -1,5 +1,6 @@
 {
   "_comment": "Quêtes de progression. Les quêtes « Bâtiments » sont générées automatiquement (une par niveau de chaque bâtiment) : leur récompense = un pourcentage du coût du niveau (building_quests). Les quêtes Histoire et Défis sont listées ci-dessous. Types d'objectifs : voir server/internal/economy/quests.go.",
+  "_comment_order": "order : les bâtiments couverts par les quêtes (et par « tous les bâtiments »). La Chambre des Plans n'y est pas tant qu'elle n'est pas constructible en jeu.",
   "_comment_crates": "crate_bonus_rate : chaque quête donne EN PLUS des caisses de ressources dans le Sac valant cette part de sa récompense (0.5 = la moitié, arrondie à la caisse de 100 au-dessus). Les quêtes réclamées avant l'arrivée des caisses les reçoivent au démarrage du serveur.",
   "crate_bonus_rate": 0.5,
   "building_quests": {
@@ -9,7 +10,7 @@
     "early_refund": 0.60,
     "late_refund": 0.15,
     "speedup_rate": 0.10,
-    "order": ["Hôtel de Ville", "Scierie", "Mine d'Or", "Entrepôt", "Carrière", "Distillerie", "Académie", "Tavern", "Chantier Naval", "Milice", "Infirmary", "La Chambre des Plans"]
+    "order": ["Hôtel de Ville", "Scierie", "Mine d'Or", "Entrepôt", "Carrière", "Distillerie", "Académie", "Tavern", "Chantier Naval", "Milice", "Infirmary"]
   },
   "quests": [
     {
