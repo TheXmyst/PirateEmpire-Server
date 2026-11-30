@@ -109,3 +109,49 @@ func CapLootToHold(loot map[domain.ResourceType]float64, free float64) float64 {
 	}
 	return total - kept
 }
+
+// Surcharge de la cale (idée de Kevin, 30/11/2026) : au moment d'attaquer, le
+// joueur accepte de charger jusqu'à 100, 125 ou 150 % de sa cale. Au-delà de
+// 100 %, la flotte est ralentie : 0 % de malus à 100 %, 80 % à 150 %.
+const (
+	MaxOverloadMalus = 0.80
+	MaxLoadPct       = 150
+)
+
+// NormalizeLoadPct ramène un réglage de chargement à 100, 125 ou 150.
+func NormalizeLoadPct(v int) int {
+	switch {
+	case v >= 150:
+		return 150
+	case v >= 125:
+		return 125
+	default:
+		return 100
+	}
+}
+
+// LootRoom : place disponible pour du butin selon le chargement choisi.
+// cargoPct = bonus de cargaison du capitaine.
+func LootRoom(f *domain.Fleet, cargoPct float64) float64 {
+	capacity, used, _ := ComputeFleetPayload(f)
+	room := capacity*(1+cargoPct)*float64(NormalizeLoadPct(f.LoadPct))/100 - used
+	if room < 0 {
+		return 0
+	}
+	return room
+}
+
+// OverloadSpeedFactor : multiplicateur de vitesse d'une flotte surchargée
+// (1 = pas de malus, 0,2 = cale à 150 %).
+func OverloadSpeedFactor(f *domain.Fleet, cargoPct float64) float64 {
+	capacity, used, _ := ComputeFleetPayload(f)
+	capacity *= 1 + cargoPct
+	if capacity <= 0 || used <= capacity {
+		return 1
+	}
+	over := (used/capacity - 1) / (float64(MaxLoadPct)/100 - 1)
+	if over > 1 {
+		over = 1
+	}
+	return 1 - MaxOverloadMalus*over
+}

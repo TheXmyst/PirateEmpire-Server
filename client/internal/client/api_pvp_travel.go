@@ -9,10 +9,11 @@ import (
 )
 
 // SendPvpAttack sends a fleet to attack an enemy island
-func (c *APIClient) SendPvpAttack(fleetID, targetIslandID string) (travelTimeMinutes float64, distance float64, err error) {
-	payload := map[string]string{
+func (c *APIClient) SendPvpAttack(fleetID, targetIslandID string, loadPct int) (travelTimeMinutes float64, distance float64, err error) {
+	payload := map[string]interface{}{
 		"fleet_id":         fleetID,
 		"target_island_id": targetIslandID,
+		"load_pct":         loadPct,
 	}
 
 	payloadBytes, _ := json.Marshal(payload)
@@ -46,10 +47,11 @@ func (c *APIClient) SendPvpAttack(fleetID, targetIslandID string) (travelTimeMin
 }
 
 // SendPveAttack sends a fleet to chase a PvE target
-func (c *APIClient) SendPveAttack(fleetID, targetPveID string) error {
-	payload := map[string]string{
+func (c *APIClient) SendPveAttack(fleetID, targetPveID string, loadPct int) error {
+	payload := map[string]interface{}{
 		"fleet_id":      fleetID,
 		"target_pve_id": targetPveID,
+		"load_pct":      loadPct,
 	}
 
 	payloadBytes, _ := json.Marshal(payload)

@@ -855,18 +855,20 @@ func (g *Game) engagePveTarget(targetID string) {
 	g.ui.PveConfirmTier = targetTier
 	g.ui.PveConfirmFleetID = fleet.ID.String()
 	g.ui.PveConfirmFleetName = fleet.Name
+	g.ui.LoadChoice = normalizeLoad(fleet.LoadPct)
 
 	g.Log("[UI_PVE] click target_name=%s target_id=%s", targetName, targetID)
 }
 
 // DrawPveConfirmModal renders the PvE chase confirmation dialog
 func (g *Game) DrawPveConfirmModal(screen *ebiten.Image) {
-	panelW, panelH := 460.0, 270.0
+	panelW, panelH := 460.0, 350.0
 	panelX, panelY := g.seaWindow(screen, panelW, panelH, "Confirmer l'attaque")
 
 	drawLabel(screen, g.ui.PveConfirmTargetName, panelX+24, panelY+66, 17, true, themeText)
 	drawLabel(screen, fmt.Sprintf("Niveau %d", g.ui.PveConfirmTier), panelX+24, panelY+92, 13, false, themeMuted)
-	seaWrap(screen, fmt.Sprintf("Ta flotte « %s » va prendre la cible en chasse et l'attaquer dès qu'elle l'aura rattrapée.", g.ui.PveConfirmFleetName), panelX+24, panelY+122, panelW-48, 14, themeText)
+	ty := seaWrap(screen, fmt.Sprintf("Ta flotte « %s » va prendre la cible en chasse et l'attaquer dès qu'elle l'aura rattrapée.", g.ui.PveConfirmFleetName), panelX+24, panelY+122, panelW-48, 14, themeText)
+	g.drawLoadSelector(screen, panelX+24, ty+10, panelW-48)
 
 	btnW, btnH := 140.0, 42.0
 	cancelX, cancelY := panelX+40, panelY+panelH-62
@@ -894,7 +896,7 @@ func (g *Game) confirmPveChase() {
 	g.Log("[UI_PVE] send /pve/attack target_id=%s fleet_id=%s", g.ui.PveConfirmTargetID, g.ui.PveConfirmFleetID)
 
 	go func() {
-		err := g.api.SendPveAttack(g.ui.PveConfirmFleetID, g.ui.PveConfirmTargetID)
+		err := g.api.SendPveAttack(g.ui.PveConfirmFleetID, g.ui.PveConfirmTargetID, g.ui.LoadChoice)
 		if err != nil {
 			g.Log("[PVE] Chase start failed: %v", err)
 
@@ -1014,7 +1016,7 @@ func (g *Game) engagePvpTarget(targetID string) {
 		}()
 
 		// Send fleet to attack (travel system)
-		travelTime, distance, err := g.api.SendPvpAttack(fleetID.String(), targetID)
+		travelTime, distance, err := g.api.SendPvpAttack(fleetID.String(), targetID, 0)
 		if err != nil {
 			g.ui.PveEngageError = friendlyError(err)
 			g.ui.ShowPveEngageError = true

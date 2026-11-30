@@ -29,6 +29,7 @@ type FleetDTO struct {
 	TargetPveID             *string                `json:"target_pve_id,omitempty"`
 	AttackLoot              ResourceMap            `json:"attack_loot,omitempty"`
 	LastCombat              json.RawMessage        `json:"last_combat,omitempty"`
+	LoadPct                 int                    `json:"load_pct"`
 	Cargo                   ResourceMap            `json:"cargo"`
 	CargoCapacity           float64                `json:"cargo_capacity"`
 	CargoUsed               float64                `json:"cargo_used"`

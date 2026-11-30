@@ -219,6 +219,7 @@ type UIState struct {
 	PvpSelectedFleetID string               // Fleet ID selected for attack
 	ShowPvpFleetSelect bool                 // Show fleet selection dialog
 	ShowPvpConfirm     bool                 // Show final confirmation dialog
+	LoadChoice         int                  // chargement choisi à l'envoi : 100, 125 ou 150
 	PvpAttackBusy      bool                 // Attack in progress
 	PvpAttackError     string               // Error from attack
 	PvpCombatResult    *domain.CombatResult // Combat result to display

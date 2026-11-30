@@ -104,3 +104,26 @@ func TestCapLootToHold(t *testing.T) {
 		t.Error("butin sous la capacité : ne doit pas bouger")
 	}
 }
+
+func TestOverloadAndLootRoom(t *testing.T) {
+	f := &domain.Fleet{Ships: []domain.Ship{{ID: uuid.New(), Type: "sloop"}}}
+	capa := ShipCargoCapacity("sloop")
+	for _, c := range []struct {
+		load int
+		want float64
+	}{{0, capa}, {100, capa}, {125, capa * 1.25}, {150, capa * 1.5}, {999, capa * 1.5}} {
+		f.LoadPct = c.load
+		if got := LootRoom(f, 0); got != c.want {
+			t.Errorf("chargement %d : place %v, attendu %v", c.load, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		fill float64
+		want float64
+	}{{1.0, 1}, {1.25, 0.6}, {1.5, 0.2}, {2, 0.2}, {0.5, 1}} {
+		f.Cargo = map[domain.ResourceType]float64{domain.Gold: capa * c.fill}
+		if got := OverloadSpeedFactor(f, 0); got < c.want-1e-9 || got > c.want+1e-9 {
+			t.Errorf("cale à %.0f %% : vitesse x%v, attendu x%v", c.fill*100, got, c.want)
+		}
+	}
+}

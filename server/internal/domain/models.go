@@ -266,6 +266,10 @@ type Fleet struct {
 	// afficher victoire/défaite au joueur.
 	LastCombatJSON []byte `json:"-" gorm:"column:last_combat"`
 
+	// Chargement accepté pour le butin : 100 (léger), 125 ou 150 % de la cale.
+	// Au-delà de 100 %, la flotte est ralentie (economy.OverloadSpeedFactor).
+	LoadPct int `json:"load_pct" gorm:"default:100"`
+
 	// Stationing fields (STUB - no logic implemented)
 	// Cargo Inventory (New System)
 	CargoJSON []byte                   `json:"-" gorm:"column:cargo"`

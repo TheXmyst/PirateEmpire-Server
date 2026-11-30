@@ -159,6 +159,7 @@ func consumeTravelRum(fleet *domain.Fleet, captains []domain.Captain) float64 {
 	pursuing := fleet.State != domain.FleetStateReturningFromAttack
 	speed := economy.ComputeTravelSpeed(fleet, false) * 0.1 // isNPC=false, per tick (0.1s)
 	speed *= economy.CaptainSpeedMultiplier(eff, economy.FleetMorale(fleet), pursuing)
+	speed *= economy.OverloadSpeedFactor(fleet, eff.CargoPct)
 
 	hasRum := fleet.Cargo != nil && fleet.Cargo[domain.Rum] > 0
 	if !hasRum {
@@ -496,8 +497,7 @@ func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.
 	// Butin limité à la place libre de la cale (navires restants + bonus de
 	// cargaison du capitaine) ; le surplus reste sur l'épave.
 	if len(loot) > 0 {
-		capacity, used, _ := economy.ComputeFleetPayload(attackerFleet)
-		free := capacity*(1+economy.ComputeCaptainEffects(attackerCaptain).CargoPct) - used
+		free := economy.LootRoom(attackerFleet, economy.ComputeCaptainEffects(attackerCaptain).CargoPct)
 		combatRes.LootLeftA = economy.CapLootToHold(loot, free)
 	}
 
@@ -569,8 +569,7 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 		// Butin : 25 % au-dessus de la réserve (+ bonus du capitaine),
 		// plafonné par la cale libre (+ bonus de cargaison du capitaine)
 		attEff := economy.ComputeCaptainEffects(attackerCaptain)
-		capacity, used, _ := economy.ComputeFleetPayload(attackerFleet)
-		freeCargo := capacity*(1+attEff.CargoPct) - used
+		freeCargo := economy.LootRoom(attackerFleet, attEff.CargoPct)
 		loot = economy.ComputePvpLootWithBonus(targetIsland.Resources, defenderTH, freeCargo, attEff.LootPct)
 		for res, stolen := range loot {
 			targetIsland.Resources[res] -= stolen

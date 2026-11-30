@@ -26,7 +26,7 @@ func (g *Game) checkCombatReports(p *domain.Player) {
 	first := !g.seenCombatInit
 	g.seenCombatInit = true
 	var newest *domain.FleetCombatReport
-	for _, f := range p.Islands[0].Fleets {
+	for i, f := range p.Islands[0].Fleets {
 		rep := f.LastCombat
 		if rep == nil || rep.Result == nil {
 			continue
@@ -41,6 +41,7 @@ func (g *Game) checkCombatReports(p *domain.Player) {
 		}
 		if newest == nil || rep.At.After(newest.At) {
 			newest = rep
+			newest.Overload = overloadLabel(&p.Islands[0].Fleets[i])
 		}
 	}
 	if newest == nil {
@@ -65,6 +66,9 @@ func combatReportText(rep *domain.FleetCombatReport) string {
 		msg := "Contre " + enemy + "."
 		if loot := lootText(rep.Loot); loot != "" {
 			msg += " Butin dans la cale : " + loot + "."
+		}
+		if rep.Overload != "" {
+			msg += " " + rep.Overload + " au retour."
 		}
 		if rep.LootLeft >= 1 {
 			msg += fmt.Sprintf(" Cale pleine : %.0f laissés sur l'épave.", rep.LootLeft)

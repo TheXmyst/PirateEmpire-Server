@@ -278,6 +278,7 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 		// Fleet Speed: Calculate based on ship composition (weighted average)
 		baseSpeed := economy.CalculateFleetSpeed(f)
 		baseSpeed *= economy.CaptainSpeedMultiplier(capEff, economy.FleetMorale(f), false)
+		baseSpeed *= economy.OverloadSpeedFactor(f, capEff.CargoPct)
 
 		// Apply Tech Bonuses on top of ship-type speed
 		if island.Player.ID != uuid.Nil {
