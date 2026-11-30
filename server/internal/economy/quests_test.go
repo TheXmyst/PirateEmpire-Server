@@ -206,7 +206,8 @@ func TestQuestObjectives(t *testing.T) {
 		{QuestObjective{Type: "ship_crewed", Count: 1}, 1},
 		{QuestObjective{Type: "captain_rarity", Rarity: "rare", Count: 1}, 1},
 		{QuestObjective{Type: "captains_owned", Count: 3}, 2},
-		{QuestObjective{Type: "pve_wins", Tier: 1, Count: 3}, 2},
+		{QuestObjective{Type: "pve_wins", Tier: 1, Count: 3}, 3}, // un tier plus haut compte aussi
+		{QuestObjective{Type: "pve_wins", Tier: 3, Count: 3}, 0},
 		{QuestObjective{Type: "pve_wins", Count: 10}, 3},
 		{QuestObjective{Type: "counter", Counter: QuestCounterCaptainPulls, Count: 5}, 3},
 		{QuestObjective{Type: "militia_all_types"}, 1},
