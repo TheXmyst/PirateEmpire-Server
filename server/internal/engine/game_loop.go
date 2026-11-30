@@ -212,6 +212,48 @@ func completeResearchIfDue(island *domain.Island, now time.Time) bool {
 
 // UpdateFleetStationing handles movement and gathering for stationed fleets.
 // Renvoie true si au moins une flotte a changé (pour la marquer "sale").
+// homeArrivalRadius : distance (unités de la carte) sous laquelle une flotte
+// qui arrive est considérée comme rentrée au port (l'île fait ~60 de large).
+const homeArrivalRadius = 60.0
+
+func nearHome(island *domain.Island, x, y float64) bool {
+	dx, dy := x-float64(island.X), y-float64(island.Y)
+	return dx*dx+dy*dy <= homeArrivalRadius*homeArrivalRadius
+}
+
+// arriveHome : la flotte rentre au port et décharge sa cale sur l'île (dans
+// la limite de l'entrepôt ; le surplus reste dans la cale, déchargeable plus
+// tard). Avant, la navigation libre jusqu'à l'île laissait la flotte « en
+// mer » à côté du port, sans jamais décharger.
+func arriveHome(island *domain.Island, f *domain.Fleet) {
+	f.State = domain.FleetStateIdle
+	f.TargetX = nil
+	f.TargetY = nil
+	f.FreeNav = false
+	f.StationedNodeID = nil
+	f.StationedAt = nil
+	f.StoredAmount = 0
+	f.StoredResource = ""
+	for s := range f.Ships {
+		f.Ships[s].X = float64(island.X)
+		f.Ships[s].Y = float64(island.Y)
+	}
+	depositedLog := ""
+	for res, amount := range f.Cargo {
+		if amount > 0 {
+			if deposited := island.Deposit(res, amount); deposited > 0 {
+				depositedLog += fmt.Sprintf("%.0f %s, ", deposited, res)
+				f.Cargo[res] -= deposited
+			}
+		}
+	}
+	if depositedLog != "" {
+		fmt.Printf("[STATIONING] Fleet %s arrived HOME and deposited: %s\n", f.Name, depositedLog)
+	} else {
+		fmt.Printf("[STATIONING] Fleet %s arrived HOME.\n", f.Name)
+	}
+}
+
 func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 	changed := false
 	for i := range island.Fleets {
@@ -305,6 +347,15 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 			}
 		}
 
+		// Flotte arrêtée en mer juste à côté de l'île (ancienne navigation
+		// libre « vers la maison ») : on la fait rentrer au port.
+		if f.State == domain.FleetStateSeaStationed && len(f.Ships) > 0 &&
+			nearHome(island, f.Ships[0].X, f.Ships[0].Y) {
+			arriveHome(island, f)
+			changed = true
+			continue
+		}
+
 		if f.State == domain.FleetStateMoving && f.TargetX != nil && f.TargetY != nil {
 			// Move towards target
 			var refShip *domain.Ship
@@ -326,35 +377,14 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 						}
 					}
 
-					isHome := f.TargetX != nil && f.TargetY != nil && *f.TargetX == island.X && *f.TargetY == island.Y
+					// Arrivée « à la maison » : la cible est sur l'île ou tout
+					// près (un clic sur l'île en navigation libre ne tombe
+					// jamais pile sur ses coordonnées).
+					isHome := f.TargetX != nil && f.TargetY != nil &&
+						nearHome(island, float64(*f.TargetX), float64(*f.TargetY)) &&
+						f.StationedNodeID == nil
 					if isHome {
-						// Arrived Home
-						f.State = domain.FleetStateIdle
-						f.TargetX = nil
-						f.TargetY = nil
-						f.FreeNav = false
-						f.StationedNodeID = nil
-						f.StationedAt = nil
-
-						// Deposit Resources from Cargo
-						if island.Resources == nil {
-							island.Resources = make(map[domain.ResourceType]float64)
-						}
-						depositedLog := ""
-						for res, amount := range f.Cargo {
-							if amount > 0 {
-								deposited := island.Deposit(res, amount)
-								if deposited > 0 {
-									depositedLog += fmt.Sprintf("%.0f %s, ", deposited, res)
-									f.Cargo[res] -= deposited
-								}
-							}
-						}
-						if depositedLog != "" {
-							fmt.Printf("[STATIONING] Fleet %s arrived HOME and deposited: %s\n", f.Name, depositedLog)
-						} else {
-							fmt.Printf("[STATIONING] Fleet %s arrived HOME.\n", f.Name)
-						}
+						arriveHome(island, f)
 					} else if f.StationedNodeID != nil {
 						f.State = domain.FleetStateStationed
 						now := time.Now()
@@ -459,33 +489,7 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 				dist := math.Sqrt(dx*dx + dy*dy)
 
 				if dist < 10.0 {
-					// Arrived Home
-					f.State = domain.FleetStateIdle
-					f.TargetX = nil
-					f.TargetY = nil
-
-					// Deposit Resources from Cargo
-					if island.Resources == nil {
-						island.Resources = make(map[domain.ResourceType]float64)
-					}
-					depositedLog := ""
-					for res, amount := range f.Cargo {
-						if amount > 0 {
-							island.Resources[res] += amount
-							depositedLog += fmt.Sprintf("%.0f %s, ", amount, res)
-							f.Cargo[res] = 0 // Clear cargo
-						}
-					}
-
-					// Clear deprecated fields just in case
-					f.StoredAmount = 0
-					f.StoredResource = ""
-
-					if depositedLog != "" {
-						fmt.Printf("[STATIONING] Fleet %s returned and deposited: %s\n", f.Name, depositedLog)
-					} else {
-						fmt.Printf("[STATIONING] Fleet %s returned empty.\n", f.Name)
-					}
+					arriveHome(island, f)
 				} else {
 					// Calculate Wind Angle (Same as Moving)
 					angleRad := math.Atan2(dy, dx)
