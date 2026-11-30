@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"time"
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
@@ -126,4 +127,44 @@ func applyLootBonus(loot map[domain.ResourceType]float64, captain *domain.Captai
 	if eff.TicketChance > 0 && rand.Float64() < eff.TicketChance {
 		loot[domain.CaptainTicket] += 1
 	}
+}
+
+// applyFleetLosses : navires coulés (selon l'intensité en cas de défaite),
+// milice perdue et capitaine blessé. À appeler juste après le combat, avant
+// applyCombatOutcome et la destruction des navires (res.ShipsDestroyedA est
+// remplacé par les navires réellement coulés).
+func applyFleetLosses(db *gorm.DB, fleet *domain.Fleet, captain *domain.Captain, res *economy.CombatResult) {
+	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+	losses := economy.ResolveFleetLosses(res, fleet, rng)
+	res.MilitiaLostA = losses.MilitiaLost
+	res.CaptainInjuredA = nil
+	if !losses.Defeat {
+		return
+	}
+	sunk := map[uuid.UUID]bool{}
+	for _, id := range losses.Sunk {
+		sunk[id] = true
+	}
+	for _, s := range fleet.Ships {
+		if sunk[s.ID] {
+			continue
+		}
+		db.Model(&domain.Ship{}).Where("id = ?", s.ID).Updates(map[string]interface{}{
+			"militia_warriors": 0, "militia_archers": 0, "militia_gunners": 0,
+		})
+	}
+	if captain != nil {
+		var buildings []domain.Building
+		db.Where("island_id = ?", fleet.IslandID).Find(&buildings)
+		until := time.Now().Add(economy.CaptainInjuryDuration(captain.Rarity, economy.InfirmaryLevel(buildings)))
+		if err := db.Model(&domain.Captain{}).Where("id = ?", captain.ID).Update("injured_until", until).Error; err == nil {
+			captain.InjuredUntil = &until
+			res.CaptainInjuredA = &captain.ID
+			res.CaptainInjuredUntilA = &until
+			res.CaptainInjuredNameA = captain.Name
+			fmt.Printf("[CAPTAIN] %s blessé jusqu'à %s (défaite)\n", captain.Name, until.Format(time.RFC3339))
+		}
+	}
+	fmt.Printf("[DEFEAT] fleet=%s intensity=%.2f sunk=%d/%d militia_lost=%d\n",
+		fleet.ID, res.EnemyHealthLeftA, len(losses.Sunk), len(fleet.Ships), losses.MilitiaLost)
 }

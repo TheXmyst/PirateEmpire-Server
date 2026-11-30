@@ -54,6 +54,13 @@ func NavigateFleet(c echo.Context) error {
 		return c.JSON(http.StatusConflict, map[string]string{"error": "La flotte est occupée par un combat"})
 	}
 
+	// Un capitaine blessé ne quitte pas le port (en mer, on peut toujours rentrer).
+	if fleet.State == domain.FleetStateIdle {
+		if msg := injuredCaptainBlock(db, &fleet); msg != "" {
+			return c.JSON(http.StatusConflict, map[string]string{"error": msg})
+		}
+	}
+
 	// Update Fleet State and Target
 	tx := db.Begin()
 	defer func() {

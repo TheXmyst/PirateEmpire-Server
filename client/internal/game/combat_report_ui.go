@@ -71,10 +71,26 @@ func combatReportText(rep *domain.FleetCombatReport) string {
 		}
 		return msg
 	case "fleet_b":
-		if lost > 0 {
-			return fmt.Sprintf("Contre %s : %d navire(s) coulé(s). Renforce ta flotte avant de retenter.", enemy, lost)
+		msg := "Contre " + enemy + " : "
+		switch lost {
+		case 0:
+			msg += "ta flotte a pu s'échapper, aucun navire coulé."
+		case 1:
+			msg += "1 navire coulé."
+		default:
+			msg += fmt.Sprintf("%d navires coulés.", lost)
 		}
-		return "Contre " + enemy + " : ta flotte a battu en retraite."
+		if rep.MilitiaLost > 0 {
+			msg += fmt.Sprintf(" %d matelots perdus.", rep.MilitiaLost)
+		}
+		if rep.CaptainInjuredUntil != nil {
+			name := rep.CaptainName
+			if name == "" {
+				name = "Ton capitaine"
+			}
+			msg += fmt.Sprintf(" %s est blessé jusqu'à %s (Infirmerie).", name, rep.CaptainInjuredUntil.Local().Format("15h04"))
+		}
+		return msg
 	default:
 		return "Contre " + enemy + " : personne ne l'emporte."
 	}

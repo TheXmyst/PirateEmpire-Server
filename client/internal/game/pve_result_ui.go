@@ -69,8 +69,11 @@ func (g *Game) DrawPveResultUI(screen *ebiten.Image) {
 
 	// Reason message (if present) - displayed below winner
 	if result.ReasonMessage != "" {
-		uiPrint(screen, result.ReasonMessage, int(x+padding), int(currentY))
-		currentY += lineSpacing
+		face := bodyFace(14, false)
+		for _, line := range wrapText(result.ReasonMessage, face, w-padding*2) {
+			drawText(screen, line, face, x+padding, currentY-2, themeText, alignLeft)
+			currentY += lineSpacing + 2
+		}
 	}
 	currentY += lineSpacing
 
@@ -158,7 +161,7 @@ func (g *Game) DrawPveResultUI(screen *ebiten.Image) {
 			}
 			destroyed := ""
 			if attack.TargetDestroyed {
-				destroyed = " (coulé)"
+				destroyed = " (hors de combat)"
 			}
 			attackText := fmt.Sprintf("  %s → %s : %.0f dégâts%s", attack.AttackerType, attack.TargetType, attack.DamageDealt, destroyed)
 			if len(attackText) > 60 {

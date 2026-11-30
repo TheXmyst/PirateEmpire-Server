@@ -26,6 +26,15 @@ type CombatResult struct {
 	CaptainInjuredA  *uuid.UUID      `json:"captain_injured_a,omitempty"` // Captain injured from Fleet A (if flagship destroyed)
 	CaptainInjuredB  *uuid.UUID      `json:"captain_injured_b,omitempty"` // Captain injured from Fleet B (if flagship destroyed)
 	Applied           []string        `json:"applied,omitempty"` // Debug notes
+
+	// EnemyHealthLeftA : part (0-1) de la coque de la flotte B encore debout à
+	// la fin. Sert à mesurer l'intensité d'une défaite de A.
+	EnemyHealthLeftA float64 `json:"enemy_health_left_a"`
+
+	// Rempli après le combat (engine.applyFleetLosses) pour le rapport.
+	MilitiaLostA         int        `json:"militia_lost_a,omitempty"`
+	CaptainInjuredUntilA *time.Time `json:"captain_injured_until_a,omitempty"`
+	CaptainInjuredNameA  string     `json:"captain_injured_name_a,omitempty"`
 }
 
 // CombatRound represents a single round of combat
@@ -217,6 +226,18 @@ func ExecuteNavalCombat(
 			result.Winner = "draw"
 			result.Applied = append(result.Applied, fmt.Sprintf("Max rounds reached: Draw (%d vs %d ships)", aliveA, aliveB))
 		}
+	}
+
+	// Intensité d'une défaite de A : ce qui reste de la flotte B.
+	var startB, leftB float64
+	for _, s := range shipsB {
+		startB += s.Ship.Health + (s.CombatStats.EffectiveHP - s.CombatStats.BaseHP)
+		if !s.IsDestroyed && s.CurrentHealth > 0 {
+			leftB += s.CurrentHealth
+		}
+	}
+	if startB > 0 {
+		result.EnemyHealthLeftA = leftB / startB
 	}
 
 	// Check for captain injuries (if flagship destroyed)

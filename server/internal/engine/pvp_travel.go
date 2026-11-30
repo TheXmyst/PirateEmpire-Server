@@ -474,6 +474,9 @@ func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.
 		applyLootBonus(loot, attackerCaptain)
 	}
 
+	// Navires coulés, milice perdue, capitaine blessé
+	applyFleetLosses(db, attackerFleet, attackerCaptain, &combatRes)
+
 	// Moral, XP du capitaine, matelots sauvés (avant de couler les navires)
 	applyCombatOutcome(db, combatSide{
 		fleet:     attackerFleet,
@@ -574,6 +577,9 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 		targetIsland.ResourcesJSON = resJSON
 		db.Save(&targetIsland)
 	}
+
+	// Navires coulés, milice perdue, capitaine blessé (attaquant)
+	applyFleetLosses(db, attackerFleet, attackerCaptain, &combatRes)
 
 	// Moral, XP des capitaines, matelots sauvés (avant de couler les navires)
 	applyCombatOutcome(db, combatSide{

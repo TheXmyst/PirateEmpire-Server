@@ -61,6 +61,13 @@ func StationFleet(c echo.Context) error {
 		return c.JSON(http.StatusConflict, map[string]string{"error": "La flotte est déjà stationnée"})
 	}
 
+	// Un capitaine blessé ne quitte pas le port (en mer, on peut toujours rentrer).
+	if fleet.State == domain.FleetStateIdle {
+		if msg := injuredCaptainBlock(db, fleet); msg != "" {
+			return c.JSON(http.StatusConflict, map[string]string{"error": msg})
+		}
+	}
+
 	// Find the node
 	node := economy.GetResourceNodeByID(player.ID, req.NodeID, island.X, island.Y)
 	if node == nil {
