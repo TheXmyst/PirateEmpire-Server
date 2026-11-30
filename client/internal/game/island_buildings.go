@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"log"
@@ -192,6 +193,45 @@ func (g *Game) drawIslandBuildings(screen *ebiten.Image) {
 			op.ColorScale.ScaleAlpha(0.7)
 		}
 		screen.DrawImage(bs.img, op)
+	}
+
+	// 3) Les plaques de nom, par-dessus tous les bâtiments.
+	g.drawBuildingNamePlates(screen, list)
+}
+
+// drawBuildingNamePlates : sous chaque bâtiment, un petit encadré bois et or
+// avec son nom et son niveau (taille fixe à l'écran, masqué si on dézoome
+// beaucoup pour ne pas encombrer).
+func (g *Game) drawBuildingNamePlates(screen *ebiten.Image, list []domain.Building) {
+	if g.camZoom < 0.45 {
+		return
+	}
+	sw, sh := float64(g.screenWidth), float64(g.screenHeight)
+	fName, fLvl := bodyFace(13, true), bodyFace(11, true)
+	for _, b := range list {
+		if g.buildingSpriteFor(b.Type) == nil {
+			continue
+		}
+		gx, gy := g.buildingGroundPos(b)
+		cx := (gx-g.camX)*g.camZoom + sw/2
+		top := (gy-g.camY)*g.camZoom + sh/2 + 4
+		name := buildingDisplayName(b.Type)
+		lvl := fmt.Sprintf("Niv. %d", b.Level)
+		lvlClr := color.Color(themeMuted)
+		if b.Constructing {
+			lvl, lvlClr = fmt.Sprintf("Niv. %d → %d", b.Level, b.Level+1), themeOrange
+		}
+		nw, lw := textWidth(name, fName), textWidth(lvl, fLvl)
+		w, h := nw+lw+30, 24.0
+		x := cx - w/2
+		if x+w < 0 || x > sw || top > sh || top+h < 0 {
+			continue
+		}
+		fillRoundRect(screen, x+1, top+3, w, h, 12, color.RGBA{0, 0, 0, 80})
+		fillRoundRect(screen, x, top, w, h, 12, themePanel)
+		strokeRoundRect(screen, x, top, w, h, 12, 1.5, themeGold)
+		drawText(screen, name, fName, x+12, top+4, themeGold, alignLeft)
+		drawText(screen, lvl, fLvl, x+12+nw+6, top+6, lvlClr, alignLeft)
 	}
 }
 
