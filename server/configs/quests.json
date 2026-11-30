@@ -92,7 +92,7 @@
     {
       "id": "story_all_5", "family": "story", "phase": 1,
       "title": "Bâtisseur",
-      "description": "Monte tous tes bâtiments au niveau 5 (l'Hôtel de Ville niveau 6 est nécessaire).",
+      "description": "Monte tous tes bâtiments au niveau 5, sauf la Taverne (l'Hôtel de Ville niveau 6 est nécessaire).",
       "objective": {"type": "buildings_level", "buildings": ["all"], "level": 5},
       "reward": {"wood": 2500, "stone": 1000, "gold": 4000, "tickets": 2}
     },
@@ -120,7 +120,7 @@
     {
       "id": "story_all_8", "family": "story", "phase": 2,
       "title": "Seigneur de l'archipel",
-      "description": "Monte tous tes bâtiments au niveau 8.",
+      "description": "Monte tous tes bâtiments au niveau 8, sauf la Taverne.",
       "objective": {"type": "buildings_level", "buildings": ["all"], "level": 8},
       "reward": {"wood": 1600, "stone": 800, "gold": 2400, "tickets": 2}
     },
