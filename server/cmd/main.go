@@ -76,6 +76,13 @@ func main() {
 	if err := economy.LoadQuestConfig("configs/quests.json"); err != nil {
 		panic(err)
 	}
+	// Tutoriel d'introduction (après les objets et les navires : récompenses vérifiées)
+	if err := economy.LoadShipConfig("configs/ships.json"); err != nil {
+		panic(err)
+	}
+	if err := economy.LoadTutorialConfig("configs/tutorial.json"); err != nil {
+		panic(err)
+	}
 	// Caisses de ressources des quêtes : rattrapage des quêtes déjà réclamées.
 	if n, crates, err := api.BackfillQuestCrates(db); err != nil {
 		fmt.Printf("[QUESTS] rattrapage des caisses échoué : %v\n", err)
@@ -233,6 +240,11 @@ func main() {
 		protected.GET("/inventory", api.GetInventory)
 		protected.POST("/items/use", api.UseItem)
 		protected.POST("/timers/speedup", api.SpeedupTimer)
+
+		// Tutoriel d'introduction
+		protected.GET("/tutorial", api.GetTutorial)
+		protected.POST("/tutorial/advance", api.AdvanceTutorial)
+		protected.POST("/tutorial/skip", api.SkipTutorial)
 	}
 
 	// Dev Routes (require authentication + admin check is done in handlers)

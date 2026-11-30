@@ -80,6 +80,9 @@ func WipeAllProgress(db *gorm.DB) (int, error) {
 			"quest_fleets_stationed":          0,
 			"quest_chat_messages":             0,
 			"quest_harvested":                 0,
+			"quest_speedups_used":             0,
+			"tutorial_step":                   1,
+			"tutorial_done":                   false,
 		}).Error; err != nil {
 			return fmt.Errorf("reset players: %w", err)
 		}

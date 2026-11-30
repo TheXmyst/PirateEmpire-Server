@@ -483,6 +483,7 @@ func (ui *TechUI) drawTechDetail(screen *ebiten.Image, g *Game, t CTechnology, i
 		drawButton(screen, btnX, btnY, btnW, btnH, "Déjà apprise", btnDisabled)
 	default:
 		drawButton(screen, btnX, btnY, btnW, btnH, "Rechercher", btnPrimary)
+		tutMark("tech.start", hudRect{btnX, btnY, btnW, btnH})
 		if isMouseJustPressed(ebiten.MouseButtonLeft) && isHovered(btnX, btnY, btnW, btnH) {
 			g.StartResearch(t.ID)
 		}

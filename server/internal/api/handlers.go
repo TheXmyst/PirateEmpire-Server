@@ -144,6 +144,8 @@ func Register(c echo.Context) error {
 		UpdatedAt: time.Now(),
 		Role:      "USER",
 		IsAdmin:   false,
+		// Nouveau compte : le tutoriel commence à la première étape.
+		TutorialStep: 1,
 	}
 
 	// 2. Find or Create Sea (Matchmaking)
@@ -1036,6 +1038,9 @@ func ResetProgress(c echo.Context) error {
 	playerToReset.PityLegendaryCount = 0
 	playerToReset.PityRareCount = 0
 	playerToReset.PityUltraCount = 0
+	// Le tutoriel repart du début.
+	playerToReset.TutorialStep = 1
+	playerToReset.TutorialDone = false
 	// Set LastResetAt to now (cooldown tracking)
 	now := time.Now()
 	playerToReset.LastResetAt = &now
@@ -2607,6 +2612,10 @@ func SummonCaptain(c echo.Context) error {
 	for i := 0; i < req.Count; i++ {
 		// Roll rarity with pity
 		rarity, forced := economy.RollCaptainRarityWithPity(playerWithPity.PityUltraCount, playerWithPity.PityLegendaryCount, playerWithPity.PityRareCount)
+		// Tutoriel : le tout premier tirage du compte donne au moins un rare.
+		if i == 0 && playerWithPity.QuestCaptainPulls == 0 && rarity == domain.RarityCommon {
+			rarity, forced = domain.RarityRare, true
+		}
 		if forced && (rarity == domain.RarityLegendary || rarity == domain.RarityUltra) {
 			legendaryForced = true
 		}

@@ -475,6 +475,9 @@ func (g *Game) drawInvRow(screen *ebiten.Image, row invRow, busy bool) {
 			label = "Ouvrir"
 		}
 		drawButton(screen, row.use.x, row.use.y, row.use.w, row.use.h, label, kind)
+		if it.ID == "chest_welcome" {
+			tutMark("bag.chest", row.use)
+		}
 	} else if it.Category == "speedup" {
 		drawText(screen, "Sur un chrono", bodyFace(12, true), r.x+r.w-12-55, r.y+r.h/2-8, themeMuted, alignCenter)
 	}

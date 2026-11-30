@@ -42,6 +42,11 @@ func GetPveTargets(c echo.Context) error {
 
 	// Get PVE targets (from cache or generate new)
 	targets := economy.GetPveTargets(playerID, island.X, island.Y)
+	if tutorialWantsWreck(db, playerID) {
+		// Tutoriel : un « Navire perdu » attend tout près de l'île.
+		economy.EnsureTutorialWreck(playerID)
+		targets = economy.GetPveTargets(playerID, island.X, island.Y)
+	}
 
 	// Convert to DTOs
 	targetDTOs := make([]dto.PveTargetDTO, len(targets))

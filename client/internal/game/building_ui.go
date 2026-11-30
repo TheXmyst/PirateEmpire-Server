@@ -132,6 +132,7 @@ func (g *Game) DrawBuildingModal(screen *ebiten.Image) {
 		}
 	} else {
 		drawButton(screen, btnX, btnY, btnW, btnH, "Améliorer", btnPrimary)
+		tutMark("building.upgrade", hudRect{btnX, btnY, btnW, btnH})
 	}
 
 	// Handle Click - Upgrade

@@ -271,6 +271,9 @@ func (g *Game) drawDock(screen *ebiten.Image) {
 	mx, my := cursorPosition()
 	blocked := g.IsModalOpen()
 	for _, b := range g.dockButtons() {
+		if !blocked && !(b.id == "sea" && g.state == StateWorldMap) { // en mer, ce bouton ramène à l'île
+			tutMark("dock."+b.id, b.r)
+		}
 		hover := !blocked && b.r.has(float64(mx), float64(my))
 		r := b.r
 		if b.big {

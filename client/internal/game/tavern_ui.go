@@ -128,6 +128,7 @@ func (g *Game) DrawTavernUI(screen *ebiten.Image) {
 		k10 = btnDisabled
 	}
 	drawButton(screen, btnStartX, btnY, btnW, btnH, "Recruter x1", k1)
+	tutMark("tavern.summon", hudRect{btnStartX, btnY, btnW, btnH})
 	drawButton(screen, btnStartX+btnW+btnSpacing, btnY, btnW, btnH, "Recruter x10", k10)
 	drawLabel(screen, "1 ticket", btnStartX+btnW/2-22, btnY+btnH+8, 12, false, themeMuted)
 	drawLabel(screen, "10 tickets", btnStartX+btnW+btnSpacing+btnW/2-28, btnY+btnH+8, 12, false, themeMuted)

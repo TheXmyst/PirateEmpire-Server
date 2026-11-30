@@ -162,6 +162,7 @@ type Game struct {
 	// Journal de quêtes (quest_ui.go)
 	quest questUI
 	inv   invUI
+	tut   tutorialUI
 
 	settingsUI settingsUIState // fenêtre Réglages (settings_ui.go)
 

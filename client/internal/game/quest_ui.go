@@ -253,6 +253,9 @@ func (g *Game) drawQuestTracker(screen *ebiten.Image) {
 	}
 	q := &g.quest
 	r := g.questTrackerRect()
+	if !g.IsModalOpen() {
+		tutMark("quests.tracker", r)
+	}
 	drawThemePanel(screen, r.x, r.y, r.w, r.h, 14)
 	if !g.IsModalOpen() && r.has(cursorPositionF()) {
 		fillRoundRect(screen, r.x, r.y, r.w, r.h, 14, themePanelHi)
@@ -382,6 +385,7 @@ func (g *Game) drawQuestUI(screen *ebiten.Image) {
 			kind = btnDisabled
 		}
 		drawButton(screen, L.claimAll.x, L.claimAll.y, L.claimAll.w, L.claimAll.h, fmt.Sprintf("Tout réclamer (%d)", n), kind)
+		tutMark("quests.claim", L.claimAll)
 	}
 
 	drawInset(screen, L.list.x, L.list.y, L.list.w, L.list.h)
