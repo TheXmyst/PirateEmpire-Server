@@ -298,7 +298,7 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 						prefix = "  "
 					}
 					drawText(screen, prefix+line, lineF, rightX+padding+6, detailY, themeText, alignLeft)
-					detailY += 18
+					detailY += lineH(18)
 				}
 			}
 			detailY += 8
@@ -312,7 +312,7 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 					selectedCaptain.NavalDamageReductionPct*100, selectedCaptain.RumConsumptionReductionPct*100)
 				for _, line := range wrapText(bonus, lineF, rightW-padding*2-16) {
 					drawText(screen, line, lineF, rightX+padding+6, detailY, themeText, alignLeft)
-					detailY += 18
+					detailY += lineH(18)
 				}
 				detailY += 8
 			}

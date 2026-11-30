@@ -147,7 +147,7 @@ func (g *Game) DrawMilitiaUI(screen *ebiten.Image) {
 			if i >= 2 {
 				break
 			}
-			drawText(screen, l, bodyFace(13, true), x+24, by-44+float64(i)*17, color.RGBA{235, 90, 70, 255}, alignLeft)
+			drawText(screen, l, bodyFace(13, true), x+24, by-44+float64(i)*lineH(17), color.RGBA{235, 90, 70, 255}, alignLeft)
 		}
 	}
 }

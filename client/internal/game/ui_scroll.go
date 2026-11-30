@@ -93,6 +93,10 @@ func drawScrollBar(screen *ebiten.Image, x, y, trackH, viewH, contentH, off floa
 // zone sous le pointeur.
 func applyScrollZones() {
 	scrollConsumed = false
+	if pointerCaptured {
+		scrollConsumed = true // fenêtre Réglages ouverte
+		return
+	}
 	var px, py, delta float64
 	p := &pointer
 	if p.usingTouch {

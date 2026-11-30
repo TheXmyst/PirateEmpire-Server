@@ -66,7 +66,7 @@ func (g *Game) DrawTavernUI(screen *ebiten.Image) {
 				return
 			}
 			drawText(screen, line, lineF, area.x+16, ty, clr, alignLeft)
-			ty += 18
+			ty += lineH(18)
 		}
 	}
 	switch {

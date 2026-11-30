@@ -277,9 +277,10 @@ func (m *SeaDMSMusic) Update(dt float64) {
 		if p != nil {
 			// Apply volume ONLY if it changed (Optimization + Root Cause Fix)
 			// This ensures we aren't fighting other systems if any.
-			if m.volumes[i] != m.lastVolumes[i] {
-				p.SetVolume(m.volumes[i])
-				m.lastVolumes[i] = m.volumes[i]
+			// lastVolumes garde le volume réel (avec celui des Réglages).
+			if eff := m.volumes[i] * musicVolume(); eff != m.lastVolumes[i] {
+				p.SetVolume(eff)
+				m.lastVolumes[i] = eff
 			}
 
 			// Ensure it stays playing while in SeaView (Sync Recovery)

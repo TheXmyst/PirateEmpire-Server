@@ -284,9 +284,20 @@ func (g *Game) touchDragScrollsAt(x, y int) bool {
 	return false
 }
 
+// pointerCaptured : la fenêtre Réglages est ouverte et prend la souris et le
+// doigt pour elle seule. captureOwner est vrai pendant qu'elle lit le
+// pointeur (voir settings_ui.go) : le reste du jeu ne voit ni clic, ni
+// survol, ni molette.
+var pointerCaptured, captureOwner bool
+
+func pointerBlocked() bool { return pointerCaptured && !captureOwner }
+
 // cursorPosition remplace ebiten.CursorPosition : position de la souris, ou
 // du doigt sur téléphone.
 func cursorPosition() (int, int) {
+	if pointerBlocked() {
+		return -10000, -10000
+	}
 	if pointer.usingTouch {
 		return pointer.x, pointer.y
 	}
@@ -298,6 +309,9 @@ var inDraw bool
 
 // isMouseJustPressed remplace inpututil.IsMouseButtonJustPressed.
 func isMouseJustPressed(b ebiten.MouseButton) bool {
+	if pointerBlocked() {
+		return false
+	}
 	if inDraw && b == ebiten.MouseButtonLeft {
 		return pointer.clickForDraw
 	}
@@ -312,6 +326,9 @@ func isMouseJustPressed(b ebiten.MouseButton) bool {
 
 // isMousePressed remplace ebiten.IsMouseButtonPressed.
 func isMousePressed(b ebiten.MouseButton) bool {
+	if pointerBlocked() {
+		return false
+	}
 	if b == ebiten.MouseButtonLeft && pointer.usingTouch && pointer.pressed {
 		return true
 	}
@@ -322,6 +339,9 @@ func isMousePressed(b ebiten.MouseButton) bool {
 // Contrairement à isMouseJustPressed (qui, sur téléphone, ne part qu'au
 // lever du doigt), ça permet de commencer à faire glisser un curseur.
 func isPointerJustDown() bool {
+	if pointerBlocked() {
+		return false
+	}
 	return pointer.justDown
 }
 
@@ -338,7 +358,7 @@ func consumeEscape() bool {
 
 // wheelDelta remplace ebiten.Wheel : la molette, ou le glisser du doigt.
 func wheelDelta() (float64, float64) {
-	if scrollConsumed {
+	if scrollConsumed || pointerBlocked() {
 		return 0, 0 // déjà utilisé par une liste (ui_scroll.go)
 	}
 	x, y := ebiten.Wheel()

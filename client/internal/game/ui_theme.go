@@ -39,9 +39,18 @@ var (
 var (
 	fontsLoaded  bool
 	fontTitleSrc *text.GoTextFaceSource
-	fontBodySrc  *text.GoTextFaceSource
+	fontBodySrc  *text.GoTextFaceSource // Inter (variable : maigre à gras)
 	faceCache    = map[faceKey]text.Face{}
+
+	// Polices choisies dans les Réglages (chargées à la demande) :
+	// [0] normal, [1] gras.
+	altFontSrc = map[string]*[2]*text.GoTextFaceSource{}
 )
+
+var altFontFiles = map[string][2]string{
+	fontAtkinson: {"resources/ui/fonts/AtkinsonHyperlegible-Regular.ttf", "resources/ui/fonts/AtkinsonHyperlegible-Bold.ttf"},
+	fontDyslexic: {"resources/ui/fonts/OpenDyslexic-Regular.ttf", "resources/ui/fonts/OpenDyslexic-Bold.ttf"},
+}
 
 type faceKey struct {
 	title bool
@@ -65,22 +74,63 @@ func loadFonts() {
 	}
 }
 
-func makeFace(k faceKey) text.Face {
-	loadFonts()
-	src := fontBodySrc
-	if k.title {
-		src = fontTitleSrc
-	}
-	if src == nil {
+// altFont : la police choisie dans les Réglages (nil = Inter, ou fichier
+// introuvable).
+func altFont(id string, bold bool) *text.GoTextFaceSource {
+	files, ok := altFontFiles[id]
+	if !ok {
 		return nil
 	}
-	f := &text.GoTextFace{Source: src, Size: k.size}
-	if !k.title {
-		if k.bold {
-			f.SetVariation(text.MustParseTag("wght"), 700)
-		} else {
-			f.SetVariation(text.MustParseTag("wght"), 450)
+	srcs := altFontSrc[id]
+	if srcs == nil {
+		srcs = &[2]*text.GoTextFaceSource{}
+		for i, path := range files {
+			if b, err := readAsset(path); err == nil {
+				srcs[i], _ = text.NewGoTextFaceSource(bytes.NewReader(b))
+			}
 		}
+		if srcs[1] == nil {
+			srcs[1] = srcs[0]
+		}
+		altFontSrc[id] = srcs
+	}
+	if bold {
+		return srcs[1]
+	}
+	return srcs[0]
+}
+
+// resetFaceCache : à appeler quand la taille ou la police du texte change.
+func resetFaceCache() {
+	faceCache = map[faceKey]text.Face{}
+	faceInfos = map[text.Face]faceInfo{}
+	choiceFaces = map[string]text.Face{}
+}
+
+func makeFace(k faceKey) text.Face {
+	loadFonts()
+	size := k.size * settings.TextScale
+	if k.title {
+		// Les titres sont déjà grands : ils grossissent deux fois moins que
+		// le texte, sinon ils débordent sur les lignes en dessous.
+		size = k.size * (1 + (settings.TextScale-1)/2)
+	}
+	if k.title && settings.PirateTitles && fontTitleSrc != nil {
+		return &text.GoTextFace{Source: fontTitleSrc, Size: size}
+	}
+	// Sans titres pirates, les titres prennent la police des textes, en gras.
+	bold := k.bold || k.title
+	if src := altFont(settings.Font, bold); src != nil {
+		return &text.GoTextFace{Source: src, Size: size}
+	}
+	if fontBodySrc == nil {
+		return nil
+	}
+	f := &text.GoTextFace{Source: fontBodySrc, Size: size}
+	if bold {
+		f.SetVariation(text.MustParseTag("wght"), 700)
+	} else {
+		f.SetVariation(text.MustParseTag("wght"), 450)
 	}
 	return f
 }
@@ -91,7 +141,61 @@ func getFace(k faceKey) text.Face {
 	}
 	f := makeFace(k)
 	faceCache[k] = f
+	if f != nil {
+		faceInfos[f] = faceInfo{nominal: k.size, refAscent: refAscentRatio(k.title) * k.size}
+	}
 	return f
+}
+
+// faceInfo : ce que le code des fenêtres attendait de cette police (taille et
+// police d'origine), pour garder les textes à leur place quand le joueur
+// choisit une autre taille ou une autre police dans les Réglages.
+type faceInfo struct {
+	nominal   float64 // taille demandée par la fenêtre
+	refAscent float64 // hauteur au-dessus de la ligne d'écriture, police d'origine
+}
+
+var (
+	faceInfos   = map[text.Face]faceInfo{}
+	ascentRatio = map[bool]float64{}
+)
+
+// refAscentRatio : hauteur des lettres (au-dessus de la ligne) de la police
+// d'origine (Pirata One pour les titres, Inter pour le reste), pour 1 px.
+func refAscentRatio(title bool) float64 {
+	if r, ok := ascentRatio[title]; ok {
+		return r
+	}
+	loadFonts()
+	src := fontBodySrc
+	if title {
+		src = fontTitleSrc
+	}
+	r := 0.97
+	if src != nil {
+		f := &text.GoTextFace{Source: src, Size: 100}
+		r = f.Metrics().HAscent / 100
+	}
+	ascentRatio[title] = r
+	return r
+}
+
+// textTop : où poser le haut d'un texte pour qu'il reste centré sur la ligne
+// prévue par la fenêtre, quelle que soit la taille ou la police choisie.
+// Sans Réglages (taille normale, police d'origine), y ne change pas.
+func textTop(f text.Face, y float64) float64 {
+	info, ok := faceInfos[f]
+	if !ok {
+		return y
+	}
+	gf, ok := f.(*text.GoTextFace)
+	if !ok {
+		return y
+	}
+	// Ligne d'écriture prévue, descendue d'un tiers de ce que le texte a
+	// grossi (les lettres grandissent surtout vers le haut).
+	baseline := y + info.refAscent + 0.35*(gf.Size-info.nominal)
+	return baseline - gf.Metrics().HAscent
 }
 
 // titleFace : police pirate (titres, gros boutons).
@@ -125,7 +229,7 @@ func drawText(screen *ebiten.Image, s string, face text.Face, x, y float64, clr 
 		return
 	}
 	op := &text.DrawOptions{}
-	op.GeoM.Translate(x, y)
+	op.GeoM.Translate(x, textTop(face, y))
 	op.ColorScale.ScaleWithColor(clr)
 	if gf, ok := face.(*text.GoTextFace); ok {
 		op.LineSpacing = gf.Size * 1.3
@@ -157,8 +261,8 @@ func uiPrint(screen *ebiten.Image, s string, x, y int) {
 		return
 	}
 	op := &text.DrawOptions{}
-	op.LineSpacing = 16 // même interligne que l'ancienne police
-	op.GeoM.Translate(float64(x)+1, float64(y)+2)
+	op.LineSpacing = 16 * settings.TextScale // même interligne que l'ancienne police
+	op.GeoM.Translate(float64(x)+1, textTop(f, float64(y))+2)
 	op.ColorScale.ScaleWithColor(color.NRGBA{0, 0, 0, 150})
 	text.Draw(screen, s, f, op)
 	op.GeoM.Translate(-1, -1)
@@ -485,6 +589,22 @@ func drawIcon(screen *ebiten.Image, name string, cx, cy, size float64, clr color
 		m(16, 7)
 		l(21, 12)
 		l(16, 17)
+	case "gear": // Réglages (roue crantée)
+		for k := 0; k < 8; k++ {
+			a := float64(k) * math.Pi / 4
+			pts := [4][2]float64{{a - 0.39, 7.2}, {a - 0.17, 10}, {a + 0.17, 10}, {a + 0.39, 7.2}}
+			for j, q := range pts {
+				x := float32(12 + q[1]*math.Cos(q[0]))
+				y := float32(12 + q[1]*math.Sin(q[0]))
+				if k == 0 && j == 0 {
+					m(x, y)
+				} else {
+					l(x, y)
+				}
+			}
+		}
+		p.Close()
+		circle(12, 12, 3)
 	case "close":
 		m(6, 6)
 		l(18, 18)
