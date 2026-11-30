@@ -4,6 +4,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 	"log"
 )
 
@@ -116,9 +117,11 @@ func CalculateFleetReputation(playerID uuid.UUID) int {
 	return int(totalPower * FleetPowerToReputation)
 }
 
-// RecordPvEVictory records a PvE victory and updates player reputation
-func RecordPvEVictory(playerID uuid.UUID, tier int) (reputationGain int, err error) {
-	db := repository.GetDB()
+// RecordPvEVictory enregistre une victoire PvE (quêtes « Premier sang »,
+// « Chasseur »…) et la réputation qui va avec. db : la connexion ou la
+// transaction en cours (la base n'a qu'une connexion : ouvrir la sienne
+// pendant une transaction bloquerait tout).
+func RecordPvEVictory(db *gorm.DB, playerID uuid.UUID, tier int) (reputationGain int, err error) {
 
 	// Determine reputation gain based on tier
 	switch tier {
@@ -134,10 +137,10 @@ func RecordPvEVictory(playerID uuid.UUID, tier int) (reputationGain int, err err
 
 	// Create victory record
 	victory := domain.PvEVictory{
-		ID:               uuid.New(),
-		PlayerID:         playerID,
-		Tier:             tier,
-		ReputationGain:   reputationGain,
+		ID:             uuid.New(),
+		PlayerID:       playerID,
+		Tier:           tier,
+		ReputationGain: reputationGain,
 	}
 
 	if err := db.Create(&victory).Error; err != nil {
