@@ -50,6 +50,16 @@ func TestTownHallGate(t *testing.T) {
 		}
 	}
 
+	// Un bâtiment retiré du jeu, déjà construit, ne bloque pas.
+	old := mk(6)
+	old.Islands[0].Buildings = append(old.Islands[0].Buildings, domain.Building{Type: "La Chambre des Plans", Level: 1})
+	if lag := TownHallLaggingBuildings(old, 7); len(lag) != 0 {
+		t.Errorf("Chambre des Plans retirée : ne doit pas bloquer, obtenu %+v", lag)
+	}
+	if err := CheckPrerequisites(old, "La Chambre des Plans", 2); err == nil {
+		t.Log("note : CheckPrerequisites ne refuse pas un type inconnu (le handler /build le fait)")
+	}
+
 	// Un bâtiment ne peut pas dépasser l'HdV.
 	if err := CheckPrerequisites(mk(6), "Scierie", 7); err == nil {
 		t.Error("Scierie 7 acceptée avec un HdV 6")

@@ -238,7 +238,7 @@ func (g *Game) getBuildingDuration(bType string, level int) time.Duration {
 		category = "townhall"
 	case "Scierie", "Carrière", "Mine d'Or", "Distillerie":
 		category = "production"
-	case "Entrepôt", "Académie", "Chantier Naval", "Le Nid du Flibustier":
+	case "Entrepôt", "Académie", "Chantier Naval":
 		category = "utility"
 	}
 
