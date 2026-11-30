@@ -437,7 +437,12 @@ func QuestProgress(d QuestDef, s *QuestPlayerState) (progress, target float64) {
 		}
 		ok := 0
 		for _, n := range names {
-			if levels[n] >= o.Level {
+			want := o.Level
+			// Un bâtiment plafonné (Taverne : niveau 1) compte dès son niveau max.
+			if cfg, found := GetBuildingConfig(n); found && len(cfg.Levels) > 0 && want > len(cfg.Levels) {
+				want = len(cfg.Levels)
+			}
+			if levels[n] >= want {
 				ok++
 			}
 		}
