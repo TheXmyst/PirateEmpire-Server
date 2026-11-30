@@ -23,7 +23,7 @@ func finishedLevels(player *domain.Player) map[string]int {
 	levels := map[string]int{}
 	if len(player.Islands) > 0 {
 		for _, b := range player.Islands[0].Buildings {
-			if !b.Constructing && b.Level > levels[b.Type] {
+			if b.Level > levels[b.Type] { // en amélioration : niveau actuel
 				levels[b.Type] = b.Level
 			}
 		}

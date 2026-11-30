@@ -20,11 +20,12 @@ func CheckPrerequisites(player *domain.Player, buildingType string, targetLevel 
 	// Actually, TownHall upgrades usually depend on Resources, but user said "TH6 -> Tech Construction I".
 
 	// Determine Player's TH Level
-	// Only count TownHall that is finished (not under construction)
+	// Level = dernier niveau terminé : un HdV en amélioration garde son
+	// niveau actuel (un premier chantier est au niveau 0).
 	thLevel := 0
 	if len(player.Islands) > 0 {
 		for _, b := range player.Islands[0].Buildings {
-			if b.Type == "Hôtel de Ville" && !b.Constructing {
+			if b.Type == "Hôtel de Ville" {
 				thLevel = b.Level
 				break
 			}
@@ -97,8 +98,9 @@ func validateReq(player *domain.Player, req Requirement, currentTH int) error {
 		found := false
 		if len(player.Islands) > 0 {
 			for _, b := range player.Islands[0].Buildings {
-				// Only count finished buildings (not under construction) for prerequisites
-				if b.Type == req.ReqBuilding && !b.Constructing && b.Level >= minLvl {
+				// Un bâtiment en amélioration compte à son niveau actuel
+				// (Level ne monte qu'à la fin du chantier).
+				if b.Type == req.ReqBuilding && b.Level >= minLvl {
 					found = true
 					break
 				}

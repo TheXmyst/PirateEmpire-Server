@@ -318,19 +318,19 @@ func (g *Game) handleBuildingClick() {
 		return
 	}
 	if b.Type == "Tavern" {
-		if !b.Constructing {
+		if b.Level >= 1 { // en amélioration, la fenêtre reste ouverte
 			g.ui.ShowTavernUI = true
 			return
 		}
 	}
 	if b.Type == "Milice" {
-		if !b.Constructing {
+		if b.Level >= 1 {
 			g.ui.ShowMilitiaUI = true
 			return
 		}
 	}
 	if b.Type == "Infirmary" {
-		if !b.Constructing {
+		if b.Level >= 1 {
 			g.ui.ShowInfirmaryUI = true
 			return
 		}

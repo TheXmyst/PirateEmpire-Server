@@ -57,12 +57,10 @@ func (g *Game) finishedBuildingLevel(btype string) int {
 		if b.Type != btype {
 			continue
 		}
-		l := b.Level
-		if b.Constructing {
-			l = b.Level - 1
-		}
-		if l > lvl {
-			lvl = l
+		// Level = dernier niveau terminé (il ne monte qu'à la fin du
+		// chantier) : un bâtiment en amélioration garde son niveau.
+		if b.Level > lvl {
+			lvl = b.Level
 		}
 	}
 	return lvl
