@@ -363,6 +363,8 @@ type PveTarget struct {
 	Speed   float64  `json:"speed,omitempty"`
 	IsFleet bool     `json:"is_fleet"`
 	FleetID string   `json:"fleet_id,omitempty"`
+	// Protected : joueur protégé (débutant ou bouclier) : visible, pas attaquable.
+	Protected bool `json:"protected,omitempty"`
 }
 
 // CombatResult represents the final result of a naval combat

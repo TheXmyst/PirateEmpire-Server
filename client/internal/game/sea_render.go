@@ -641,7 +641,11 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) {
 				name = "Flotte inconnue"
 			}
 			lx, ly := g.seaToScreen(x, y-labelUp)
-			labels = append(labels, seaLabel{x: lx, y: ly - 8, title: name, sub: "Flotte d'un joueur", accent: color.NRGBA{214, 84, 70, 255}})
+			sub, accent := "Flotte d'un joueur", color.NRGBA{214, 84, 70, 255}
+			if target.Protected {
+				sub, accent = "Flotte d'un joueur · protégé", color.NRGBA{120, 170, 230, 255}
+			}
+			labels = append(labels, seaLabel{x: lx, y: ly - 8, title: name, sub: sub, accent: accent})
 		} else {
 			if g.player != nil && target.Name == g.player.Username {
 				continue // ton île est déjà dessinée
@@ -652,7 +656,11 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) {
 				name = "Inconnu"
 			}
 			lx, ly := g.seaToScreen(x, y-112*seaWS)
-			labels = append(labels, seaLabel{x: lx, y: ly, title: name, sub: fmt.Sprintf("Joueur · niv. %d", target.Tier)})
+			sub := fmt.Sprintf("Joueur · niv. %d", target.Tier)
+			if target.Protected {
+				sub = fmt.Sprintf("Protégé · niv. %d", target.Tier)
+			}
+			labels = append(labels, seaLabel{x: lx, y: ly, title: name, sub: sub})
 		}
 		if !isModalOpen && g.ui.HoverPvpTarget == target.ID && target.ID != "" {
 			hoverPvp = &g.ui.PvpTargets[i]

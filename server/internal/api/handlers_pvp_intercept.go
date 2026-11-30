@@ -7,6 +7,7 @@ import (
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/auth"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -58,6 +59,15 @@ func StartIntercept(c echo.Context) error {
 
 	if targetFleet.Island.PlayerID == player.ID {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Vous ne pouvez pas intercepter votre propre flotte"})
+	}
+
+	// Joueur protégé (protection débutant, bouclier de paix) : visible en mer
+	// mais pas attaquable.
+	var targetIsland domain.Island
+	if err := db.Preload("Player").Preload("Buildings").First(&targetIsland, "id = ?", targetFleet.IslandID).Error; err == nil {
+		if reason := economy.PvpTargetBlockReason(player, &targetIsland, time.Now()); reason != "" {
+			return c.JSON(http.StatusForbidden, map[string]string{"error": reason})
+		}
 	}
 
 	// 2. State & Location Validations

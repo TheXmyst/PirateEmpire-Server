@@ -272,6 +272,11 @@ func (g *Game) DrawPvpTargetList(screen *ebiten.Image) {
 		drawLabel(screen, fmt.Sprintf("Niveau %d", t.Tier), mx+38, ry+40, 13, false, themeMuted)
 		bw, bh := 120.0, 38.0
 		bx, by := mx+mw-22-14-bw, ry+(rowH-bh)/2
+		if t.Protected && (g.player == nil || !g.player.IsAdmin) {
+			// Visible, mais protégé (débutant ou bouclier de paix).
+			drawLabel(screen, "Protégé", bx+18, by+10, 15, true, themeMuted)
+			continue
+		}
 		drawButton(screen, bx, by, bw, bh, "Attaquer", btnDanger)
 		if click && isHovered(bx, by, bw, bh) {
 			g.ui.PvpSelectedTarget = &g.ui.PvpTargets[i]
