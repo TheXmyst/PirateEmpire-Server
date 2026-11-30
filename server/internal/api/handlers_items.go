@@ -473,3 +473,32 @@ func SpeedupTimer(c echo.Context) error {
 	}
 	return c.JSON(http.StatusOK, resp)
 }
+
+// ---------------------------------------------------------------------
+// Lot d'accélérateurs pour tester (admin_tool give-speedups)
+// ---------------------------------------------------------------------
+
+// DevSpeedupPack : environ 270 h d'accélérateurs, de tous les types.
+var DevSpeedupPack = []economy.Grant{
+	{Item: "speed_5min", Qty: 30},
+	{Item: "speed_15min", Qty: 20},
+	{Item: "speed_1h", Qty: 20},
+	{Item: "speed_3h", Qty: 5},
+	{Item: "speed_8h", Qty: 5},
+	{Item: "speed_24h", Qty: 2},
+	{Item: "speed_build_1h", Qty: 10},
+	{Item: "speed_build_8h", Qty: 10},
+	{Item: "speed_research_1h", Qty: 10},
+	{Item: "speed_research_8h", Qty: 5},
+}
+
+// GiveSpeedupPack : met DevSpeedupPack dans le Sac du joueur nommé
+// (utilisé par `admin_tool give-speedups`). Le Sac n'est pas gardé en
+// mémoire par le moteur : on peut le lancer serveur allumé.
+func GiveSpeedupPack(db *gorm.DB, username string) error {
+	var p domain.Player
+	if err := db.Where("username = ?", username).First(&p).Error; err != nil {
+		return fmt.Errorf("joueur %q introuvable : %w", username, err)
+	}
+	return addItems(db, p.ID, DevSpeedupPack)
+}

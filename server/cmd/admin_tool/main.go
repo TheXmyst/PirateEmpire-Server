@@ -32,8 +32,12 @@ func main() {
 	wipeDbFlag := wipeCmd.String("db", "", "Path to database file")
 	wipeYes := wipeCmd.Bool("yes", false, "Confirm: reset the progress of EVERY player")
 
+	speedCmd := flag.NewFlagSet("give-speedups", flag.ExitOnError)
+	speedDbFlag := speedCmd.String("db", "", "Path to database file")
+	speedUser := speedCmd.String("user", "", "Username who receives the speedup pack")
+
 	if len(os.Args) < 2 {
-		fmt.Println("Expected 'list', 'grant', 'move', 'fix-captains' or 'wipe-progress' subcommands")
+		fmt.Println("Expected 'list', 'grant', 'move', 'fix-captains', 'wipe-progress' or 'give-speedups' subcommands")
 		os.Exit(1)
 	}
 
@@ -56,8 +60,11 @@ func main() {
 	case "wipe-progress":
 		wipeCmd.Parse(os.Args[2:])
 		dbPath = *wipeDbFlag
+	case "give-speedups":
+		speedCmd.Parse(os.Args[2:])
+		dbPath = *speedDbFlag
 	default:
-		fmt.Println("Expected 'list', 'grant', 'move', 'fix-captains' or 'wipe-progress' subcommands")
+		fmt.Println("Expected 'list', 'grant', 'move', 'fix-captains', 'wipe-progress' or 'give-speedups' subcommands")
 		os.Exit(1)
 	}
 
@@ -74,13 +81,25 @@ func main() {
 
 	fmt.Printf("Using Database: %s\n", dbPath)
 
-	db, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
+	// busy_timeout : le serveur peut tourner en même temps (give-speedups).
+	db, err := gorm.Open(sqlite.Open(dbPath+"?_busy_timeout=10000"), &gorm.Config{})
 	if err != nil {
 		log.Fatalf("failed to connect database at %s: %v", dbPath, err)
 	}
 
 	// 5. Build Logic
 	switch cmd {
+	case "give-speedups":
+		// Lot d'accélérateurs (~270 h) pour un compte de test. Le Sac n'est
+		// pas gardé en mémoire par le serveur : pas besoin de l'arrêter.
+		if *speedUser == "" {
+			log.Fatalf("Indique le joueur : give-speedups -user <pseudo>")
+		}
+		if err := api.GiveSpeedupPack(db, *speedUser); err != nil {
+			log.Fatalf("Échec : %v", err)
+		}
+		fmt.Printf("Lot d'accélérateurs ajouté au Sac de %s (~270 h).\n", *speedUser)
+
 	case "wipe-progress":
 		// Remise à zéro de TOUS les joueurs (comptes conservés). Serveur arrêté !
 		if !*wipeYes {
