@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/TheXmyst/Sea-Dogs/client/internal/domain"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -271,7 +272,8 @@ func wrapText(s string, face text.Face, maxW float64) []string {
 	s = stripUnsupported(s)
 	var lines []string
 	for _, para := range strings.Split(s, "\n") {
-		words := strings.Fields(para)
+		// L'espace insécable (« Gratuit », Étape 3 !) ne coupe pas la ligne.
+		words := strings.FieldsFunc(para, func(r rune) bool { return unicode.IsSpace(r) && r != '\u00a0' })
 		cur := ""
 		for _, w := range words {
 			try := w

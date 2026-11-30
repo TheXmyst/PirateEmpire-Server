@@ -241,6 +241,9 @@ func (g *Game) DrawConstructionMenu(screen *ebiten.Image) {
 			kind, btnText = btnDisabled, "Ressources"
 		}
 		drawButton(screen, btnX, btnY+4, btnW, btnH, btnText, kind)
+		if btnY >= startY && btnY+btnH+4 <= startY+listH {
+			tutMark("build."+item.Type, hudRect{btnX, btnY + 4, btnW, btnH})
+		}
 
 		// Chrono du chantier, sous le bouton
 		if existing != nil && existing.Constructing {

@@ -162,6 +162,7 @@ type Game struct {
 	// Journal de quêtes (quest_ui.go)
 	quest questUI
 	inv   invUI
+	tut   tutorialUI
 
 	// Social
 	socialStateLoaded   bool

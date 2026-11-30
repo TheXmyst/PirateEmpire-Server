@@ -875,6 +875,7 @@ func (g *Game) DrawPveConfirmModal(screen *ebiten.Image) {
 	confirmX, confirmY := panelX+panelW-40-btnW, cancelY
 	drawButton(screen, cancelX, cancelY, btnW, btnH, "Annuler", btnSecondary)
 	drawButton(screen, confirmX, confirmY, btnW, btnH, "Attaquer", btnDanger)
+	tutMark("sea.attack", hudRect{confirmX, confirmY, btnW, btnH})
 
 	if !isMouseJustPressed(ebiten.MouseButtonLeft) {
 		return

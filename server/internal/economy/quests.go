@@ -42,6 +42,7 @@ const (
 	QuestCounterFleetsStationed  = "fleets_stationed"
 	QuestCounterChatMessages     = "chat_messages"
 	QuestCounterHarvested        = "harvested"
+	QuestCounterSpeedupsUsed     = "speedups_used"
 )
 
 var knownQuestCounters = map[string]bool{
@@ -51,6 +52,7 @@ var knownQuestCounters = map[string]bool{
 	QuestCounterFleetsStationed:  true,
 	QuestCounterChatMessages:     true,
 	QuestCounterHarvested:        true,
+	QuestCounterSpeedupsUsed:     true,
 }
 
 // Types d'objectifs reconnus.

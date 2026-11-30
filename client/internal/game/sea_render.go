@@ -615,6 +615,13 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) {
 			accent = color.NRGBA{227, 181, 83, 255}
 		}
 		l := seaLabel{x: lx, y: ly - 8, title: target.Name, sub: fmt.Sprintf("Palier %d", target.Tier), stars: target.Tier, accent: accent}
+		if target.Wreck {
+			l.sub, l.stars, l.accent = "Épave à piller", 0, color.NRGBA{108, 196, 138, 255}
+			if !isModalOpen {
+				sx, sy := g.seaToScreen(target.RealX, target.RealY)
+				tutMark("sea.wreck", hudRect{sx - 45, sy - 40, 90, 70})
+			}
+		}
 		if hover {
 			l.extra = func(cx, top float64) { g.seaDangerRating(screen, target, cx, top+6) }
 		}

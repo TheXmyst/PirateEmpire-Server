@@ -367,6 +367,8 @@ type PveTarget struct {
 	FleetID string   `json:"fleet_id,omitempty"`
 	// Protected : joueur protégé (débutant ou bouclier) : visible, pas attaquable.
 	Protected bool `json:"protected,omitempty"`
+	// Wreck : le « Navire perdu » du tutoriel (toujours battu).
+	Wreck bool `json:"wreck,omitempty"`
 }
 
 // CombatResult represents the final result of a naval combat

@@ -42,6 +42,10 @@ type PveTarget struct {
 	Speed        float64        `json:"speed"`                    // Movement speed (units/sec)
 	NextChangeAt time.Time      `json:"next_change_at,omitempty"` // Next trajectory change
 	Captain      domain.Captain `json:"captain"`                  // Representative Captain
+
+	// Wreck : le « Navire perdu » du tutoriel (immobile, sans équipage,
+	// toujours battu). Voir EnsureTutorialWreck.
+	Wreck bool `json:"wreck,omitempty"`
 }
 
 var (
@@ -238,6 +242,63 @@ func generatePveTargets(playerID uuid.UUID, islandX, islandY int) []PveTarget {
 	return targets
 }
 
+// TutorialWreckName : nom affiché de la cible du tutoriel.
+const TutorialWreckName = "Navire perdu"
+
+// TutorialWreckHull : coque du Navire perdu (part de la santé max).
+const TutorialWreckHull = 0.3
+
+// EnsureTutorialWreck transforme une cible de tier 1 du joueur en « Navire
+// perdu » : immobile, tout près de son île, sans équipage. À appeler après
+// GetPveTargets tant que le joueur n'a pas fini le tutoriel.
+func EnsureTutorialWreck(playerID uuid.UUID) {
+	pveCacheMutex.Lock()
+	defer pveCacheMutex.Unlock()
+	entry, ok := pveTargetCache[playerID]
+	if !ok {
+		return
+	}
+	for _, t := range entry.Targets {
+		if t.Wreck {
+			return
+		}
+	}
+	for i := range entry.Targets {
+		t := &entry.Targets[i]
+		if t.Tier != 1 {
+			continue
+		}
+		t.Wreck = true
+		t.Name = TutorialWreckName
+		t.RealX, t.RealY = float64(entry.IslandX)+140, float64(entry.IslandY)+60
+		t.X, t.Y = int(t.RealX), int(t.RealY)
+		t.TargetX, t.TargetY = t.RealX, t.RealY
+		t.Speed = 0
+		t.NextChangeAt = time.Time{}
+		t.Captain.Name = "Capitaine sans équipage"
+		t.Captain.Level = 1
+		t.Captain.SkillID = ""
+		return
+	}
+}
+
+// NpcFleetForTarget : la flotte PNJ d'une cible (le Navire perdu du tuto est
+// un sloop très abîmé, sans équipage et sans moral).
+func NpcFleetForTarget(t *PveTarget) domain.Fleet {
+	f := GenerateNpcFleet(t.Tier, t.ID.String())
+	if !t.Wreck {
+		return f
+	}
+	for i := range f.Ships {
+		s := &f.Ships[i]
+		s.Health = s.MaxHealth * TutorialWreckHull
+		s.MilitiaWarriors, s.MilitiaArchers, s.MilitiaGunners = 0, 0, 0
+	}
+	morale := 5
+	f.MoraleCruise = &morale
+	return f
+}
+
 // GenerateNpcFleet generates a fleet NPC runtime based on tier
 // Returns a domain.Fleet with ships but no player/island association
 // PveTier1HullFactor : coque des épaves de tier 1 (part de la santé max).
@@ -347,6 +408,9 @@ func UpdatePveTargetSimulation(delta float64, islands []domain.Island) {
 
 		for i := range entry.Targets {
 			t := &entry.Targets[i]
+			if t.Wreck {
+				continue // le Navire perdu du tuto attend sans bouger
+			}
 
 			// Direction vector
 			dx := t.TargetX - t.RealX

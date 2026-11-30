@@ -444,6 +444,7 @@ func SpeedupTimer(c echo.Context) error {
 				secs += d.Speedup.Seconds * n
 			}
 			remaining -= float64(secs)
+			BumpQuestCounter(tx, player.ID, economy.QuestCounterSpeedupsUsed, 1)
 		} else if req.Free && remaining > free {
 			return userErr("La fin gratuite n'est possible qu'à moins de %d minutes de la fin", int(free)/60)
 		}

@@ -438,7 +438,7 @@ func returnHome(db *gorm.DB, fleet *domain.Fleet) {
 // executePveCombat triggers PvE combat
 func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.PveTarget) (*economy.CombatResult, map[domain.ResourceType]float64, error) {
 	// Generate NPC Fleet from Target
-	npcFleet := economy.GenerateNpcFleet(target.Tier, target.ID.String())
+	npcFleet := economy.NpcFleetForTarget(target)
 
 	// Captain
 	// We need to use the target.Captain

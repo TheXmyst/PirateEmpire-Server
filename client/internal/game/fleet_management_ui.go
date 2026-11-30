@@ -688,6 +688,9 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 		// Crew Button placeholder (Visual only, inputs handled in Update)
 		btnCrewY := currentY + 50
 		drawButton(screen, subCol2X, btnCrewY, subCol2W-10, 34, "Gérer l'équipage", dockedKind(docked, btnSecondary))
+		if !g.ui.ShowCaptainModal && !g.ui.ShowCrewModal {
+			tutMark("fleet.crew", hudRect{subCol2X, btnCrewY, subCol2W - 10, 34})
+		}
 
 		// 3. Captain Info
 		captain := g.GetCaptainForShip(ship.ID.String())
@@ -711,6 +714,9 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 		} else {
 			// Assign
 			drawButton(screen, subCol4X, btnCaptY, subCol4W-5, 30, "Assigner", dockedKind(docked, btnPrimary))
+			if !g.ui.ShowCaptainModal {
+				tutMark("fleet.assign", hudRect{subCol4X, btnCaptY, subCol4W - 5, 30})
+			}
 		}
 
 		currentY += lineH + 10
@@ -1358,6 +1364,7 @@ func (g *Game) DrawCaptainSelectionModal(screen *ebiten.Image) {
 			}
 			btnCol := color.RGBA{0, 150, 0, 255}
 			drawButton(screen, float64(selectBtnX), float64(btnY), float64(btnW), float64(btnH), "Select", kindFromColor(btnCol))
+			tutMark("fleet.select", hudRect{float64(selectBtnX), float64(btnY), float64(btnW), float64(btnH)})
 
 			// Handle select click
 			if isMouseJustPressed(ebiten.MouseButtonLeft) && clickInList() {

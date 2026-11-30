@@ -44,6 +44,9 @@ func (g *Game) Update() error {
 	t0 := time.Now()
 	g.updatePointer()
 	applyScrollZones()
+	// Tutoriel : sa bulle prend ses clics, et en phase guidée il bloque ceux
+	// qui sortent de la cible (avant que le reste du jeu ne les voie).
+	g.updateTutorial()
 	// Un clic vu par cette mise à jour reste visible jusqu'au prochain Draw :
 	// quand le jeu affiche moins d'images qu'il ne fait de mises à jour, les
 	// boutons gérés dans Draw ne le ratent plus.
@@ -75,6 +78,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	beginScrollZones()
 	g.drawGame(screen)
 	endScrollZones()
+	g.drawTutorial(screen)
 	g.drawTouchButtons(screen)
 	inDraw = false
 	pointer.clickForDraw = false

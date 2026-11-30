@@ -193,6 +193,11 @@ func (g *Game) drawIslandBuildings(screen *ebiten.Image) {
 			op.ColorScale.ScaleAlpha(0.7)
 		}
 		screen.DrawImage(bs.img, op)
+		if !g.IsModalOpen() {
+			if x0, y0, x1, y1, ok := g.buildingScreenRect(b); ok {
+				tutMark("island."+b.Type, hudRect{x0, y0, x1 - x0, y1 - y0})
+			}
+		}
 	}
 
 	// 3) Les plaques de nom, par-dessus tous les bâtiments.

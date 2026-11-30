@@ -141,6 +141,7 @@ func (g *Game) DrawMilitiaUI(screen *ebiten.Image) {
 		kind, label = btnDisabled, "Ressources"
 	}
 	drawButton(screen, bx, by, bw, bh, label, kind)
+	tutMark("militia.recruit", hudRect{bx, by, bw, bh})
 
 	if g.ui.MilitiaError != "" {
 		for i, l := range wrapText(stripUnsupported(g.ui.MilitiaError), bodyFace(13, true), w-48) {

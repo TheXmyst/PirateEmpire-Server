@@ -160,6 +160,13 @@ func (g *Game) DrawDashboard(screen *ebiten.Image) {
 				kind = btnDisabled
 			}
 			drawButton(screen, j.btn.x, j.btn.y, j.btn.w, j.btn.h, j.action, kind)
+			if kind != btnDisabled {
+				if j.free {
+					tutMark("timer.free", j.btn)
+				} else {
+					tutMark("timer.speedup", j.btn)
+				}
+			}
 		}
 		ry += 50
 	}

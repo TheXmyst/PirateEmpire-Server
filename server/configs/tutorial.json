@@ -1,0 +1,122 @@
+{
+  "_comment": "Tutoriel d'introduction (lot 2). Une étape à la fois, dans l'ordre. objective reprend les objectifs des quêtes (building_level, counter, pve_wins…) plus quelques types propres au tuto (voir economy/tutorial.go). targets : noms des éléments à faire briller côté client, du plus précis au plus général (le premier visible à l'écran est montré). phase 1 = guidée (le reste de l'écran est bloqué quand aucune fenêtre n'est ouverte), phase 2 = accompagnée.",
+  "guide": "Quartier-maître Barnaby",
+  "steps": [
+    {
+      "id": "hdv_build", "phase": 1,
+      "text": "Bienvenue, capitaine ! Cette île est à toi. Commençons par l'Hôtel de Ville : touche « Construire », puis choisis-le.",
+      "targets": ["build.Hôtel de Ville", "dock.build"],
+      "objective": {"type": "building_started", "building": "Hôtel de Ville"}
+    },
+    {
+      "id": "free_finish", "phase": 1,
+      "text": "Les petits chantiers se terminent gratuitement. Touche « Gratuit » dans le panneau En cours.",
+      "targets": ["timer.free"],
+      "objective": {"type": "building_level", "building": "Hôtel de Ville", "level": 1},
+      "reward": {"items": [{"item": "speed_5min", "qty": 2}]}
+    },
+    {
+      "id": "sawmill", "phase": 1,
+      "text": "Il nous faut du bois : construis une Scierie.",
+      "targets": ["build.Scierie", "timer.free", "dock.build"],
+      "objective": {"type": "building_level", "building": "Scierie", "level": 1}
+    },
+    {
+      "id": "claim", "phase": 1,
+      "text": "Chaque tâche rapporte une récompense. Ouvre tes quêtes et touche « Réclamer ».",
+      "targets": ["quests.claim", "quests.tracker"],
+      "objective": {"type": "quests_claimed", "count": 1}
+    },
+    {
+      "id": "gold_mine", "phase": 1,
+      "text": "L'or paie presque tout : construis une Mine d'Or.",
+      "targets": ["build.Mine d'Or", "timer.free", "dock.build"],
+      "objective": {"type": "building_level", "building": "Mine d'Or", "level": 1}
+    },
+    {
+      "id": "townhall_2", "phase": 1,
+      "text": "Agrandissons l'Hôtel de Ville : touche « Construire », puis « Améliorer » sur l'Hôtel de Ville.",
+      "targets": ["build.Hôtel de Ville", "building.upgrade", "timer.free", "dock.build"],
+      "objective": {"type": "building_level", "building": "Hôtel de Ville", "level": 2},
+      "reward": {"items": [{"item": "speed_5min", "qty": 2}]}
+    },
+    {
+      "id": "quarry", "phase": 1,
+      "text": "La pierre sert aux plus beaux bâtiments : construis une Carrière.",
+      "targets": ["build.Carrière", "timer.free", "dock.build"],
+      "objective": {"type": "building_level", "building": "Carrière", "level": 1}
+    },
+    {
+      "id": "welcome_chest", "phase": 1,
+      "text": "Un cadeau t'attend dans ton Sac : ouvre le Coffre de bienvenue.",
+      "targets": ["bag.chest", "dock.bag"],
+      "objective": {"type": "item_absent", "item": "chest_welcome"}
+    },
+    {
+      "id": "townhall_3", "phase": 1,
+      "text": "Pour l'Hôtel de Ville 3, tes bâtiments doivent d'abord être niveau 2. À l'HdV 3, tu mènes deux chantiers à la fois !",
+      "targets": ["build.Hôtel de Ville", "building.upgrade", "timer.free", "dock.build"],
+      "objective": {"type": "building_level", "building": "Hôtel de Ville", "level": 3},
+      "reward": {"items": [{"item": "speed_15min", "qty": 1}]}
+    },
+    {
+      "id": "research", "phase": 2,
+      "text": "Le savoir rend fort. Construis l'Académie, ouvre-la, choisis une recherche et touche « Rechercher ».",
+      "targets": ["tech.start", "build.Académie", "island.Académie", "dock.build"],
+      "objective": {"type": "research_started"},
+      "reward": {"items": [{"item": "speed_research_5min", "qty": 3}]}
+    },
+    {
+      "id": "captain", "phase": 2,
+      "text": "Un capitaine mène tes navires. Construis la Taverne, puis recrute avec ton ticket : ton premier capitaine sera au moins rare !",
+      "targets": ["tavern.summon", "build.Tavern", "island.Tavern", "dock.build"],
+      "objective": {"type": "counter", "counter": "captain_pulls", "count": 1},
+      "reward": {"ship": "sloop"}
+    },
+    {
+      "id": "assign_captain", "phase": 2,
+      "text": "Cadeau : un Sloop t'attend au port, dans la Flotte 1. Ouvre la Flotte et donne-lui ton capitaine.",
+      "targets": ["fleet.select", "fleet.assign", "dock.fleet"],
+      "objective": {"type": "captain_assigned", "count": 1}
+    },
+    {
+      "id": "crew", "phase": 2,
+      "text": "Il faut des marins à bord. La Milice demande l'Hôtel de Ville 4 et l'Académie 2 : construis-la, recrute, puis place des matelots sur ton Sloop (menu Flotte).",
+      "targets": ["militia.recruit", "fleet.crew", "island.Milice", "dock.fleet"],
+      "objective": {"type": "ship_crewed", "count": 1},
+      "reward": {"items": [{"item": "speed_15min", "qty": 1}]}
+    },
+    {
+      "id": "speedup", "phase": 2,
+      "text": "Les gros chantiers prennent du temps. Lance un chantier, puis touche « Accélérer » pour utiliser un accélérateur de ton Sac.",
+      "targets": ["timer.speedup"],
+      "objective": {"type": "counter", "counter": "speedups_used", "count": 1},
+      "reward": {"items": [{"item": "speed_1h", "qty": 1}]}
+    },
+    {
+      "id": "first_blood", "phase": 2,
+      "text": "Un navire perdu rôde près de ton île. Va en Mer, touche le « Navire perdu » et attaque-le. À l'abordage !",
+      "targets": ["sea.attack", "sea.wreck", "dock.sea"],
+      "objective": {"type": "pve_wins", "count": 1}
+    },
+    {
+      "id": "back_home", "phase": 2,
+      "text": "Belle prise ! Ta flotte rentre au port avec le butin. Attends qu'elle soit à quai.",
+      "targets": [],
+      "objective": {"type": "fleets_home"}
+    },
+    {
+      "id": "station", "phase": 2,
+      "text": "La mer regorge de richesses. Envoie une flotte sur un gisement de ressources pour remplir sa cale.",
+      "targets": ["dock.sea"],
+      "objective": {"type": "counter", "counter": "fleets_stationed", "count": 1}
+    },
+    {
+      "id": "end", "phase": 2,
+      "text": "Tu sais tout, capitaine ! Suis tes quêtes pour la suite, et reviens souvent. Bon vent !",
+      "targets": [],
+      "objective": {"type": "manual"},
+      "reward": {"tickets": 1, "items": [{"item": "speed_1h", "qty": 2}]}
+    }
+  ]
+}

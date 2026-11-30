@@ -97,8 +97,8 @@ type Player struct {
 
 	// Rééquilibrage : protection débutant et tickets de gacha
 	BeginnerProtectionForfeited bool   `json:"beginner_protection_forfeited" gorm:"default:false"` // Perdue si le joueur attaque un autre joueur
-	LastDailyTicketDay          string `json:"last_daily_ticket_day" gorm:"default:''"`           // Dernier jour (AAAA-MM-JJ) où le ticket quotidien a été donné
-	TownHallTicketsLevel        int    `json:"town_hall_tickets_level" gorm:"default:0"`          // Dernier niveau d'HdV récompensé en tickets
+	LastDailyTicketDay          string `json:"last_daily_ticket_day" gorm:"default:''"`            // Dernier jour (AAAA-MM-JJ) où le ticket quotidien a été donné
+	TownHallTicketsLevel        int    `json:"town_hall_tickets_level" gorm:"default:0"`           // Dernier niveau d'HdV récompensé en tickets
 
 	// Social
 	GuildTicket int        `json:"guild_ticket" gorm:"default:1"` // Guild creation tickets (1 per account)
@@ -115,6 +115,13 @@ type Player struct {
 	QuestFleetsStationed  int     `json:"quest_fleets_stationed" gorm:"default:0"`
 	QuestChatMessages     int     `json:"quest_chat_messages" gorm:"default:0"`
 	QuestHarvested        float64 `json:"quest_harvested" gorm:"default:0"`
+	QuestSpeedupsUsed     int     `json:"quest_speedups_used" gorm:"default:0"`
+
+	// Tutoriel d'introduction (economy/tutorial.go). TutorialStep : 0 = pas
+	// encore commencé (compte d'avant le tuto : il reprend à l'étape qui
+	// correspond à son île), sinon numéro de l'étape en cours (à partir de 1).
+	TutorialStep int  `json:"tutorial_step" gorm:"default:0"`
+	TutorialDone bool `json:"tutorial_done" gorm:"default:false"`
 
 	Islands  []Island  `json:"islands,omitempty" gorm:"foreignKey:PlayerID"`
 	Captains []Captain `json:"captains,omitempty" gorm:"foreignKey:PlayerID"`
@@ -640,9 +647,9 @@ func (PvPInterceptCooldown) TableName() string {
 
 // Friend represents a friend relationship (unidirectional)
 type Friend struct {
-	ID       uuid.UUID `json:"id" gorm:"type:uuid;primaryKey"`
-	PlayerID uuid.UUID `json:"player_id" gorm:"type:uuid;index:idx_friends_unique,unique"`
-	FriendID uuid.UUID `json:"friend_id" gorm:"type:uuid;index:idx_friends_unique,unique"`
+	ID        uuid.UUID `json:"id" gorm:"type:uuid;primaryKey"`
+	PlayerID  uuid.UUID `json:"player_id" gorm:"type:uuid;index:idx_friends_unique,unique"`
+	FriendID  uuid.UUID `json:"friend_id" gorm:"type:uuid;index:idx_friends_unique,unique"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -652,9 +659,9 @@ func (Friend) TableName() string {
 
 // Guild represents a player-created guild
 type Guild struct {
-	ID       uuid.UUID `json:"id" gorm:"type:uuid;primaryKey"`
-	Name     string    `json:"name" gorm:"uniqueIndex"`
-	OwnerID  uuid.UUID `json:"owner_id" gorm:"type:uuid;index"`
+	ID        uuid.UUID `json:"id" gorm:"type:uuid;primaryKey"`
+	Name      string    `json:"name" gorm:"uniqueIndex"`
+	OwnerID   uuid.UUID `json:"owner_id" gorm:"type:uuid;index"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -691,11 +698,11 @@ func (PlayerQuestClaim) TableName() string {
 
 // PvEVictory records a player's victory against a PvE target (monster/NPC)
 type PvEVictory struct {
-	ID        uuid.UUID `json:"id" gorm:"type:uuid;primaryKey"`
-	PlayerID  uuid.UUID `json:"player_id" gorm:"type:uuid;index"`
-	Tier      int       `json:"tier"` // 1, 2, or 3 - determines reputation gain
-	ReputationGain int   `json:"reputation_gain" gorm:"default:0"`
-	CreatedAt time.Time `json:"created_at"`
+	ID             uuid.UUID `json:"id" gorm:"type:uuid;primaryKey"`
+	PlayerID       uuid.UUID `json:"player_id" gorm:"type:uuid;index"`
+	Tier           int       `json:"tier"` // 1, 2, or 3 - determines reputation gain
+	ReputationGain int       `json:"reputation_gain" gorm:"default:0"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 func (PvEVictory) TableName() string {

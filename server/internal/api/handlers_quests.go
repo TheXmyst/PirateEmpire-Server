@@ -85,6 +85,7 @@ func loadQuestState(db *gorm.DB, playerID uuid.UUID) (*domain.Island, *economy.Q
 			economy.QuestCounterFleetsStationed:  float64(p.QuestFleetsStationed),
 			economy.QuestCounterChatMessages:     float64(p.QuestChatMessages),
 			economy.QuestCounterHarvested:        p.QuestHarvested,
+			economy.QuestCounterSpeedupsUsed:     float64(p.QuestSpeedupsUsed),
 		},
 		InGuild: p.GuildID != nil,
 		Claimed: map[string]bool{},
@@ -263,6 +264,7 @@ var questCounterColumns = map[string]string{
 	economy.QuestCounterFleetsStationed:  "quest_fleets_stationed",
 	economy.QuestCounterChatMessages:     "quest_chat_messages",
 	economy.QuestCounterHarvested:        "quest_harvested",
+	economy.QuestCounterSpeedupsUsed:     "quest_speedups_used",
 }
 
 // CountsForQuests : middleware qui ajoute 1 à chaque compteur donné quand la
