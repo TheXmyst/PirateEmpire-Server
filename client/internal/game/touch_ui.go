@@ -43,6 +43,7 @@ func scaledLayout(outsideWidth, outsideHeight int) (int, int) {
 func (g *Game) Update() error {
 	t0 := time.Now()
 	g.updatePointer()
+	g.updateSettingsUI() // avant le reste : la fenêtre prend le pointeur
 	applyScrollZones()
 	// Un clic vu par cette mise à jour reste visible jusqu'au prochain Draw :
 	// quand le jeu affiche moins d'images qu'il ne fait de mises à jour, les
@@ -76,6 +77,8 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	g.drawGame(screen)
 	endScrollZones()
 	g.drawTouchButtons(screen)
+	g.drawSettingsUI(screen)
+	drawBrightness(screen) // en dernier : s'applique à tout l'écran
 	inDraw = false
 	pointer.clickForDraw = false
 	diag.draw += time.Since(t0)
@@ -153,6 +156,7 @@ func (g *Game) touchButtons() []touchButton {
 			add("close", "Fermer", false, func() { pressVirtualKey(ebiten.KeyEscape) })
 		}
 	}
+	add("gear", "Réglages", false, g.toggleSettings)
 	if fullscreenAvailable() && !isFullscreenNow() {
 		add("fullscreen", "Plein écran", true, func() {
 			if !IsWebBuild {

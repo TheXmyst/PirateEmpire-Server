@@ -114,6 +114,7 @@ func (g *Game) IsHoveringUI() bool {
 // This is the single source of truth for "Context Blocking".
 func (g *Game) IsModalOpen() bool {
 	return g.isMenuOpen ||
+		g.settingsUI.open ||
 		g.ui.ShowConstruction ||
 		g.ui.ShowShipyard ||
 		g.ui.ShowFleetUI ||

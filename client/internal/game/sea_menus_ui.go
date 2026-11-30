@@ -28,7 +28,7 @@ func seaWrap(screen *ebiten.Image, s string, x, y, maxW, size float64, clr color
 	f := bodyFace(size, false)
 	for _, line := range wrapText(stripUnsupported(s), f, maxW) {
 		drawText(screen, line, f, x, y, clr, alignLeft)
-		y += size + 6
+		y += lineH(size + 6)
 	}
 	return y
 }

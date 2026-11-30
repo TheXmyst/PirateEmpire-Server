@@ -230,7 +230,13 @@ func (g *Game) drawResourceBar(screen *ebiten.Image) {
 		}
 		drawText(screen, val, bodyFace(16, true), tx, c.y+5, valClr, alignLeft)
 		if limit > 0 {
-			drawText(screen, "/ "+formatThousands(limit), bodyFace(11, false), tx+textWidth(val, bodyFace(16, true))+4, c.y+9, themeMuted, alignLeft)
+			// Le plafond seulement s'il tient dans la case (gros texte des
+			// Réglages) : il reste visible au survol.
+			capTxt, capF := "/ "+formatThousands(limit), bodyFace(11, false)
+			cx := tx + textWidth(val, bodyFace(16, true)) + 4
+			if cx+textWidth(capTxt, capF) <= c.x+c.w-4 {
+				drawText(screen, capTxt, capF, cx, c.y+9, themeMuted, alignLeft)
+			}
 		}
 		prod := island.ResourceGeneration[res]
 		sub, subClr := fmt.Sprintf("+%s/h", formatThousands(prod)), color.Color(themeGreen)

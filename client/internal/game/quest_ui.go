@@ -531,7 +531,7 @@ func (g *Game) drawQuestTutorial(screen *ebiten.Image, x *client.Quest) {
 			break
 		}
 		drawText(screen, l, f, win.x+28, ty, themeText, alignLeft)
-		ty += 21
+		ty += lineH(21)
 	}
 	drawButton(screen, ok.x, ok.y, ok.w, ok.h, "Compris !", btnPrimary)
 }

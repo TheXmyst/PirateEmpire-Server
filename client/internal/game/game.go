@@ -163,6 +163,8 @@ type Game struct {
 	quest questUI
 	inv   invUI
 
+	settingsUI settingsUIState // fenêtre Réglages (settings_ui.go)
+
 	// Social
 	socialStateLoaded   bool
 	socialStatePlayerID uuid.UUID

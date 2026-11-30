@@ -24,6 +24,8 @@ type AudioManager struct {
 	// waitingLogged évite de répéter le message "pas encore chargée" à
 	// chaque image.
 	waitingLogged string
+	// appliedVolume : dernier volume donné à la musique en cours.
+	appliedVolume float64
 }
 
 func NewAudioManager() *AudioManager {
@@ -114,7 +116,8 @@ func (am *AudioManager) PlayMusic(name string) {
 	// Play new track
 	if player, ok := am.players[name]; ok {
 		player.Rewind()
-		player.SetVolume(1.0) // Ensure volume is set
+		player.SetVolume(musicVolume()) // volume choisi dans les Réglages
+		am.appliedVolume = musicVolume()
 		player.Play()
 		am.currentTrack = name
 		log.Printf("[AUDIO] Now playing: %s (IsPlaying: %v)", name, player.IsPlaying())
@@ -155,6 +158,21 @@ func (am *AudioManager) StopAll() {
 		player.Rewind()
 	}
 	am.currentTrack = ""
+}
+
+// ApplyVolume suit le volume choisi dans les Réglages (appelé à chaque
+// image : ne fait rien tant que le volume ne change pas).
+func (am *AudioManager) ApplyVolume() {
+	v := musicVolume()
+	am.mu.Lock()
+	defer am.mu.Unlock()
+	if v == am.appliedVolume {
+		return
+	}
+	am.appliedVolume = v
+	if player, ok := am.players[am.currentTrack]; ok {
+		player.SetVolume(v)
+	}
 }
 
 // Context returns the underlying audio context

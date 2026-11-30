@@ -63,6 +63,10 @@ func NewGame() *Game {
 
 	g.loadAssets()
 
+	// Réglages du joueur (taille du texte, police, volume...) : avant
+	// tout le reste pour que le premier écran soit déjà à son goût.
+	loadSettings()
+
 	// Init Audio System
 	g.audioManager = NewAudioManager()
 	// En arrière-plan : le jeu démarre tout de suite, la musique arrive
