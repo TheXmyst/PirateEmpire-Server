@@ -231,3 +231,17 @@ func TestComputeStorageLimits(t *testing.T) {
 		t.Errorf("Entrepôt 1 : %v", withWarehouse)
 	}
 }
+
+// « Bâtisseur » : la Taverne (niveau max 1) ne bloque pas « tous au niveau 5 ».
+func TestBuildingsLevelAllIgnoresCappedTavern(t *testing.T) {
+	loadQuestTestConfig(t)
+	s := newQuestState()
+	for _, n := range []string{"Hôtel de Ville", "Scierie", "Mine d'Or", "Entrepôt", "Carrière", "Distillerie", "Académie", "Chantier Naval", "Milice", "Infirmary", "La Chambre des Plans"} {
+		s.Buildings = append(s.Buildings, domain.Building{Type: n, Level: 5})
+	}
+	s.Buildings = append(s.Buildings, domain.Building{Type: "Tavern", Level: 1})
+	d := QuestDef{Objective: QuestObjective{Type: "buildings_level", Buildings: []string{"all"}, Level: 5}}
+	if p, tgt := QuestProgress(d, s); p != tgt {
+		t.Errorf("tous au niveau 5 + Taverne 1 : %v/%v, la quête doit être terminée", p, tgt)
+	}
+}
