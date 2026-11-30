@@ -26,6 +26,8 @@ type PvpTargetDTO struct {
 	FleetID string   `json:"fleet_id,omitempty"`
 	TargetX *float64 `json:"target_x,omitempty"`
 	TargetY *float64 `json:"target_y,omitempty"`
+	// Protected : visible mais pas attaquable (protection débutant, bouclier).
+	Protected bool `json:"protected,omitempty"`
 }
 
 // GetPvpTargetsResponse response structure
@@ -49,7 +51,7 @@ func GetPvpTargets(c echo.Context) error {
 	}
 
 	// Get targets
-	targets, err := economy.GetPvpTargets(player.ID, island.X, island.Y, player.IsAdmin)
+	targets, err := economy.GetPvpTargets(player.ID, island.SeaID, island.X, island.Y)
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur lors de la recherche de cibles"})
 	}
@@ -62,15 +64,16 @@ func GetPvpTargets(c echo.Context) error {
 			id = t.FleetID.String()
 		}
 		dtos[i] = PvpTargetDTO{
-			ID:      id,
-			X:       float64(t.X),
-			Y:       float64(t.Y),
-			Tier:    t.TownHallLvl, // Map TH Level to Tier
-			Name:    t.PlayerName,  // Map PlayerName to Name
-			IsFleet: t.IsFleet,
-			TargetX: t.TargetX,
-			TargetY: t.TargetY,
-			Speed:   t.Speed,
+			ID:        id,
+			X:         float64(t.X),
+			Y:         float64(t.Y),
+			Tier:      t.TownHallLvl, // Map TH Level to Tier
+			Name:      t.PlayerName,  // Map PlayerName to Name
+			IsFleet:   t.IsFleet,
+			TargetX:   t.TargetX,
+			TargetY:   t.TargetY,
+			Speed:     t.Speed,
+			Protected: t.Protected,
 		}
 		if t.FleetID != nil {
 			dtos[i].FleetID = t.FleetID.String()
@@ -99,7 +102,7 @@ type AttackPvpRequest struct {
 // AttackPvpResponse response structure
 type AttackPvpResponse struct {
 	CombatResult dto.CombatResultDTO `json:"combat_result"`
-	Loot         map[string]float64   `json:"loot"`
+	Loot         map[string]float64  `json:"loot"`
 }
 
 // AttackPvp handles PvP combat initiation

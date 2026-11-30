@@ -3,6 +3,7 @@ package economy
 import (
 	"fmt"
 	"math"
+	"sort"
 	"time"
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
@@ -32,52 +33,48 @@ type PvpTarget struct {
 	Speed       float64    `json:"speed,omitempty"`
 	TargetX     *float64   `json:"target_x,omitempty"`
 	TargetY     *float64   `json:"target_y,omitempty"`
+	// Protected : protection débutant ou bouclier de paix (visible, pas attaquable).
+	Protected bool `json:"protected,omitempty"`
 }
 
-// GetPvpTargets finds attackable players near the given coordinates.
-// If all is true, search radius and TH level protection are bypassed.
-func GetPvpTargets(playerID uuid.UUID, x, y int, all bool) ([]PvpTarget, error) {
+// Nombre maximum d'îles et de flottes renvoyées (les plus proches d'abord).
+const (
+	SeaViewMaxIslands = 150
+	SeaViewMaxFleets  = 150
+)
+
+// GetPvpTargets renvoie ce qu'un joueur voit en mer : toutes les îles des
+// autres joueurs de sa mer, et leurs flottes au large, des plus proches aux
+// plus lointaines. Voir et pouvoir attaquer sont séparés : un joueur protégé
+// (protection débutant ou bouclier de paix) est affiché avec Protected=true,
+// et l'attaque reste refusée par PvpTargetBlockReason. Avant, les joueurs
+// protégés ou à plus de 500 de l'île étaient invisibles, sauf pour un admin :
+// deux joueurs ne voyaient donc pas la même mer.
+func GetPvpTargets(playerID, seaID uuid.UUID, x, y int) ([]PvpTarget, error) {
 	db := repository.GetDB()
-	var targets []PvpTarget
-	var islands []domain.Island
+	now := time.Now()
 
-	// Find islands within "square" radius first for DB speed, then filter by circle
-	minX, maxX := x-PvpSearchRadius, x+PvpSearchRadius
-	minY, maxY := y-PvpSearchRadius, y+PvpSearchRadius
-
-	// Query: distinct players, not self, within bounds (if not "all")
-	query := db.Preload("Player").Preload("Buildings")
-	if !all {
-		query = query.Where("x BETWEEN ? AND ? AND y BETWEEN ? AND ?", minX, maxX, minY, maxY)
+	query := db.Preload("Player").Preload("Buildings").Where("player_id != ?", playerID)
+	if seaID != uuid.Nil {
+		query = query.Where("sea_id = ?", seaID)
 	}
-	err := query.Where("player_id != ?", playerID).Find(&islands).Error
-
-	if err != nil {
-		fmt.Printf("[PVP_DEBUG] DB Error: %v\n", err)
+	var islands []domain.Island
+	if err := query.Find(&islands).Error; err != nil {
+		fmt.Printf("[PVP] sea view: DB error: %v\n", err)
 		return nil, err
 	}
 
-	fmt.Printf("[PVP_DEBUG] Searching near X:%d Y:%d (Bounds: %d-%d, %d-%d)\n", x, y, minX, maxX, minY, maxY)
-	fmt.Printf("[PVP_DEBUG] Found %d potential islands in square radius.\n", len(islands))
+	dist := func(ax, ay float64) float64 {
+		return math.Round(math.Hypot(ax-float64(x), ay-float64(y))*10) / 10
+	}
 
-	for _, island := range islands {
-		// 1. Beginner Protection Check (Skip if Admin/All)
-		townHallLevel := TownHallLevel(&island)
-		if !all && IsBeginnerProtected(&island.Player, townHallLevel, time.Now()) {
-			fmt.Printf("[PVP_DEBUG] SKIP %s (protection débutant)\n", island.Player.Username)
-			continue
-		}
+	byID := make(map[uuid.UUID]*domain.Island, len(islands))
+	var targets []PvpTarget
+	for i := range islands {
+		island := &islands[i]
+		byID[island.ID] = island
+		th := TownHallLevel(island)
 
-		// 2. Distance Check (Euclidean) (Skip if Admin/All)
-		dist := math.Sqrt(math.Pow(float64(island.X-x), 2) + math.Pow(float64(island.Y-y), 2))
-		if !all && dist > PvpSearchRadius {
-			fmt.Printf("[PVP_DEBUG] SKIP %s (Dist: %.1f > %d)\n", island.Player.Username, dist, PvpSearchRadius)
-			continue
-		}
-
-		fmt.Printf("[PVP_DEBUG] KEEP %s (ID: %s, Dist: %.1f, TH: %d)\n", island.Player.Username, island.ID.String(), dist, townHallLevel)
-
-		// 3. Estimate Resources (Spy Report Lite)
 		totalRes := 0.0
 		for _, amount := range island.Resources {
 			totalRes += amount
@@ -96,91 +93,73 @@ func GetPvpTargets(playerID uuid.UUID, x, y int, all bool) ([]PvpTarget, error) 
 			IslandName:  island.Name,
 			X:           island.X,
 			Y:           island.Y,
-			Distance:    math.Round(dist*10) / 10,
+			Distance:    dist(float64(island.X), float64(island.Y)),
 			ResourceEst: est,
-			TownHallLvl: townHallLevel,
+			TownHallLvl: th,
+			Protected:   PvpTargetBlockReason(nil, island, now) != "",
 		})
-
-		// Limit to 10 targets
-		if len(targets) >= 10 {
-			break
-		}
+	}
+	sort.SliceStable(targets, func(i, j int) bool { return targets[i].Distance < targets[j].Distance })
+	if len(targets) > SeaViewMaxIslands {
+		targets = targets[:SeaViewMaxIslands]
 	}
 
-	// 4. Find Fleets at sea (Moving/Returning/SeaStationed)
-	if len(targets) < 20 {
-		var activeFleets []domain.Fleet
-		// Query fleets in states that are "at sea"
-		fleetStates := []domain.FleetState{
-			domain.FleetStateMoving,
-			domain.FleetStateReturning,
-			domain.FleetStateChasingPvE,
-			domain.FleetStateChasingPvP,
-			domain.FleetStateSeaStationed,
-			domain.FleetStateTravelingToAttack,
-			domain.FleetStateReturningFromAttack,
-		}
-
-		query := db.Preload("Ships").Preload("Island.Player")
-		err := query.Where("island_id IN (SELECT id FROM islands WHERE player_id != ?) AND state IN ?", playerID, fleetStates).Find(&activeFleets).Error
-		if err == nil {
-			for _, fleet := range activeFleets {
-				if len(fleet.Ships) == 0 {
-					continue
-				}
-				s := fleet.Ships[0]
-				dist := math.Sqrt(math.Pow(s.X-float64(x), 2) + math.Pow(s.Y-float64(y), 2))
-
-				if !all && dist > PvpSearchRadius {
-					continue
-				}
-
-				// Get original island for context (Beginner protection check)
-				var island domain.Island
-				if err := db.Preload("Player").Preload("Buildings").First(&island, "id = ?", fleet.IslandID).Error; err != nil {
-					continue
-				}
-				thLevel := TownHallLevel(&island)
-				if !all && IsBeginnerProtected(&island.Player, thLevel, time.Now()) {
-					continue
-				}
-
-				targets = append(targets, PvpTarget{
-					PlayerID:    island.PlayerID,
-					IslandID:    island.ID,
-					PlayerName:  island.Player.Username,
-					IslandName:  island.Name,
-					X:           int(s.X),
-					Y:           int(s.Y),
-					Distance:    math.Round(dist*10) / 10,
-					TownHallLvl: thLevel,
-					IsFleet:     true,
-					FleetID:     &fleet.ID,
-					Speed:       ComputeTravelSpeed(&fleet, false),
-					TargetX: func() *float64 {
-						if fleet.TargetX != nil {
-							v := float64(*fleet.TargetX)
-							return &v
-						}
-						return nil
-					}(),
-					TargetY: func() *float64 {
-						if fleet.TargetY != nil {
-							v := float64(*fleet.TargetY)
-							return &v
-						}
-						return nil
-					}(),
-				})
-
-				if len(targets) >= 20 {
-					break
-				}
-			}
-		}
+	// Flottes au large des îles trouvées ci-dessus.
+	if len(byID) == 0 {
+		return targets, nil
 	}
-
-	return targets, nil
+	ids := make([]uuid.UUID, 0, len(byID))
+	for id := range byID {
+		ids = append(ids, id)
+	}
+	fleetStates := []domain.FleetState{
+		domain.FleetStateMoving,
+		domain.FleetStateReturning,
+		domain.FleetStateStationed,
+		domain.FleetStateChasingPvE,
+		domain.FleetStateChasingPvP,
+		domain.FleetStateSeaStationed,
+		domain.FleetStateTravelingToAttack,
+		domain.FleetStateReturningFromAttack,
+	}
+	var activeFleets []domain.Fleet
+	if err := db.Preload("Ships").Where("island_id IN ? AND state IN ?", ids, fleetStates).Find(&activeFleets).Error; err != nil {
+		fmt.Printf("[PVP] sea view: fleets DB error: %v\n", err)
+		return targets, nil
+	}
+	var fleets []PvpTarget
+	for i := range activeFleets {
+		fleet := &activeFleets[i]
+		island := byID[fleet.IslandID]
+		if island == nil || len(fleet.Ships) == 0 {
+			continue
+		}
+		s := fleet.Ships[0]
+		t := PvpTarget{
+			PlayerID:    island.PlayerID,
+			IslandID:    island.ID,
+			PlayerName:  island.Player.Username,
+			IslandName:  island.Name,
+			X:           int(s.X),
+			Y:           int(s.Y),
+			Distance:    dist(s.X, s.Y),
+			TownHallLvl: TownHallLevel(island),
+			IsFleet:     true,
+			FleetID:     &fleet.ID,
+			Speed:       ComputeTravelSpeed(fleet, false),
+			Protected:   PvpTargetBlockReason(nil, island, now) != "",
+		}
+		if fleet.TargetX != nil && fleet.TargetY != nil {
+			tx, ty := float64(*fleet.TargetX), float64(*fleet.TargetY)
+			t.TargetX, t.TargetY = &tx, &ty
+		}
+		fleets = append(fleets, t)
+	}
+	sort.SliceStable(fleets, func(i, j int) bool { return fleets[i].Distance < fleets[j].Distance })
+	if len(fleets) > SeaViewMaxFleets {
+		fleets = fleets[:SeaViewMaxFleets]
+	}
+	return append(targets, fleets...), nil
 }
 
 // GetBuildingLevel returns the level of a specific building type on an island
