@@ -51,12 +51,4 @@ var Buildings = map[string]BuildingStats{
 		Cost:      map[domain.ResourceType]float64{domain.Wood: 100, domain.Stone: 50},
 		BuildTime: 10 * time.Second,
 	},
-	"Le Nid du Flibustier": {
-		Cost:      map[domain.ResourceType]float64{domain.Wood: 500, domain.Gold: 500, domain.Stone: 200, domain.Rum: 100},
-		BuildTime: 60 * time.Second,
-	},
-	"La Chambre des Plans": {
-		Cost:      map[domain.ResourceType]float64{domain.Wood: 200, domain.Gold: 200},
-		BuildTime: 30 * time.Second,
-	},
 }

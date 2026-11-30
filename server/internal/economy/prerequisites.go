@@ -140,6 +140,10 @@ func TownHallLaggingBuildings(player *domain.Player, target int) []domain.Buildi
 		if townHallUpgradeExempt[b.Type] {
 			continue
 		}
+		// Bâtiment retiré du jeu (Chambre des Plans, Nid du Flibustier) : ignoré.
+		if _, known := GetBuildingConfig(b.Type); !known {
+			continue
+		}
 		if cur, seen := low[b.Type]; !seen {
 			order = append(order, b.Type)
 			low[b.Type] = b.Level

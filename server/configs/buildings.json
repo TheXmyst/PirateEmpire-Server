@@ -750,52 +750,6 @@
                 {"level": 30, "cost": {"wood": 2700000, "gold": 2700000, "stone": 1100000, "rum": 540000}, "time": 311100}
             ]
         },
-        "La Chambre des Plans": {
-            "category": "utility",
-            "base_cost": {
-                "wood": 200,
-                "gold": 200
-            },
-            "cost_growth": 1.4,
-            "base_build_time": 6,
-            "time_growth": 1.12,
-            "base_production": 0,
-            "production_growth": 0,
-            "base_storage": {},
-            "storage_growth": {},
-            "levels": [
-                {"level": 1, "cost": {"wood": 45, "gold": 45}, "time": 5},
-                {"level": 2, "cost": {"wood": 60, "gold": 60}, "time": 20},
-                {"level": 3, "cost": {"wood": 75, "gold": 75}, "time": 35},
-                {"level": 4, "cost": {"wood": 100, "gold": 100}, "time": 110},
-                {"level": 5, "cost": {"wood": 130, "gold": 130}, "time": 240},
-                {"level": 6, "cost": {"wood": 550, "gold": 550}, "time": 720},
-                {"level": 7, "cost": {"wood": 1700, "gold": 1700}, "time": 1620},
-                {"level": 8, "cost": {"wood": 2000, "gold": 2000}, "time": 3240},
-                {"level": 9, "cost": {"wood": 2600, "gold": 2600}, "time": 6480},
-                {"level": 10, "cost": {"wood": 3700, "gold": 3700}, "time": 12960},
-                {"level": 11, "cost": {"wood": 6400, "gold": 6400}, "time": 18300},
-                {"level": 12, "cost": {"wood": 9800, "gold": 9800}, "time": 25800},
-                {"level": 13, "cost": {"wood": 14000, "gold": 14000}, "time": 34500},
-                {"level": 14, "cost": {"wood": 20000, "gold": 20000}, "time": 45600},
-                {"level": 15, "cost": {"wood": 26000, "gold": 26000}, "time": 60600},
-                {"level": 16, "cost": {"wood": 39000, "gold": 39000}, "time": 72300},
-                {"level": 17, "cost": {"wood": 54000, "gold": 54000}, "time": 86400},
-                {"level": 18, "cost": {"wood": 68000, "gold": 68000}, "time": 99000},
-                {"level": 19, "cost": {"wood": 92000, "gold": 92000}, "time": 113100},
-                {"level": 20, "cost": {"wood": 120000, "gold": 120000}, "time": 129600},
-                {"level": 21, "cost": {"wood": 160000, "gold": 160000}, "time": 142500},
-                {"level": 22, "cost": {"wood": 200000, "gold": 200000}, "time": 156300},
-                {"level": 23, "cost": {"wood": 250000, "gold": 250000}, "time": 171900},
-                {"level": 24, "cost": {"wood": 320000, "gold": 320000}, "time": 188700},
-                {"level": 25, "cost": {"wood": 390000, "gold": 390000}, "time": 207300},
-                {"level": 26, "cost": {"wood": 490000, "gold": 490000}, "time": 225000},
-                {"level": 27, "cost": {"wood": 600000, "gold": 600000}, "time": 243900},
-                {"level": 28, "cost": {"wood": 740000, "gold": 740000}, "time": 264600},
-                {"level": 29, "cost": {"wood": 900000, "gold": 900000}, "time": 286800},
-                {"level": 30, "cost": {"wood": 1100000, "gold": 1100000}, "time": 311100}
-            ]
-        },
         "Tavern": {
             "category": "utility",
             "base_cost": {
