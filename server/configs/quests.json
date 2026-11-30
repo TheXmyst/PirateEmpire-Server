@@ -172,7 +172,7 @@
     {"id": "ch_tech_10", "family": "challenge", "phase": 2, "after": "ch_tech_6", "min_townhall": 5,
       "title": "Savant", "description": "Termine 10 recherches.",
       "objective": {"type": "tech_count", "count": 10}, "reward": {"wood": 400, "gold": 800}},
-    {"id": "ch_tech_lateen", "family": "challenge", "phase": 2, "min_townhall": 5,
+    {"id": "ch_tech_lateen", "family": "challenge", "phase": 2, "min_townhall": 6,
       "title": "Voiles latines", "description": "Recherche « Voiles latines » pour pouvoir construire des Brigantins.",
       "objective": {"type": "tech", "tech": "tech_naval_2"}, "reward": {"wood": 300, "gold": 600}},
     {"id": "ch_pulls_15", "family": "challenge", "phase": 2, "after": "ch_pulls_5", "min_townhall": 6,

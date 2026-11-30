@@ -12,7 +12,7 @@
         "wood": 200,
         "gold": 500
       },
-      "research_time_sec": 60,
+      "research_time_sec": 600,
       "effects": {
         "production_wood": 0.05
       }
@@ -29,7 +29,7 @@
         "wood": 200,
         "gold": 500
       },
-      "research_time_sec": 60,
+      "research_time_sec": 600,
       "effects": {
         "production_stone": 0.05
       }
@@ -46,7 +46,7 @@
         "wood": 200,
         "gold": 500
       },
-      "research_time_sec": 60,
+      "research_time_sec": 600,
       "effects": {
         "production_rum": 0.05
       }
@@ -57,13 +57,14 @@
       "description": "",
       "tree": "economy",
       "tier": 2,
-      "required_townhall": 5,
-      "required_academy": 2,
+      "required_townhall": 6,
+      "required_academy": 6,
       "cost": {
-        "wood": 1000,
+        "wood": 600,
+        "stone": 600,
         "gold": 1500
       },
-      "research_time_sec": 600,
+      "research_time_sec": 14400,
       "effects": {
         "production_wood": 0.05
       }
@@ -74,13 +75,14 @@
       "description": "",
       "tree": "economy",
       "tier": 2,
-      "required_townhall": 5,
-      "required_academy": 2,
+      "required_townhall": 6,
+      "required_academy": 6,
       "cost": {
-        "wood": 1000,
+        "wood": 600,
+        "stone": 600,
         "gold": 1500
       },
-      "research_time_sec": 600,
+      "research_time_sec": 14400,
       "effects": {
         "production_stone": 0.05
       }
@@ -91,13 +93,14 @@
       "description": "",
       "tree": "economy",
       "tier": 2,
-      "required_townhall": 5,
-      "required_academy": 2,
+      "required_townhall": 6,
+      "required_academy": 6,
       "cost": {
-        "wood": 1000,
+        "wood": 600,
+        "stone": 600,
         "gold": 1500
       },
-      "research_time_sec": 600,
+      "research_time_sec": 14400,
       "effects": {
         "production_rum": 0.07
       }
@@ -114,7 +117,7 @@
         "wood": 200,
         "gold": 500
       },
-      "research_time_sec": 60,
+      "research_time_sec": 600,
       "effects": {
         "storage_wood": 0.05,
         "storage_stone": 0.05
@@ -126,13 +129,14 @@
       "description": "",
       "tree": "economy",
       "tier": 2,
-      "required_townhall": 5,
-      "required_academy": 2,
+      "required_townhall": 6,
+      "required_academy": 6,
       "cost": {
-        "wood": 1000,
+        "wood": 600,
+        "stone": 600,
         "gold": 1500
       },
-      "research_time_sec": 600,
+      "research_time_sec": 14400,
       "effects": {
         "storage_wood": 0.05,
         "storage_stone": 0.05,
@@ -145,14 +149,14 @@
       "description": "",
       "tree": "economy",
       "tier": 3,
-      "required_townhall": 7,
-      "required_academy": 3,
+      "required_townhall": 10,
+      "required_academy": 10,
       "cost": {
         "wood": 3000,
-        "stone": 1000,
-        "gold": 5000
+        "stone": 3500,
+        "gold": 9000
       },
-      "research_time_sec": 3600,
+      "research_time_sec": 64800,
       "effects": {
         "storage_wood": 0.1,
         "storage_stone": 0.1,
@@ -165,15 +169,15 @@
       "description": "",
       "tree": "economy",
       "tier": 4,
-      "required_townhall": 9,
-      "required_academy": 4,
+      "required_townhall": 15,
+      "required_academy": 15,
       "cost": {
-        "wood": 10000,
-        "stone": 5000,
-        "gold": 15000,
-        "rum": 2000
+        "wood": 20000,
+        "stone": 25000,
+        "gold": 65000,
+        "rum": 5000
       },
-      "research_time_sec": 14400,
+      "research_time_sec": 172800,
       "effects": {
         "storage_wood": 0.1,
         "storage_stone": 0.1,
@@ -187,15 +191,15 @@
       "description": "",
       "tree": "economy",
       "tier": 5,
-      "required_townhall": 12,
-      "required_academy": 5,
+      "required_townhall": 20,
+      "required_academy": 20,
       "cost": {
-        "wood": 30000,
-        "stone": 15000,
-        "gold": 50000,
-        "rum": 10000
+        "wood": 90000,
+        "stone": 120000,
+        "gold": 300000,
+        "rum": 20000
       },
-      "research_time_sec": 36000,
+      "research_time_sec": 345600,
       "effects": {
         "storage_wood": 0.15,
         "storage_stone": 0.15,
@@ -209,14 +213,14 @@
       "description": "",
       "tree": "economy",
       "tier": 3,
-      "required_townhall": 7,
-      "required_academy": 3,
+      "required_townhall": 10,
+      "required_academy": 10,
       "cost": {
         "wood": 3000,
-        "stone": 1000,
-        "gold": 5000
+        "stone": 3500,
+        "gold": 9000
       },
-      "research_time_sec": 3600,
+      "research_time_sec": 64800,
       "effects": {
         "storage_wood": 0.1,
         "storage_stone": 0.1
@@ -228,14 +232,14 @@
       "description": "",
       "tree": "economy",
       "tier": 3,
-      "required_townhall": 7,
-      "required_academy": 3,
+      "required_townhall": 10,
+      "required_academy": 10,
       "cost": {
         "wood": 3000,
-        "stone": 1000,
-        "gold": 5000
+        "stone": 3500,
+        "gold": 9000
       },
-      "research_time_sec": 3600,
+      "research_time_sec": 64800,
       "effects": {
         "production_wood": 0.05
       }
@@ -246,14 +250,14 @@
       "description": "",
       "tree": "economy",
       "tier": 3,
-      "required_townhall": 7,
-      "required_academy": 3,
+      "required_townhall": 10,
+      "required_academy": 10,
       "cost": {
         "wood": 3000,
-        "stone": 1000,
-        "gold": 5000
+        "stone": 3500,
+        "gold": 9000
       },
-      "research_time_sec": 3600,
+      "research_time_sec": 64800,
       "effects": {
         "production_stone": 0.05
       }
@@ -264,15 +268,15 @@
       "description": "",
       "tree": "economy",
       "tier": 4,
-      "required_townhall": 9,
-      "required_academy": 4,
+      "required_townhall": 15,
+      "required_academy": 15,
       "cost": {
-        "wood": 10000,
-        "stone": 5000,
-        "gold": 15000,
-        "rum": 2000
+        "wood": 20000,
+        "stone": 25000,
+        "gold": 65000,
+        "rum": 5000
       },
-      "research_time_sec": 14400,
+      "research_time_sec": 172800,
       "effects": {
         "loot_bonus": 0.1
       }
@@ -283,15 +287,15 @@
       "description": "",
       "tree": "economy",
       "tier": 4,
-      "required_townhall": 9,
-      "required_academy": 4,
+      "required_townhall": 15,
+      "required_academy": 15,
       "cost": {
-        "wood": 10000,
-        "stone": 5000,
-        "gold": 15000,
-        "rum": 2000
+        "wood": 20000,
+        "stone": 25000,
+        "gold": 65000,
+        "rum": 5000
       },
-      "research_time_sec": 14400,
+      "research_time_sec": 172800,
       "effects": {
         "storage_rum": 0.1
       }
@@ -302,15 +306,15 @@
       "description": "",
       "tree": "economy",
       "tier": 4,
-      "required_townhall": 9,
-      "required_academy": 4,
+      "required_townhall": 15,
+      "required_academy": 15,
       "cost": {
-        "wood": 10000,
-        "stone": 5000,
-        "gold": 15000,
-        "rum": 2000
+        "wood": 20000,
+        "stone": 25000,
+        "gold": 65000,
+        "rum": 5000
       },
-      "research_time_sec": 14400,
+      "research_time_sec": 172800,
       "effects": {
         "production_gold": 0.07
       }
@@ -321,15 +325,15 @@
       "description": "",
       "tree": "economy",
       "tier": 5,
-      "required_townhall": 12,
-      "required_academy": 5,
+      "required_townhall": 20,
+      "required_academy": 20,
       "cost": {
-        "wood": 30000,
-        "stone": 15000,
-        "gold": 50000,
-        "rum": 10000
+        "wood": 90000,
+        "stone": 120000,
+        "gold": 300000,
+        "rum": 20000
       },
-      "research_time_sec": 36000,
+      "research_time_sec": 345600,
       "effects": {
         "storage_wood": 0.1,
         "storage_stone": 0.1
@@ -341,15 +345,15 @@
       "description": "",
       "tree": "economy",
       "tier": 5,
-      "required_townhall": 12,
-      "required_academy": 5,
+      "required_townhall": 20,
+      "required_academy": 20,
       "cost": {
-        "wood": 30000,
-        "stone": 15000,
-        "gold": 50000,
-        "rum": 10000
+        "wood": 90000,
+        "stone": 120000,
+        "gold": 300000,
+        "rum": 20000
       },
-      "research_time_sec": 36000,
+      "research_time_sec": 345600,
       "effects": {
         "production_rum": 0.08
       }
@@ -360,15 +364,15 @@
       "description": "",
       "tree": "economy",
       "tier": 5,
-      "required_townhall": 12,
-      "required_academy": 5,
+      "required_townhall": 20,
+      "required_academy": 20,
       "cost": {
-        "wood": 30000,
-        "stone": 15000,
-        "gold": 50000,
-        "rum": 10000
+        "wood": 90000,
+        "stone": 120000,
+        "gold": 300000,
+        "rum": 20000
       },
-      "research_time_sec": 36000,
+      "research_time_sec": 345600,
       "effects": {
         "production_gold": 0.08
       }
@@ -387,7 +391,7 @@
         "wood": 200,
         "gold": 500
       },
-      "research_time_sec": 60,
+      "research_time_sec": 600,
       "effects": {
         "speed_bonus": 0.03
       }
@@ -404,7 +408,7 @@
         "wood": 200,
         "gold": 500
       },
-      "research_time_sec": 60,
+      "research_time_sec": 600,
       "effects": {
         "wind_bonus": 0.03
       }
@@ -421,7 +425,7 @@
         "wood": 200,
         "gold": 500
       },
-      "research_time_sec": 60,
+      "research_time_sec": 600,
       "effects": {
         "counter_wind": 0.03
       }
@@ -432,13 +436,14 @@
       "description": "",
       "tree": "naval",
       "tier": 2,
-      "required_townhall": 5,
-      "required_academy": 2,
+      "required_townhall": 6,
+      "required_academy": 6,
       "cost": {
-        "wood": 1000,
+        "wood": 600,
+        "stone": 600,
         "gold": 1500
       },
-      "research_time_sec": 600,
+      "research_time_sec": 14400,
       "effects": {
         "speed_bonus": 0.04
       }
@@ -449,13 +454,14 @@
       "description": "",
       "tree": "naval",
       "tier": 2,
-      "required_townhall": 5,
-      "required_academy": 2,
+      "required_townhall": 6,
+      "required_academy": 6,
       "cost": {
-        "wood": 1000,
+        "wood": 600,
+        "stone": 600,
         "gold": 1500
       },
-      "research_time_sec": 600,
+      "research_time_sec": 14400,
       "effects": {
         "wind_bonus": 0.04
       }
@@ -466,13 +472,14 @@
       "description": "",
       "tree": "naval",
       "tier": 2,
-      "required_townhall": 5,
-      "required_academy": 2,
+      "required_townhall": 6,
+      "required_academy": 6,
       "cost": {
-        "wood": 1000,
+        "wood": 600,
+        "stone": 600,
         "gold": 1500
       },
-      "research_time_sec": 600,
+      "research_time_sec": 14400,
       "effects": {
         "counter_wind": 0.04
       }
@@ -483,14 +490,14 @@
       "description": "",
       "tree": "naval",
       "tier": 3,
-      "required_townhall": 7,
-      "required_academy": 3,
+      "required_townhall": 10,
+      "required_academy": 10,
       "cost": {
         "wood": 3000,
-        "stone": 1000,
-        "gold": 5000
+        "stone": 3500,
+        "gold": 9000
       },
-      "research_time_sec": 3600,
+      "research_time_sec": 64800,
       "effects": {
         "speed_bonus": 0.05
       }
@@ -501,14 +508,14 @@
       "description": "",
       "tree": "naval",
       "tier": 3,
-      "required_townhall": 7,
-      "required_academy": 3,
+      "required_townhall": 10,
+      "required_academy": 10,
       "cost": {
         "wood": 3000,
-        "stone": 1000,
-        "gold": 5000
+        "stone": 3500,
+        "gold": 9000
       },
-      "research_time_sec": 3600,
+      "research_time_sec": 64800,
       "effects": {
         "repair_wood": 0.05
       }
@@ -519,14 +526,14 @@
       "description": "",
       "tree": "naval",
       "tier": 3,
-      "required_townhall": 7,
-      "required_academy": 3,
+      "required_townhall": 10,
+      "required_academy": 10,
       "cost": {
         "wood": 3000,
-        "stone": 1000,
-        "gold": 5000
+        "stone": 3500,
+        "gold": 9000
       },
-      "research_time_sec": 3600,
+      "research_time_sec": 64800,
       "effects": {
         "extra_ships": 1
       }
@@ -537,15 +544,15 @@
       "description": "",
       "tree": "naval",
       "tier": 4,
-      "required_townhall": 9,
-      "required_academy": 4,
+      "required_townhall": 15,
+      "required_academy": 15,
       "cost": {
-        "wood": 10000,
-        "stone": 5000,
-        "gold": 15000,
-        "rum": 2000
+        "wood": 20000,
+        "stone": 25000,
+        "gold": 65000,
+        "rum": 5000
       },
-      "research_time_sec": 14400,
+      "research_time_sec": 172800,
       "effects": {
         "repair_gold": 0.1
       }
@@ -556,15 +563,15 @@
       "description": "",
       "tree": "naval",
       "tier": 4,
-      "required_townhall": 9,
-      "required_academy": 4,
+      "required_townhall": 15,
+      "required_academy": 15,
       "cost": {
-        "wood": 10000,
-        "stone": 5000,
-        "gold": 15000,
-        "rum": 2000
+        "wood": 20000,
+        "stone": 25000,
+        "gold": 65000,
+        "rum": 5000
       },
-      "research_time_sec": 14400,
+      "research_time_sec": 172800,
       "effects": {
         "wind_bonus": 0.08
       }
@@ -575,15 +582,15 @@
       "description": "",
       "tree": "naval",
       "tier": 4,
-      "required_townhall": 9,
-      "required_academy": 4,
+      "required_townhall": 15,
+      "required_academy": 15,
       "cost": {
-        "wood": 10000,
-        "stone": 5000,
-        "gold": 15000,
-        "rum": 2000
+        "wood": 20000,
+        "stone": 25000,
+        "gold": 65000,
+        "rum": 5000
       },
-      "research_time_sec": 14400,
+      "research_time_sec": 172800,
       "effects": {
         "travel_time": 0.03
       }
@@ -594,15 +601,15 @@
       "description": "",
       "tree": "naval",
       "tier": 5,
-      "required_townhall": 12,
-      "required_academy": 5,
+      "required_townhall": 20,
+      "required_academy": 20,
       "cost": {
-        "wood": 30000,
-        "stone": 15000,
-        "gold": 50000,
-        "rum": 10000
+        "wood": 90000,
+        "stone": 120000,
+        "gold": 300000,
+        "rum": 20000
       },
-      "research_time_sec": 36000,
+      "research_time_sec": 345600,
       "effects": {
         "extra_ships": 1
       }
@@ -613,15 +620,15 @@
       "description": "",
       "tree": "naval",
       "tier": 5,
-      "required_townhall": 12,
-      "required_academy": 5,
+      "required_townhall": 20,
+      "required_academy": 20,
       "cost": {
-        "wood": 30000,
-        "stone": 15000,
-        "gold": 50000,
-        "rum": 10000
+        "wood": 90000,
+        "stone": 120000,
+        "gold": 300000,
+        "rum": 20000
       },
-      "research_time_sec": 36000,
+      "research_time_sec": 345600,
       "effects": {
         "repair_global": 0.1
       }
@@ -632,15 +639,15 @@
       "description": "",
       "tree": "naval",
       "tier": 5,
-      "required_townhall": 12,
-      "required_academy": 5,
+      "required_townhall": 20,
+      "required_academy": 20,
       "cost": {
-        "wood": 30000,
-        "stone": 15000,
-        "gold": 50000,
-        "rum": 10000
+        "wood": 90000,
+        "stone": 120000,
+        "gold": 300000,
+        "rum": 20000
       },
-      "research_time_sec": 36000,
+      "research_time_sec": 345600,
       "effects": {
         "speed_bonus": 0.08
       }
@@ -659,7 +666,7 @@
         "wood": 200,
         "gold": 500
       },
-      "research_time_sec": 60,
+      "research_time_sec": 600,
       "effects": {
         "crew_hp": 0.05
       }
@@ -676,7 +683,7 @@
         "wood": 200,
         "gold": 500
       },
-      "research_time_sec": 60,
+      "research_time_sec": 600,
       "effects": {
         "crew_damage": 0.03
       }
@@ -693,7 +700,7 @@
         "wood": 200,
         "gold": 500
       },
-      "research_time_sec": 60,
+      "research_time_sec": 600,
       "effects": {
         "guerrier_bonus": 0.05
       }
@@ -704,13 +711,14 @@
       "description": "",
       "tree": "combat",
       "tier": 2,
-      "required_townhall": 5,
-      "required_academy": 2,
+      "required_townhall": 6,
+      "required_academy": 6,
       "cost": {
-        "wood": 1000,
+        "wood": 600,
+        "stone": 600,
         "gold": 1500
       },
-      "research_time_sec": 600,
+      "research_time_sec": 14400,
       "effects": {
         "archer_bonus": 0.05
       }
@@ -721,13 +729,14 @@
       "description": "",
       "tree": "combat",
       "tier": 2,
-      "required_townhall": 5,
-      "required_academy": 2,
+      "required_townhall": 6,
+      "required_academy": 6,
       "cost": {
-        "wood": 1000,
+        "wood": 600,
+        "stone": 600,
         "gold": 1500
       },
-      "research_time_sec": 600,
+      "research_time_sec": 14400,
       "effects": {
         "fusilier_bonus": 0.05
       }
@@ -738,13 +747,14 @@
       "description": "",
       "tree": "combat",
       "tier": 2,
-      "required_townhall": 5,
-      "required_academy": 2,
+      "required_townhall": 6,
+      "required_academy": 6,
       "cost": {
-        "wood": 1000,
+        "wood": 600,
+        "stone": 600,
         "gold": 1500
       },
-      "research_time_sec": 600,
+      "research_time_sec": 14400,
       "effects": {
         "crew_hp": 0.05
       }
@@ -755,14 +765,14 @@
       "description": "",
       "tree": "combat",
       "tier": 3,
-      "required_townhall": 7,
-      "required_academy": 3,
+      "required_townhall": 10,
+      "required_academy": 10,
       "cost": {
         "wood": 3000,
-        "stone": 1000,
-        "gold": 5000
+        "stone": 3500,
+        "gold": 9000
       },
-      "research_time_sec": 3600,
+      "research_time_sec": 64800,
       "effects": {
         "crew_damage": 0.05
       }
@@ -773,14 +783,14 @@
       "description": "",
       "tree": "combat",
       "tier": 3,
-      "required_townhall": 7,
-      "required_academy": 3,
+      "required_townhall": 10,
+      "required_academy": 10,
       "cost": {
         "wood": 3000,
-        "stone": 1000,
-        "gold": 5000
+        "stone": 3500,
+        "gold": 9000
       },
-      "research_time_sec": 3600,
+      "research_time_sec": 64800,
       "effects": {
         "triangle_bonus": 0.05
       }
@@ -791,14 +801,14 @@
       "description": "",
       "tree": "combat",
       "tier": 3,
-      "required_townhall": 7,
-      "required_academy": 3,
+      "required_townhall": 10,
+      "required_academy": 10,
       "cost": {
         "wood": 3000,
-        "stone": 1000,
-        "gold": 5000
+        "stone": 3500,
+        "gold": 9000
       },
-      "research_time_sec": 3600,
+      "research_time_sec": 64800,
       "effects": {
         "crew_loss_reduce": 0.05
       }
@@ -809,15 +819,15 @@
       "description": "",
       "tree": "combat",
       "tier": 4,
-      "required_townhall": 9,
-      "required_academy": 4,
+      "required_townhall": 15,
+      "required_academy": 15,
       "cost": {
-        "wood": 10000,
-        "stone": 5000,
-        "gold": 15000,
-        "rum": 2000
+        "wood": 20000,
+        "stone": 25000,
+        "gold": 65000,
+        "rum": 5000
       },
-      "research_time_sec": 14400,
+      "research_time_sec": 172800,
       "effects": {
         "guerrier_bonus": 0.05
       }
@@ -828,15 +838,15 @@
       "description": "",
       "tree": "combat",
       "tier": 4,
-      "required_townhall": 9,
-      "required_academy": 4,
+      "required_townhall": 15,
+      "required_academy": 15,
       "cost": {
-        "wood": 10000,
-        "stone": 5000,
-        "gold": 15000,
-        "rum": 2000
+        "wood": 20000,
+        "stone": 25000,
+        "gold": 65000,
+        "rum": 5000
       },
-      "research_time_sec": 14400,
+      "research_time_sec": 172800,
       "effects": {
         "archer_bonus": 0.05
       }
@@ -847,15 +857,15 @@
       "description": "",
       "tree": "combat",
       "tier": 4,
-      "required_townhall": 9,
-      "required_academy": 4,
+      "required_townhall": 15,
+      "required_academy": 15,
       "cost": {
-        "wood": 10000,
-        "stone": 5000,
-        "gold": 15000,
-        "rum": 2000
+        "wood": 20000,
+        "stone": 25000,
+        "gold": 65000,
+        "rum": 5000
       },
-      "research_time_sec": 14400,
+      "research_time_sec": 172800,
       "effects": {
         "fusilier_bonus": 0.05
       }
@@ -866,15 +876,15 @@
       "description": "",
       "tree": "combat",
       "tier": 5,
-      "required_townhall": 12,
-      "required_academy": 5,
+      "required_townhall": 20,
+      "required_academy": 20,
       "cost": {
-        "wood": 30000,
-        "stone": 15000,
-        "gold": 50000,
-        "rum": 10000
+        "wood": 90000,
+        "stone": 120000,
+        "gold": 300000,
+        "rum": 20000
       },
-      "research_time_sec": 36000,
+      "research_time_sec": 345600,
       "effects": {
         "crew_damage": 0.07
       }
@@ -885,15 +895,15 @@
       "description": "",
       "tree": "combat",
       "tier": 5,
-      "required_townhall": 12,
-      "required_academy": 5,
+      "required_townhall": 20,
+      "required_academy": 20,
       "cost": {
-        "wood": 30000,
-        "stone": 15000,
-        "gold": 50000,
-        "rum": 10000
+        "wood": 90000,
+        "stone": 120000,
+        "gold": 300000,
+        "rum": 20000
       },
-      "research_time_sec": 36000,
+      "research_time_sec": 345600,
       "effects": {
         "triangle_bonus": 0.1,
         "triangle_malus": 0.05
@@ -905,15 +915,15 @@
       "description": "",
       "tree": "combat",
       "tier": 5,
-      "required_townhall": 12,
-      "required_academy": 5,
+      "required_townhall": 20,
+      "required_academy": 20,
       "cost": {
-        "wood": 30000,
-        "stone": 15000,
-        "gold": 50000,
-        "rum": 10000
+        "wood": 90000,
+        "stone": 120000,
+        "gold": 300000,
+        "rum": 20000
       },
-      "research_time_sec": 36000,
+      "research_time_sec": 345600,
       "effects": {
         "crew_loss_reduce": 0.05
       }
@@ -932,7 +942,7 @@
         "wood": 200,
         "gold": 500
       },
-      "research_time_sec": 60,
+      "research_time_sec": 600,
       "effects": {
         "build_reduce": 0.03
       }
@@ -949,7 +959,7 @@
         "wood": 200,
         "gold": 500
       },
-      "research_time_sec": 60,
+      "research_time_sec": 600,
       "effects": {
         "research_reduce": 0.03
       }
@@ -966,7 +976,7 @@
         "wood": 200,
         "gold": 500
       },
-      "research_time_sec": 60,
+      "research_time_sec": 600,
       "effects": {
         "travel_time": 0.05
       }
@@ -977,13 +987,14 @@
       "description": "",
       "tree": "logistics",
       "tier": 2,
-      "required_townhall": 5,
-      "required_academy": 2,
+      "required_townhall": 6,
+      "required_academy": 6,
       "cost": {
-        "wood": 1000,
+        "wood": 600,
+        "stone": 600,
         "gold": 1500
       },
-      "research_time_sec": 600,
+      "research_time_sec": 14400,
       "effects": {
         "build_reduce": 0.03
       }
@@ -994,13 +1005,14 @@
       "description": "",
       "tree": "logistics",
       "tier": 2,
-      "required_townhall": 5,
-      "required_academy": 2,
+      "required_townhall": 6,
+      "required_academy": 6,
       "cost": {
-        "wood": 1000,
+        "wood": 600,
+        "stone": 600,
         "gold": 1500
       },
-      "research_time_sec": 600,
+      "research_time_sec": 14400,
       "effects": {
         "research_reduce": 0.04
       }
@@ -1011,15 +1023,16 @@
       "description": "",
       "tree": "logistics",
       "tier": 2,
-      "required_townhall": 5,
-      "required_academy": 2,
+      "required_townhall": 6,
+      "required_academy": 6,
       "cost": {
-        "wood": 1000,
+        "wood": 600,
+        "stone": 600,
         "gold": 1500
       },
-      "research_time_sec": 600,
+      "research_time_sec": 14400,
       "effects": {
-        "extra_queue": 1
+        "build_reduce": 0.1
       }
     },
     {
@@ -1028,14 +1041,14 @@
       "description": "",
       "tree": "logistics",
       "tier": 3,
-      "required_townhall": 7,
-      "required_academy": 3,
+      "required_townhall": 10,
+      "required_academy": 10,
       "cost": {
         "wood": 3000,
-        "stone": 1000,
-        "gold": 5000
+        "stone": 3500,
+        "gold": 9000
       },
-      "research_time_sec": 3600,
+      "research_time_sec": 64800,
       "effects": {
         "travel_time": 0.02
       }
@@ -1046,14 +1059,14 @@
       "description": "",
       "tree": "logistics",
       "tier": 3,
-      "required_townhall": 7,
-      "required_academy": 3,
+      "required_townhall": 10,
+      "required_academy": 10,
       "cost": {
         "wood": 3000,
-        "stone": 1000,
-        "gold": 5000
+        "stone": 3500,
+        "gold": 9000
       },
-      "research_time_sec": 3600,
+      "research_time_sec": 64800,
       "effects": {
         "build_reduce": 0.04
       }
@@ -1064,14 +1077,14 @@
       "description": "",
       "tree": "logistics",
       "tier": 3,
-      "required_townhall": 7,
-      "required_academy": 3,
+      "required_townhall": 10,
+      "required_academy": 10,
       "cost": {
         "wood": 3000,
-        "stone": 1000,
-        "gold": 5000
+        "stone": 3500,
+        "gold": 9000
       },
-      "research_time_sec": 3600,
+      "research_time_sec": 64800,
       "effects": {
         "research_reduce": 0.05
       }
@@ -1082,17 +1095,17 @@
       "description": "",
       "tree": "logistics",
       "tier": 4,
-      "required_townhall": 9,
-      "required_academy": 4,
+      "required_townhall": 15,
+      "required_academy": 15,
       "cost": {
-        "wood": 10000,
-        "stone": 5000,
-        "gold": 15000,
-        "rum": 2000
+        "wood": 20000,
+        "stone": 25000,
+        "gold": 65000,
+        "rum": 5000
       },
-      "research_time_sec": 14400,
+      "research_time_sec": 172800,
       "effects": {
-        "extra_queue": 1
+        "build_reduce": 0.1
       }
     },
     {
@@ -1101,15 +1114,15 @@
       "description": "",
       "tree": "logistics",
       "tier": 4,
-      "required_townhall": 9,
-      "required_academy": 4,
+      "required_townhall": 15,
+      "required_academy": 15,
       "cost": {
-        "wood": 10000,
-        "stone": 5000,
-        "gold": 15000,
-        "rum": 2000
+        "wood": 20000,
+        "stone": 25000,
+        "gold": 65000,
+        "rum": 5000
       },
-      "research_time_sec": 14400,
+      "research_time_sec": 172800,
       "effects": {
         "travel_time": 0.03
       }
@@ -1120,15 +1133,15 @@
       "description": "",
       "tree": "logistics",
       "tier": 4,
-      "required_townhall": 9,
-      "required_academy": 4,
+      "required_townhall": 15,
+      "required_academy": 15,
       "cost": {
-        "wood": 10000,
-        "stone": 5000,
-        "gold": 15000,
-        "rum": 2000
+        "wood": 20000,
+        "stone": 25000,
+        "gold": 65000,
+        "rum": 5000
       },
-      "research_time_sec": 14400,
+      "research_time_sec": 172800,
       "effects": {
         "research_reduce": 0.04
       }
@@ -1139,15 +1152,15 @@
       "description": "",
       "tree": "logistics",
       "tier": 5,
-      "required_townhall": 12,
-      "required_academy": 5,
+      "required_townhall": 20,
+      "required_academy": 20,
       "cost": {
-        "wood": 30000,
-        "stone": 15000,
-        "gold": 50000,
-        "rum": 10000
+        "wood": 90000,
+        "stone": 120000,
+        "gold": 300000,
+        "rum": 20000
       },
-      "research_time_sec": 36000,
+      "research_time_sec": 345600,
       "effects": {
         "build_reduce": 0.04
       }
@@ -1158,15 +1171,15 @@
       "description": "",
       "tree": "logistics",
       "tier": 5,
-      "required_townhall": 12,
-      "required_academy": 5,
+      "required_townhall": 20,
+      "required_academy": 20,
       "cost": {
-        "wood": 30000,
-        "stone": 15000,
-        "gold": 50000,
-        "rum": 10000
+        "wood": 90000,
+        "stone": 120000,
+        "gold": 300000,
+        "rum": 20000
       },
-      "research_time_sec": 36000,
+      "research_time_sec": 345600,
       "effects": {
         "research_reduce": 0.05
       }
@@ -1177,15 +1190,15 @@
       "description": "",
       "tree": "logistics",
       "tier": 5,
-      "required_townhall": 12,
-      "required_academy": 5,
+      "required_townhall": 20,
+      "required_academy": 20,
       "cost": {
-        "wood": 30000,
-        "stone": 15000,
-        "gold": 50000,
-        "rum": 10000
+        "wood": 90000,
+        "stone": 120000,
+        "gold": 300000,
+        "rum": 20000
       },
-      "research_time_sec": 36000,
+      "research_time_sec": 345600,
       "effects": {
         "travel_time": 0.05
       }
