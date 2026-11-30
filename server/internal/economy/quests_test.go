@@ -28,9 +28,9 @@ func TestQuestConfigShape(t *testing.T) {
 		count[d.Family]++
 		tickets += d.Reward.Tickets
 	}
-	// Bâtiments : 30 niveaux pour 11 bâtiments, 1 seul pour la Taverne.
-	if count[QuestFamilyStory] != 15 || count[QuestFamilyBuilding] != 331 || count[QuestFamilyChallenge] != 24 {
-		t.Errorf("familles : %v (attendu 15 / 331 / 24)", count)
+	// Bâtiments : 30 niveaux pour 10 bâtiments, 1 seul pour la Taverne (Chambre des Plans pas encore constructible).
+	if count[QuestFamilyStory] != 15 || count[QuestFamilyBuilding] != 301 || count[QuestFamilyChallenge] != 24 {
+		t.Errorf("familles : %v (attendu 15 / 301 / 24)", count)
 	}
 	if tickets != 13 {
 		t.Errorf("tickets : %d (attendu 13)", tickets)
@@ -236,12 +236,12 @@ func TestComputeStorageLimits(t *testing.T) {
 func TestBuildingsLevelAllIgnoresCappedTavern(t *testing.T) {
 	loadQuestTestConfig(t)
 	s := newQuestState()
-	for _, n := range []string{"Hôtel de Ville", "Scierie", "Mine d'Or", "Entrepôt", "Carrière", "Distillerie", "Académie", "Chantier Naval", "Milice", "Infirmary", "La Chambre des Plans"} {
+	for _, n := range []string{"Hôtel de Ville", "Scierie", "Mine d'Or", "Entrepôt", "Carrière", "Distillerie", "Académie", "Chantier Naval", "Milice", "Infirmary"} {
 		s.Buildings = append(s.Buildings, domain.Building{Type: n, Level: 5})
 	}
 	s.Buildings = append(s.Buildings, domain.Building{Type: "Tavern", Level: 1})
 	d := QuestDef{Objective: QuestObjective{Type: "buildings_level", Buildings: []string{"all"}, Level: 5}}
-	if p, tgt := QuestProgress(d, s); p != tgt || tgt != 11 {
-		t.Errorf("tous au niveau 5 + Taverne 1 : %v/%v, attendu 11/11 (Taverne exclue)", p, tgt)
+	if p, tgt := QuestProgress(d, s); p != tgt || tgt != 10 {
+		t.Errorf("tous au niveau 5 + Taverne 1 : %v/%v, attendu 10/10 (Taverne exclue)", p, tgt)
 	}
 }
