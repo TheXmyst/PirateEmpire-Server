@@ -186,7 +186,7 @@ func ClaimQuest(c echo.Context) error {
 				blockedBy = r
 				continue
 			}
-			claim := domain.PlayerQuestClaim{PlayerID: player.ID, QuestID: d.ID, ClaimedAt: now}
+			claim := domain.PlayerQuestClaim{PlayerID: player.ID, QuestID: d.ID, ClaimedAt: now, CratesGranted: true}
 			result := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&claim)
 			if result.Error != nil {
 				return result.Error
@@ -286,4 +286,47 @@ func CountsForQuests(counters ...string) echo.MiddlewareFunc {
 			return nil
 		}
 	}
+}
+
+// BackfillQuestCrates donne les caisses de ressources des quêtes réclamées
+// avant leur arrivée (colonne crates_granted à false). À lancer au démarrage,
+// après le chargement des quêtes : chaque réclamation n'est traitée qu'une fois.
+func BackfillQuestCrates(db *gorm.DB) (players int, crates int, err error) {
+	var claims []domain.PlayerQuestClaim
+	if err := db.Where("crates_granted = ?", false).Find(&claims).Error; err != nil {
+		return 0, 0, err
+	}
+	byPlayer := map[uuid.UUID][]domain.PlayerQuestClaim{}
+	for _, c := range claims {
+		byPlayer[c.PlayerID] = append(byPlayer[c.PlayerID], c)
+	}
+	for pid, list := range byPlayer {
+		given := 0
+		err := db.Transaction(func(tx *gorm.DB) error {
+			var grants []economy.Grant
+			for _, c := range list {
+				if d, ok := economy.GetQuestDef(c.QuestID); ok {
+					grants = append(grants, d.CrateBonus...)
+				}
+			}
+			grants = economy.MergeGrants(grants)
+			if err := addItems(tx, pid, grants); err != nil {
+				return err
+			}
+			for _, g := range grants {
+				given += int(g.Qty)
+			}
+			return tx.Model(&domain.PlayerQuestClaim{}).
+				Where("player_id = ? AND crates_granted = ?", pid, false).
+				Update("crates_granted", true).Error
+		})
+		if err != nil {
+			return players, crates, err
+		}
+		if given > 0 {
+			players++
+			crates += given
+		}
+	}
+	return players, crates, nil
 }

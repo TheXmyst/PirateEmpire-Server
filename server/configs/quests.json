@@ -1,5 +1,7 @@
 {
   "_comment": "Quêtes de progression. Les quêtes « Bâtiments » sont générées automatiquement (une par niveau de chaque bâtiment) : leur récompense = un pourcentage du coût du niveau (building_quests). Les quêtes Histoire et Défis sont listées ci-dessous. Types d'objectifs : voir server/internal/economy/quests.go.",
+  "_comment_crates": "crate_bonus_rate : chaque quête donne EN PLUS des caisses de ressources dans le Sac valant cette part de sa récompense (0.5 = la moitié, arrondie à la caisse de 100 au-dessus). Les quêtes réclamées avant l'arrivée des caisses les reçoivent au démarrage du serveur.",
+  "crate_bonus_rate": 0.5,
   "building_quests": {
     "max_level": 30,
     "early_max_level": 5,

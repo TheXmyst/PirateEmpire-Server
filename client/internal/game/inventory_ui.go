@@ -253,6 +253,35 @@ func (g *Game) itemShortName(id string) string {
 	return id
 }
 
+// crateFromID : "crate_wood_5k" -> ("wood", 5000). Faux si ce n'est pas
+// une caisse de ressources.
+func crateFromID(id string) (string, float64, bool) {
+	parts := strings.Split(id, "_")
+	if len(parts) != 3 || parts[0] != "crate" {
+		return "", 0, false
+	}
+	d, mult := parts[2], 1.0
+	if strings.HasSuffix(d, "k") {
+		d, mult = strings.TrimSuffix(d, "k"), 1000
+	}
+	n, err := strconv.ParseFloat(d, 64)
+	if err != nil || n <= 0 {
+		return "", 0, false
+	}
+	return parts[1], n * mult, true
+}
+
+// crateTotals : valeur totale des caisses de ressources d'une récompense.
+func crateTotals(items []client.ItemGrant) map[string]float64 {
+	out := map[string]float64{}
+	for _, it := range items {
+		if res, v, ok := crateFromID(it.Item); ok {
+			out[res] += v * it.Qty
+		}
+	}
+	return out
+}
+
 // speedupFromID : "speed_build_1h" -> 3600 s, "building".
 func speedupFromID(id string) (int, string, bool) {
 	parts := strings.Split(id, "_")

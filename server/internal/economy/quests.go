@@ -136,6 +136,10 @@ type QuestDef struct {
 	After       string         `json:"after,omitempty"`
 	Objective   QuestObjective `json:"objective"`
 	Reward      QuestReward    `json:"reward"`
+	// CrateBonus : caisses de ressources ajoutées à la récompense (déjà
+	// comprises dans Reward.Items). Sert au rattrapage des quêtes réclamées
+	// avant l'arrivée des caisses.
+	CrateBonus []Grant `json:"-"`
 }
 
 // BuildingQuestRules : règle de génération des quêtes Bâtiments.
@@ -151,6 +155,9 @@ type BuildingQuestRules struct {
 }
 
 type questFile struct {
+	// CrateBonusRate : part de la récompense en ressources donnée EN PLUS sous
+	// forme de caisses dans le Sac (0,5 = la moitié).
+	CrateBonusRate float64            `json:"crate_bonus_rate"`
 	BuildingQuests BuildingQuestRules `json:"building_quests"`
 	Quests         []QuestDef         `json:"quests"`
 }
@@ -225,6 +232,11 @@ func buildQuestDefs(f questFile) ([]QuestDef, error) {
 		return nil, err
 	}
 	defs := append(append(story, buildings...), challenges...)
+	if f.CrateBonusRate > 0 {
+		for i := range defs {
+			addCrateBonus(&defs[i], f.CrateBonusRate)
+		}
+	}
 
 	seen := map[string]bool{}
 	for _, d := range defs {
@@ -302,6 +314,24 @@ func generateBuildingQuests(r BuildingQuestRules) ([]QuestDef, error) {
 		}
 	}
 	return defs, nil
+}
+
+// addCrateBonus ajoute à la récompense d'une quête des caisses valant
+// rate × ses ressources (bois, pierre, or, rhum).
+func addCrateBonus(d *QuestDef, rate float64) {
+	r := d.Reward
+	var bonus []Grant
+	for _, x := range []struct {
+		res string
+		v   float64
+	}{{"wood", r.Wood}, {"stone", r.Stone}, {"gold", r.Gold}, {"rum", r.Rum}} {
+		bonus = append(bonus, ResourceCrateGrantsFor(x.res, x.v*rate)...)
+	}
+	if len(bonus) == 0 {
+		return
+	}
+	d.CrateBonus = bonus
+	d.Reward.Items = MergeGrants(append(append([]Grant(nil), d.Reward.Items...), bonus...))
 }
 
 func buildingQuestID(btype string, lvl int) string {
