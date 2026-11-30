@@ -108,6 +108,7 @@ func (g *Game) updateGame() error {
 			g.player = p
 			g.lastUpdate = time.Now()
 			g.consecutiveFailures = 0
+			g.checkCombatReports(p)
 			if len(p.Islands) > 0 {
 				island := p.Islands[0]
 				for k, v := range island.Resources {

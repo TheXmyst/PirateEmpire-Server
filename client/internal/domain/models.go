@@ -195,6 +195,7 @@ type Fleet struct {
 	TargetIslandID  *uuid.UUID               `json:"target_island_id,omitempty"`
 	TargetPveID     *string                  `json:"target_pve_id,omitempty"`
 	AttackLoot      map[ResourceType]float64 `json:"attack_loot,omitempty"`
+	LastCombat      *FleetCombatReport       `json:"last_combat,omitempty"`
 	Cargo           map[ResourceType]float64 `json:"cargo,omitempty"`
 	StationedAt     *time.Time               `json:"stationed_at,omitempty"`
 	StationedNodeID *string                  `json:"stationed_node_id,omitempty"`
@@ -409,4 +410,13 @@ type CombatAttack struct {
 	TargetHealthAfter  float64   `json:"target_health_after"`
 	TargetDestroyed    bool      `json:"target_destroyed"`
 	Applied            []string  `json:"applied,omitempty"`
+}
+
+// FleetCombatReport : dernier combat d'une flotte (envoyé par le serveur).
+type FleetCombatReport struct {
+	At     time.Time          `json:"at"`
+	Kind   string             `json:"kind"` // "pve" ou "pvp"
+	Enemy  string             `json:"enemy"`
+	Result *CombatResult      `json:"result"`
+	Loot   map[string]float64 `json:"loot,omitempty"`
 }

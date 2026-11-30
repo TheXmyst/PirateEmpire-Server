@@ -26,6 +26,9 @@ type LogEntry struct {
 }
 
 type Game struct {
+	// Rapports de combat déjà montrés (flotte -> date du combat).
+	seenCombat     map[uuid.UUID]time.Time
+	seenCombatInit bool
 	api         *client.APIClient
 	player      *domain.Player
 	lastUpdate  time.Time

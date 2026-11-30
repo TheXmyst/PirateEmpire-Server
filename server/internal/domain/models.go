@@ -262,6 +262,10 @@ type Fleet struct {
 	AttackLootJSON []byte                   `json:"-" gorm:"column:attack_loot"`
 	AttackLoot     map[ResourceType]float64 `json:"attack_loot,omitempty" gorm:"-"`
 
+	// Dernier combat de la flotte (JSON dto.FleetCombatReportDTO), pour
+	// afficher victoire/défaite au joueur.
+	LastCombatJSON []byte `json:"-" gorm:"column:last_combat"`
+
 	// Stationing fields (STUB - no logic implemented)
 	// Cargo Inventory (New System)
 	CargoJSON []byte                   `json:"-" gorm:"column:cargo"`
