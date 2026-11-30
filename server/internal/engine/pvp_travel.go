@@ -379,8 +379,12 @@ func handleChasingPvE(db *gorm.DB, fleet *domain.Fleet) {
 			}
 		}
 
-		// Consume Target (Remove from cache)
-		economy.ConsumePveTarget(playerID, target.ID.String())
+		setCombatReport(fleet, "pve", target.Name, combatResult, loot)
+
+		// La cible ne disparaît que si elle a été vaincue.
+		if combatResult.Winner == "fleet_a" {
+			economy.ConsumePveTarget(playerID, target.ID.String())
+		}
 
 		// Return Home
 		returnHome(db, fleet)
@@ -402,6 +406,10 @@ func handleChasingPvE(db *gorm.DB, fleet *domain.Fleet) {
 }
 
 func returnHome(db *gorm.DB, fleet *domain.Fleet) {
+	if fleetWiped(fleet) {
+		db.Save(fleet)
+		return
+	}
 	if fleet.FreeNav {
 		// In FreeNav mode, we don't auto-return. We stay at sea.
 		fleet.State = domain.FleetStateSeaStationed
@@ -480,6 +488,7 @@ func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.
 	for _, id := range combatRes.ShipsDestroyedA {
 		economy.DestroyShipHard(db, id)
 	}
+	dropDestroyedShips(attackerFleet, combatRes.ShipsDestroyedA)
 
 	return &combatRes, loot, nil
 }
@@ -590,6 +599,7 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 	for _, id := range combatRes.ShipsDestroyedA {
 		economy.DestroyShipHard(db, id)
 	}
+	dropDestroyedShips(attackerFleet, combatRes.ShipsDestroyedA)
 
 	return &combatRes, loot, nil
 }
@@ -695,8 +705,12 @@ func handleTravelingToAttack(db *gorm.DB, fleet *domain.Fleet) {
 			}
 		}
 
+		setCombatReport(fleet, "pvp", islandOwnerName(db, *fleet.TargetIslandID), combatResult, loot)
+
 		// Set returning state or SeaStationed if FreeNav
-		if fleet.FreeNav {
+		if fleetWiped(fleet) {
+			// plus de navires : rien à ramener
+		} else if fleet.FreeNav {
 			fleet.State = domain.FleetStateSeaStationed
 			fleet.TargetX = nil
 			fleet.TargetY = nil
@@ -911,7 +925,11 @@ func handleChasingPvP(db *gorm.DB, fleet *domain.Fleet) {
 			}
 		}
 
-		if fleet.FreeNav {
+		setCombatReport(fleet, "pvp", islandOwnerName(db, target.IslandID), combatRes, loot)
+
+		if fleetWiped(fleet) {
+			// plus de navires : rien à ramener
+		} else if fleet.FreeNav {
 			fleet.State = domain.FleetStateSeaStationed
 			fleet.TargetX = nil
 			fleet.TargetY = nil
@@ -987,4 +1005,25 @@ func failIntercept(db *gorm.DB, fleet *domain.Fleet, reason string, applyCooldow
 			fmt.Printf("[PVP_INTERCEPT] cooldown applied: attacker=%s target=%s until=%v\n", island.PlayerID, *targetPlayerID, blockedUntil)
 		}
 	}
+}
+
+// dropDestroyedShips retire de la flotte en mémoire les navires coulés.
+// Sans ça, le db.Save(fleet) qui suit (retour au port) réinsère les navires
+// que DestroyShipHard vient d'effacer : ils « ressuscitaient » après chaque
+// défaite.
+func dropDestroyedShips(fleet *domain.Fleet, destroyed []uuid.UUID) {
+	if fleet == nil || len(destroyed) == 0 {
+		return
+	}
+	gone := make(map[uuid.UUID]bool, len(destroyed))
+	for _, id := range destroyed {
+		gone[id] = true
+	}
+	kept := fleet.Ships[:0]
+	for _, sh := range fleet.Ships {
+		if !gone[sh.ID] {
+			kept = append(kept, sh)
+		}
+	}
+	fleet.Ships = kept
 }

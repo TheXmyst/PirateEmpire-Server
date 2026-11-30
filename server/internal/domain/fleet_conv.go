@@ -37,6 +37,7 @@ func (f *Fleet) ToDTO() *dto.FleetDTO {
 		TargetIslandID:          nil,
 		TargetPveID:             nil,
 		AttackLoot:              attackLootDTO,
+		LastCombat:              f.LastCombatJSON,
 		Cargo:                   cargoDTO,
 		CargoCapacity:           f.CargoCapacity,
 		CargoUsed:               f.CargoUsed,

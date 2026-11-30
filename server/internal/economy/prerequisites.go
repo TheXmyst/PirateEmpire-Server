@@ -149,7 +149,12 @@ func TownHallLaggingBuildings(player *domain.Player, target int) []domain.Buildi
 	}
 	var out []domain.Building
 	for _, t := range order {
-		if low[t] < need {
+		want := need
+		// Un bâtiment plafonné (ex. Taverne niveau 1) ne bloque pas au-delà de son max.
+		if cfg, ok := GetBuildingConfig(t); ok && len(cfg.Levels) > 0 && want > len(cfg.Levels) {
+			want = len(cfg.Levels)
+		}
+		if low[t] < want {
 			out = append(out, domain.Building{Type: t, Level: low[t]})
 		}
 	}

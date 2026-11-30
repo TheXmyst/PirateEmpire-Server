@@ -1,6 +1,9 @@
 package dto
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // ResourceMap represents a map of resource types to amounts
 type ResourceMap map[string]float64
@@ -25,6 +28,7 @@ type FleetDTO struct {
 	TargetIslandID          *string                `json:"target_island_id,omitempty"`
 	TargetPveID             *string                `json:"target_pve_id,omitempty"`
 	AttackLoot              ResourceMap            `json:"attack_loot,omitempty"`
+	LastCombat              json.RawMessage        `json:"last_combat,omitempty"`
 	Cargo                   ResourceMap            `json:"cargo"`
 	CargoCapacity           float64                `json:"cargo_capacity"`
 	CargoUsed               float64                `json:"cargo_used"`

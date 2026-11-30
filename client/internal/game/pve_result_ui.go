@@ -82,17 +82,6 @@ func (g *Game) DrawPveResultUI(screen *ebiten.Image) {
 	uiPrint(screen, fmt.Sprintf("Manches jouées : %d", len(result.Rounds)), int(x+padding+10), int(currentY))
 	currentY += lineSpacing
 
-	// Flagship info (if available from rounds)
-	if len(result.Rounds) > 0 {
-		firstRound := result.Rounds[0]
-		// Try to find flagship info from first attack or round
-		if len(firstRound.Attacks) > 0 {
-			// Show first attacker as flagship (simplified)
-			uiPrint(screen, fmt.Sprintf("Navire amiral : %s", firstRound.Attacks[0].AttackerType), int(x+padding+10), int(currentY))
-			currentY += lineSpacing
-		}
-	}
-
 	// Ships destroyed
 	uiPrint(screen, fmt.Sprintf("Navires perdus : %d", len(result.ShipsDestroyedA)), int(x+padding+10), int(currentY))
 	currentY += lineSpacing
@@ -157,7 +146,7 @@ func (g *Game) DrawPveResultUI(screen *ebiten.Image) {
 		uiPrint(screen, fmt.Sprintf("Manche %d · navires restants : toi %d, ennemi %d", round.RoundNumber, round.ShipsAliveA, round.ShipsAliveB), int(x+padding), int(roundY))
 
 		// Attacks (truncated if too many)
-		maxAttacks := 3
+		maxAttacks := 2 // 3 lignes max sous l'en-tête, « … et N autres » compris
 		attacksToShow := round.Attacks
 		if len(attacksToShow) > maxAttacks {
 			attacksToShow = attacksToShow[:maxAttacks]

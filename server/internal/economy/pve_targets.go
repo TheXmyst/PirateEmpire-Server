@@ -240,6 +240,9 @@ func generatePveTargets(playerID uuid.UUID, islandX, islandY int) []PveTarget {
 
 // GenerateNpcFleet generates a fleet NPC runtime based on tier
 // Returns a domain.Fleet with ships but no player/island association
+// PveTier1HullFactor : coque des épaves de tier 1 (part de la santé max).
+var PveTier1HullFactor = 0.8
+
 func GenerateNpcFleet(tier int, targetID string) domain.Fleet {
 	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
 
@@ -249,9 +252,10 @@ func GenerateNpcFleet(tier int, targetID string) domain.Fleet {
 
 	switch tier {
 	case 1:
-		// Tier 1: 2-3 weak ships
-		shipTypes = []string{"sloop", "sloop", "brigantine"}
-		shipCount = 2 + rng.Intn(2) // 2-3 ships
+		// Tier 1 : une épave, un seul sloop abîmé. Un débutant avec son
+		// premier sloop doit pouvoir gagner (quête « Premier sang »).
+		shipTypes = []string{"sloop"}
+		shipCount = 1
 	case 2:
 		// Tier 2: 3-4 medium ships
 		shipTypes = []string{"brigantine", "brigantine", "frigate", "frigate"}
@@ -282,12 +286,16 @@ func GenerateNpcFleet(tier int, targetID string) domain.Fleet {
 			continue
 		}
 
-		// Create ship with full health
+		// Create ship (tier 1 : coque abîmée)
+		health := baseStats.HP
+		if tier == 1 {
+			health = baseStats.HP * PveTier1HullFactor
+		}
 		ship := domain.Ship{
 			ID:        uuid.New(),
 			Name:      fmt.Sprintf("NPC %s %d", shipType, i+1),
 			Type:      shipType,
-			Health:    baseStats.HP,
+			Health:    health,
 			MaxHealth: baseStats.HP,
 			State:     "Ready",
 			X:         0,

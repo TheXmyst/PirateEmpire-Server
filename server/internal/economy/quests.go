@@ -67,7 +67,7 @@ var knownObjectiveTypes = map[string]bool{
 	"captains_owned":    true, // count capitaines
 	"captain_rarity":    true, // count capitaines de rareté >= rarity
 	"captain_stars":     true, // un capitaine avec au moins count étoiles
-	"pve_wins":          true, // count victoires PvE (tier optionnel, 0 = tous)
+	"pve_wins":          true, // count victoires PvE de ce tier ou plus (0 = tous)
 	"counter":           true, // counter + count
 	"guild":             true, // membre d'une guilde
 }
@@ -531,7 +531,7 @@ func QuestProgress(d QuestDef, s *QuestPlayerState) (progress, target float64) {
 	case "pve_wins":
 		n := 0
 		for tier, wins := range s.PveWins {
-			if o.Tier == 0 || tier == o.Tier {
+			if tier >= o.Tier { // un tier plus haut compte aussi
 				n += wins
 			}
 		}

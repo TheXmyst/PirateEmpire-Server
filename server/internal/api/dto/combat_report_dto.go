@@ -1,0 +1,13 @@
+package dto
+
+import "time"
+
+// FleetCombatReportDTO : dernier combat d'une flotte, affiché au joueur
+// (fenêtre « Résultat du combat ») quand il en découvre un nouveau.
+type FleetCombatReportDTO struct {
+	At     time.Time          `json:"at"`
+	Kind   string             `json:"kind"`  // "pve" ou "pvp"
+	Enemy  string             `json:"enemy"` // nom de la cible
+	Result *CombatResultDTO   `json:"result"`
+	Loot   map[string]float64 `json:"loot,omitempty"`
+}
