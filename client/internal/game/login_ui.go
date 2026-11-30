@@ -275,6 +275,11 @@ func (g *Game) startPolling() {
 					captains, err := g.api.GetCaptains()
 					if err == nil {
 						g.captains = captains
+						// Le serveur répond de nouveau : on efface une erreur
+						// réseau restée affichée dans la fenêtre Capitaines.
+						if g.ui.CaptainUIError != "" && !g.ui.CaptainUIBusy {
+							g.ui.CaptainUIError = ""
+						}
 					}
 				}
 			}

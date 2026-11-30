@@ -67,6 +67,9 @@ func friendlyError(err error) string {
 	if err == nil {
 		return ""
 	}
+	if isNetworkError(err) {
+		return "Connexion au serveur perdue, réessaie dans un instant"
+	}
 	msg := err.Error()
 	if m := reJSONMessage.FindString(msg); m != "" {
 		var e struct {
@@ -90,4 +93,19 @@ func friendlyError(err error) string {
 	r := []rune(msg)
 	r[0] = unicode.ToUpper(r[0])
 	return string(r)
+}
+
+// isNetworkError : vrai quand la requête n'a reçu aucune réponse du serveur
+// (coupure réseau, serveur en redémarrage, « Failed to fetch » du navigateur).
+func isNetworkError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	for _, k := range []string{"fetch() failed", "failed to fetch", "connection refused", "connection reset", "no such host", "i/o timeout", "network is unreachable", ": eof"} {
+		if strings.Contains(msg, k) {
+			return true
+		}
+	}
+	return false
 }

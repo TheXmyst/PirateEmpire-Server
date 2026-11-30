@@ -164,7 +164,19 @@ func (g *Game) loadCaptainsForUI() {
 			g.ui.CaptainUIBusy = false
 		}()
 
-		captains, err := g.api.GetCaptains()
+		// Sur mobile, une requête isolée peut échouer (réseau qui change,
+		// écran mis en veille) : on réessaie avant d'afficher une erreur.
+		var captains []client.Captain
+		var err error
+		for attempt := 0; attempt < 3; attempt++ {
+			if attempt > 0 {
+				time.Sleep(time.Duration(attempt) * time.Second)
+			}
+			captains, err = g.api.GetCaptains()
+			if err == nil || !isNetworkError(err) {
+				break
+			}
+		}
 		if err != nil {
 			g.ui.CaptainUIError = friendlyError(err)
 			if strings.Contains(err.Error(), "session expirée") {
