@@ -77,6 +77,9 @@ func SendPvpAttack(c echo.Context) error {
 	if len(fleet.Ships) == 0 {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "La flotte est vide"})
 	}
+	if msg := injuredCaptainBlock(db, &fleet); msg != "" {
+		return c.JSON(http.StatusConflict, map[string]string{"error": msg})
+	}
 
 	// Load target island
 	var targetIsland domain.Island

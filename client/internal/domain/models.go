@@ -419,4 +419,8 @@ type FleetCombatReport struct {
 	Enemy  string             `json:"enemy"`
 	Result *CombatResult      `json:"result"`
 	Loot   map[string]float64 `json:"loot,omitempty"`
+
+	MilitiaLost         int        `json:"militia_lost,omitempty"`
+	CaptainName         string     `json:"captain_name,omitempty"`
+	CaptainInjuredUntil *time.Time `json:"captain_injured_until,omitempty"`
 }

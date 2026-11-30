@@ -1,0 +1,91 @@
+package economy
+
+import (
+	"math/rand"
+	"testing"
+	"time"
+
+	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
+	"github.com/google/uuid"
+)
+
+func defeatFleet(n int) *domain.Fleet {
+	f := &domain.Fleet{ID: uuid.New()}
+	for i := 0; i < n; i++ {
+		f.Ships = append(f.Ships, domain.Ship{ID: uuid.New(), Type: "sloop", MilitiaWarriors: 10, MilitiaArchers: 5, MilitiaGunners: 5})
+	}
+	return f
+}
+
+func TestDefeatSinkChance(t *testing.T) {
+	if p := DefeatSinkChance(0); p != 0.30 {
+		t.Errorf("défaite serrée : %v, attendu 0.30", p)
+	}
+	if p := DefeatSinkChance(1); p < 0.899 || p > 0.901 {
+		t.Errorf("raclée : %v, attendu 0.90", p)
+	}
+}
+
+func TestResolveFleetLossesDefeat(t *testing.T) {
+	rng := rand.New(rand.NewSource(1))
+	sunk, total := 0, 0
+	for i := 0; i < 400; i++ {
+		f := defeatFleet(5)
+		res := &CombatResult{Winner: "fleet_b", EnemyHealthLeftA: 0.5} // p = 60 %
+		l := ResolveFleetLosses(res, f, rng)
+		if l.MilitiaLost != 100 {
+			t.Fatalf("milice perdue %d, attendu 100", l.MilitiaLost)
+		}
+		gone := map[uuid.UUID]bool{}
+		for _, id := range l.Sunk {
+			gone[id] = true
+		}
+		for _, s := range f.Ships {
+			if !gone[s.ID] && s.MilitiaWarriors+s.MilitiaArchers+s.MilitiaGunners != 0 {
+				t.Fatal("un survivant garde sa milice")
+			}
+		}
+		sunk += len(l.Sunk)
+		total += 5
+	}
+	if r := float64(sunk) / float64(total); r < 0.55 || r > 0.65 {
+		t.Errorf("taux de naufrage %.2f, attendu ~0.60", r)
+	}
+}
+
+func TestResolveFleetLossesVictoryUnchanged(t *testing.T) {
+	f := defeatFleet(2)
+	res := &CombatResult{Winner: "fleet_a", ShipsDestroyedA: []uuid.UUID{f.Ships[0].ID}}
+	l := ResolveFleetLosses(res, f, rand.New(rand.NewSource(1)))
+	if len(l.Sunk) != 1 || l.Sunk[0] != f.Ships[0].ID || l.MilitiaLost != 20 {
+		t.Errorf("victoire : %+v", l)
+	}
+	if f.Ships[1].MilitiaWarriors != 10 {
+		t.Error("victoire : la milice du survivant ne doit pas bouger")
+	}
+}
+
+func TestCaptainInjuryDurationInfirmary(t *testing.T) {
+	if d := CaptainInjuryDuration(domain.RarityRare, 0); d != 2*time.Hour {
+		t.Errorf("rare sans infirmerie : %v", d)
+	}
+	if d := CaptainInjuryDuration(domain.RarityRare, 10); d != 84*time.Minute {
+		t.Errorf("rare infirmerie 10 : %v, attendu 1h24", d)
+	}
+	if d := CaptainInjuryDuration(domain.RarityRare, 30); d != 48*time.Minute {
+		t.Errorf("rare infirmerie 30 (plafond -60 %%) : %v", d)
+	}
+}
+
+func TestEnemyHealthLeft(t *testing.T) {
+	a := GenerateNpcFleet(99, "a") // 2 sloops
+	b := GenerateNpcFleet(2, "b")
+	e := ComputeEngagementMorale(a, b, nil, nil)
+	r, err := ExecuteNavalCombat(&a, &b, nil, nil, e, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Winner == "fleet_b" && (r.EnemyHealthLeftA <= 0 || r.EnemyHealthLeftA > 1) {
+		t.Errorf("intensité hors bornes : %v", r.EnemyHealthLeftA)
+	}
+}

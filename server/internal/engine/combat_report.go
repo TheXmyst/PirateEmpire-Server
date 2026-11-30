@@ -21,7 +21,12 @@ func setCombatReport(fleet *domain.Fleet, kind, enemy string, res *economy.Comba
 		At:     time.Now().UTC(),
 		Kind:   kind,
 		Enemy:  enemy,
-		Result: res.ToDTO(),
+		Result:              res.ToDTO(),
+		MilitiaLost:         res.MilitiaLostA,
+		CaptainInjuredUntil: res.CaptainInjuredUntilA,
+	}
+	if res.CaptainInjuredUntilA != nil {
+		rep.CaptainName = res.CaptainInjuredNameA
 	}
 	if res.Winner == "fleet_a" && len(loot) > 0 {
 		rep.Loot = map[string]float64{}

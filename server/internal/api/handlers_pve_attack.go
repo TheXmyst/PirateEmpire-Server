@@ -75,6 +75,9 @@ func SendPveAttack(c echo.Context) error {
 	if len(fleet.Ships) == 0 {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "La flotte est vide"})
 	}
+	if msg := injuredCaptainBlock(db, &fleet); msg != "" {
+		return c.JSON(http.StatusConflict, map[string]string{"error": msg})
+	}
 
 	// Load PvE target from cache
 	// IMPORTANT: Use the new UUID lookup
