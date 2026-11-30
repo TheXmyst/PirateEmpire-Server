@@ -401,12 +401,12 @@ func (ui *TechUI) drawTechDetail(screen *ebiten.Image, g *Game, t CTechnology, i
 	cy := y + 12
 	for _, l := range wrapText(t.Name, titleFace(22), w-32) {
 		drawText(screen, l, titleFace(22), px, cy, themeGold, alignLeft)
-		cy += 26
+		cy += titleLineH(26)
 	}
 	if t.Description != "" {
 		for _, l := range wrapText(t.Description, bodyFace(13, false), w-32) {
 			drawText(screen, l, bodyFace(13, false), px, cy, themeMuted, alignLeft)
-			cy += 17
+			cy += lineH(17)
 		}
 	}
 	cy += 6

@@ -462,7 +462,7 @@ func (g *Game) drawInvRow(screen *ebiten.Image, row invRow, busy bool) {
 		if i == 2 {
 			break
 		}
-		drawText(screen, l, body, tx, r.y+34+float64(i)*16, themeMuted, alignLeft)
+		drawText(screen, l, body, tx, r.y+34+float64(i)*lineH(16), themeMuted, alignLeft)
 	}
 
 	if row.hasUse {

@@ -164,6 +164,8 @@ type Game struct {
 	inv   invUI
 	tut   tutorialUI
 
+	settingsUI settingsUIState // fenêtre Réglages (settings_ui.go)
+
 	// Social
 	socialStateLoaded   bool
 	socialStatePlayerID uuid.UUID

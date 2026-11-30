@@ -29,7 +29,7 @@ func (g *Game) DrawPveEngageErrorModal(screen *ebiten.Image) {
 		if i >= 4 {
 			break
 		}
-		drawText(screen, line, face, x+padding, y+68+float64(i)*20, themeText, alignLeft)
+		drawText(screen, line, face, x+padding, y+68+float64(i)*lineH(20), themeText, alignLeft)
 	}
 
 	btnY := y + h - 50
