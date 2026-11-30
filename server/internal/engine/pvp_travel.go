@@ -480,6 +480,7 @@ func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.
 	for _, id := range combatRes.ShipsDestroyedA {
 		economy.DestroyShipHard(db, id)
 	}
+	dropDestroyedShips(attackerFleet, combatRes.ShipsDestroyedA)
 
 	return &combatRes, loot, nil
 }
@@ -590,6 +591,7 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 	for _, id := range combatRes.ShipsDestroyedA {
 		economy.DestroyShipHard(db, id)
 	}
+	dropDestroyedShips(attackerFleet, combatRes.ShipsDestroyedA)
 
 	return &combatRes, loot, nil
 }
@@ -987,4 +989,25 @@ func failIntercept(db *gorm.DB, fleet *domain.Fleet, reason string, applyCooldow
 			fmt.Printf("[PVP_INTERCEPT] cooldown applied: attacker=%s target=%s until=%v\n", island.PlayerID, *targetPlayerID, blockedUntil)
 		}
 	}
+}
+
+// dropDestroyedShips retire de la flotte en mémoire les navires coulés.
+// Sans ça, le db.Save(fleet) qui suit (retour au port) réinsère les navires
+// que DestroyShipHard vient d'effacer : ils « ressuscitaient » après chaque
+// défaite.
+func dropDestroyedShips(fleet *domain.Fleet, destroyed []uuid.UUID) {
+	if fleet == nil || len(destroyed) == 0 {
+		return
+	}
+	gone := make(map[uuid.UUID]bool, len(destroyed))
+	for _, id := range destroyed {
+		gone[id] = true
+	}
+	kept := fleet.Ships[:0]
+	for _, sh := range fleet.Ships {
+		if !gone[sh.ID] {
+			kept = append(kept, sh)
+		}
+	}
+	fleet.Ships = kept
 }
