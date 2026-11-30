@@ -1,0 +1,37 @@
+package economy
+
+import (
+	"testing"
+
+	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
+)
+
+// Règle de Kevin : un bâtiment ne dépasse jamais l'HdV, et l'HdV N+1
+// demande tous les bâtiments construits au niveau N (Taverne exceptée).
+func TestTownHallGate(t *testing.T) {
+	if err := LoadConfig("../../configs/buildings.json"); err != nil {
+		t.Fatal(err)
+	}
+	mk := func(scierie int) *domain.Player {
+		return &domain.Player{Islands: []domain.Island{{Buildings: []domain.Building{
+			{Type: "Hôtel de Ville", Level: 6},
+			{Type: "Scierie", Level: scierie},
+			{Type: "Tavern", Level: 1},
+		}}}}
+	}
+
+	if err := CheckPrerequisites(mk(5), "Hôtel de Ville", 7); err == nil {
+		t.Error("HdV 7 accepté avec une Scierie niveau 5")
+	}
+	if lag := TownHallLaggingBuildings(mk(5), 7); len(lag) != 1 || lag[0].Type != "Scierie" {
+		t.Errorf("retards attendus [Scierie], obtenu %+v", lag)
+	}
+	if lag := TownHallLaggingBuildings(mk(6), 7); len(lag) != 0 {
+		t.Errorf("Taverne niveau 1 ne doit pas bloquer, obtenu %+v", lag)
+	}
+
+	// Un bâtiment ne peut pas dépasser l'HdV.
+	if err := CheckPrerequisites(mk(6), "Scierie", 7); err == nil {
+		t.Error("Scierie 7 acceptée avec un HdV 6")
+	}
+}
