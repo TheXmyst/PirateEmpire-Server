@@ -358,6 +358,13 @@ func handleChasingPvE(db *gorm.DB, fleet *domain.Fleet) {
 			return
 		}
 
+		// Victoire PvE : comptée pour les quêtes et la réputation.
+		if combatResult.Winner == "fleet_a" {
+			if _, err := RecordPvEVictory(db, playerID, target.Tier); err != nil {
+				logger.Error("[PVE_TRACK] record victory failed", "error", err)
+			}
+		}
+
 		// Handle Loot
 		if combatResult.Winner == "fleet_a" && len(loot) > 0 {
 			fleet.AttackLoot = loot

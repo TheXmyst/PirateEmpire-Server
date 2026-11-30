@@ -9,6 +9,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/auth"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/engine"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -260,6 +261,13 @@ func EngagePve(c echo.Context) error {
 		captA.InjuredUntil = &injuredUntil
 		if err := tx.Save(captA).Error; err != nil {
 			fmt.Printf("[PVE] Failed to apply captain injury: %v\n", err)
+		}
+	}
+
+	// Victoire PvE : comptée pour les quêtes et la réputation.
+	if combatResult.Winner == "fleet_a" {
+		if _, err := engine.RecordPvEVictory(tx, playerID, tier); err != nil {
+			fmt.Printf("[PVE] record victory failed: %v\n", err)
 		}
 	}
 

@@ -116,6 +116,11 @@ func ListBuildingPrerequisites(player *domain.Player, buildingType string, targe
 			l.needBuilding("Hôtel de Ville", RequiredTHForLevel(targetLevel))
 		}
 	}
+	if buildingType == "Hôtel de Ville" {
+		for _, b := range TownHallLaggingBuildings(player, targetLevel) {
+			l.needBuilding(b.Type, targetLevel-1)
+		}
+	}
 	var techs []string
 	for _, req := range cfg.Prerequisites {
 		if targetLevel < req.Level {

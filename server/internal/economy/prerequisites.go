@@ -53,14 +53,12 @@ func CheckPrerequisites(player *domain.Player, buildingType string, targetLevel 
 		}
 	}
 
-	// User mentioned TH specific tech requirements:
-	// TH6 -> Tech Construction I
+	// Hôtel de Ville N : tous les bâtiments construits au niveau N-1.
 	if buildingType == "Hôtel de Ville" {
-		// Hardcoded TH rules if not in JSON (User put them in "Rules" section for TH)
-		// But I put them in JSON? I didn't update TH in JSON yet.
-		// Actually, I skipped TH in the batch updates properly.
-		// I should rely on JSON whenever possible.
-		// If I update TH JSON later, this loop covers it.
+		if lag := TownHallLaggingBuildings(player, targetLevel); len(lag) > 0 {
+			return fmt.Errorf("Monte d'abord tous tes bâtiments au niveau %d (%s niveau %d)",
+				targetLevel-1, BuildingDisplayName(lag[0].Type), lag[0].Level)
+		}
 	}
 
 	return nil
@@ -114,32 +112,46 @@ func validateReq(player *domain.Player, req Requirement, currentTH int) error {
 	return nil
 }
 
+// GetMaxLevelAllowedByTH : un bâtiment ne dépasse jamais le niveau de
+// l'Hôtel de Ville (règle de Kevin, 30/11/2026). Avant : paliers
+// (HdV 6 -> niveau 10), qui laissaient les bâtiments filer devant l'HdV.
 func GetMaxLevelAllowedByTH(thLevel int) int {
-	// TH1 -> 3
-	// TH3 -> 5
-	// TH6 -> 10
-	// TH11 -> 15
-	// TH16 -> 20
-	// TH21 -> 25
-	// TH26 -> 30
-	// Fallback/Interpolation?
-	if thLevel >= 26 {
-		return 30
+	if thLevel < 0 {
+		return 0
 	}
-	if thLevel >= 21 {
-		return 25
+	return thLevel
+}
+
+// townHallUpgradeExempt : bâtiments qui ne bloquent pas l'Hôtel de Ville
+// (la Taverne ne s'améliore pas).
+var townHallUpgradeExempt = map[string]bool{"Hôtel de Ville": true, "Tavern": true}
+
+// TownHallLaggingBuildings : pour monter l'HdV au niveau target, chaque
+// bâtiment déjà construit (ou en premier chantier) doit être au niveau
+// target-1. Renvoie ceux qui sont en retard, avec leur niveau actuel.
+func TownHallLaggingBuildings(player *domain.Player, target int) []domain.Building {
+	need := target - 1
+	if need < 1 || len(player.Islands) == 0 {
+		return nil
 	}
-	if thLevel >= 16 {
-		return 20
+	low := map[string]int{}
+	var order []string
+	for _, b := range player.Islands[0].Buildings {
+		if townHallUpgradeExempt[b.Type] {
+			continue
+		}
+		if cur, seen := low[b.Type]; !seen {
+			order = append(order, b.Type)
+			low[b.Type] = b.Level
+		} else if b.Level < cur {
+			low[b.Type] = b.Level
+		}
 	}
-	if thLevel >= 11 {
-		return 15
+	var out []domain.Building
+	for _, t := range order {
+		if low[t] < need {
+			out = append(out, domain.Building{Type: t, Level: low[t]})
+		}
 	}
-	if thLevel >= 6 {
-		return 10
-	}
-	if thLevel >= 3 {
-		return 5
-	}
-	return 3
+	return out
 }
