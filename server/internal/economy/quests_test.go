@@ -241,7 +241,7 @@ func TestBuildingsLevelAllIgnoresCappedTavern(t *testing.T) {
 	}
 	s.Buildings = append(s.Buildings, domain.Building{Type: "Tavern", Level: 1})
 	d := QuestDef{Objective: QuestObjective{Type: "buildings_level", Buildings: []string{"all"}, Level: 5}}
-	if p, tgt := QuestProgress(d, s); p != tgt {
-		t.Errorf("tous au niveau 5 + Taverne 1 : %v/%v, la quête doit être terminée", p, tgt)
+	if p, tgt := QuestProgress(d, s); p != tgt || tgt != 11 {
+		t.Errorf("tous au niveau 5 + Taverne 1 : %v/%v, attendu 11/11 (Taverne exclue)", p, tgt)
 	}
 }

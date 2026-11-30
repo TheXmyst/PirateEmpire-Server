@@ -432,8 +432,17 @@ func QuestProgress(d QuestDef, s *QuestPlayerState) (progress, target float64) {
 		names := o.Buildings
 		if len(names) == 1 && names[0] == "all" {
 			questMu.RLock()
-			names = questRules.Order
+			all := questRules.Order
 			questMu.RUnlock()
+			// « Tous les bâtiments » : sans ceux qu'on ne peut pas améliorer
+			// (Taverne, niveau max 1), comme le veut Kevin.
+			names = nil
+			for _, n := range all {
+				if cfg, found := GetBuildingConfig(n); found && len(cfg.Levels) <= 1 {
+					continue
+				}
+				names = append(names, n)
+			}
 		}
 		ok := 0
 		for _, n := range names {
