@@ -184,10 +184,10 @@ func GetPvpTargets(playerID uuid.UUID, x, y int, all bool) ([]PvpTarget, error) 
 }
 
 // GetBuildingLevel returns the level of a specific building type on an island
-// Only counts completed buildings (not under construction)
+// (dernier niveau terminé : 0 pendant le premier chantier).
 func GetBuildingLevel(island *domain.Island, buildingType string) int {
 	for _, b := range island.Buildings {
-		if b.Type == buildingType && !b.Constructing {
+		if b.Type == buildingType {
 			return b.Level
 		}
 	}

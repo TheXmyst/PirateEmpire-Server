@@ -1186,7 +1186,7 @@ func StartResearch(c echo.Context) error {
 	maxTH := 0
 	maxAcad := 0
 	for _, b := range island.Buildings {
-		if !b.Constructing { // Only completed buildings count? Usually yes.
+		if b.Level >= 1 { // en amélioration : compte à son niveau actuel
 			if b.Type == "Hôtel de Ville" && b.Level > maxTH {
 				maxTH = b.Level
 			}
@@ -1317,7 +1317,7 @@ func StartShipConstruction(c echo.Context) error {
 	hasShipyard := false
 	shipyardLevel := 0
 	for _, b := range island.Buildings {
-		if b.Type == "Chantier Naval" && !b.Constructing {
+		if b.Type == "Chantier Naval" && b.Level >= 1 {
 			hasShipyard = true
 			shipyardLevel = b.Level
 			break
@@ -1512,7 +1512,7 @@ func CreateFleet(c echo.Context) error {
 	// 1. Check Max Fleets
 	shipyardLevel := 0
 	for _, b := range island.Buildings {
-		if b.Type == "Chantier Naval" && !b.Constructing {
+		if b.Type == "Chantier Naval" && b.Level >= 1 {
 			shipyardLevel = b.Level
 			break
 		}
@@ -2573,7 +2573,7 @@ func SummonCaptain(c echo.Context) error {
 	// Check if Tavern exists and is finished (not constructing)
 	tavernFound := false
 	for _, b := range island.Buildings {
-		if b.Type == "Tavern" && !b.Constructing {
+		if b.Type == "Tavern" && b.Level >= 1 {
 			tavernFound = true
 			break
 		}
