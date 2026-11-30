@@ -18,11 +18,12 @@ func setCombatReport(fleet *domain.Fleet, kind, enemy string, res *economy.Comba
 		return
 	}
 	rep := dto.FleetCombatReportDTO{
-		At:     time.Now().UTC(),
-		Kind:   kind,
-		Enemy:  enemy,
+		At:                  time.Now().UTC(),
+		Kind:                kind,
+		Enemy:               enemy,
 		Result:              res.ToDTO(),
 		MilitiaLost:         res.MilitiaLostA,
+		LootLeft:            res.LootLeftA,
 		CaptainInjuredUntil: res.CaptainInjuredUntilA,
 	}
 	if res.CaptainInjuredUntilA != nil {

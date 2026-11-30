@@ -12,6 +12,7 @@ type FleetCombatReportDTO struct {
 	Loot   map[string]float64 `json:"loot,omitempty"`
 
 	MilitiaLost         int        `json:"militia_lost,omitempty"`
+	LootLeft            float64    `json:"loot_left,omitempty"` // butin laissé faute de place
 	CaptainName         string     `json:"captain_name,omitempty"`
 	CaptainInjuredUntil *time.Time `json:"captain_injured_until,omitempty"`
 }

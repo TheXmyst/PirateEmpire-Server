@@ -66,6 +66,9 @@ func combatReportText(rep *domain.FleetCombatReport) string {
 		if loot := lootText(rep.Loot); loot != "" {
 			msg += " Butin dans la cale : " + loot + "."
 		}
+		if rep.LootLeft >= 1 {
+			msg += fmt.Sprintf(" Cale pleine : %.0f laissés sur l'épave.", rep.LootLeft)
+		}
 		if lost > 0 {
 			msg += fmt.Sprintf(" %d navire(s) perdu(s).", lost)
 		}

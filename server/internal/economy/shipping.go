@@ -2,6 +2,7 @@ package economy
 
 import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
+	"math"
 )
 
 // ComputeFleetPayload calculates the total capacity, used space, and free space of a fleet.
@@ -74,4 +75,37 @@ func CalculateRumConsumptionPerMinute(f *domain.Fleet, captain *domain.Captain) 
 	} // Cap reduction at 90%
 
 	return baseConsumption * multiplier
+}
+
+// CapLootToHold réduit le butin à la place libre de la cale, au prorata de
+// chaque ressource (arrondi vers le bas). Les tickets ne prennent pas de
+// place. Renvoie la quantité laissée sur place.
+func CapLootToHold(loot map[domain.ResourceType]float64, free float64) float64 {
+	if free < 0 {
+		free = 0
+	}
+	total := 0.0
+	for res, v := range loot {
+		if res != domain.CaptainTicket {
+			total += v
+		}
+	}
+	if total <= free {
+		return 0
+	}
+	ratio := free / total
+	kept := 0.0
+	for res, v := range loot {
+		if res == domain.CaptainTicket {
+			continue
+		}
+		n := math.Floor(v * ratio)
+		if n <= 0 {
+			delete(loot, res)
+			continue
+		}
+		loot[res] = n
+		kept += n
+	}
+	return total - kept
 }

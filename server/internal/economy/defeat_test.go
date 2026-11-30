@@ -89,3 +89,18 @@ func TestEnemyHealthLeft(t *testing.T) {
 		t.Errorf("intensité hors bornes : %v", r.EnemyHealthLeftA)
 	}
 }
+
+func TestCapLootToHold(t *testing.T) {
+	loot := map[domain.ResourceType]float64{domain.Gold: 1000, domain.Wood: 500, domain.CaptainTicket: 1}
+	left := CapLootToHold(loot, 500)
+	if loot[domain.Gold] != 333 || loot[domain.Wood] != 166 || loot[domain.CaptainTicket] != 1 {
+		t.Errorf("butin plafonné : %v", loot)
+	}
+	if left != 1001 {
+		t.Errorf("laissé sur place : %v, attendu 1001", left)
+	}
+	small := map[domain.ResourceType]float64{domain.Gold: 100}
+	if CapLootToHold(small, 500) != 0 || small[domain.Gold] != 100 {
+		t.Error("butin sous la capacité : ne doit pas bouger")
+	}
+}

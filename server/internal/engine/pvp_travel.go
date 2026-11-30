@@ -493,6 +493,14 @@ func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.
 	}
 	dropDestroyedShips(attackerFleet, combatRes.ShipsDestroyedA)
 
+	// Butin limité à la place libre de la cale (navires restants + bonus de
+	// cargaison du capitaine) ; le surplus reste sur l'épave.
+	if len(loot) > 0 {
+		capacity, used, _ := economy.ComputeFleetPayload(attackerFleet)
+		free := capacity*(1+economy.ComputeCaptainEffects(attackerCaptain).CargoPct) - used
+		combatRes.LootLeftA = economy.CapLootToHold(loot, free)
+	}
+
 	return &combatRes, loot, nil
 }
 
