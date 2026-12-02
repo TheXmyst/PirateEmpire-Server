@@ -53,3 +53,22 @@ Le PvP garde ses règles (`economy.PvpLossRules` : 30 % + 60 %, un navire à
 | `captain_level_min`, `captain_level_max` | niveau du capitaine ennemi |
 | `loot` | butin d'une victoire (`gold`, `wood`, `stone`, `rum`) |
 | `ticket_chance` | chance d'un ticket de gacha (0 à 1) |
+
+## Les chances avant d'attaquer
+
+`GET /pve/odds?fleet_id=…&target_id=…` rejoue le combat 20 fois avec la vraie
+flotte (capitaine du navire amiral, milice, moral) contre la vraie cible, avec
+des graines fixes (le résultat ne change pas d'une demande à l'autre). Réglages
+dans `economy/pve_odds.go` :
+
+| Pastille | Victoires simulées |
+|---|---|
+| Sûr (vert) | 80 % ou plus |
+| Serré (orange) | 30 à 79 % |
+| Suicide (rouge) | moins de 30 % |
+
+Le client l'affiche dans « Confirmer l'attaque » (avec le butin, la chance de
+ticket et les pertes possibles) et au survol d'une cible en mer (composition +
+pastille). Il garde chaque réponse une minute par couple cible + flotte, et
+redemande à l'ouverture de « Confirmer l'attaque ». L'ancienne estimation
+faite par le client (`pve_danger_rating.go`) est supprimée.

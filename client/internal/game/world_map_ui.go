@@ -856,18 +856,24 @@ func (g *Game) engagePveTarget(targetID string) {
 	g.ui.PveConfirmFleetID = fleet.ID.String()
 	g.ui.PveConfirmFleetName = fleet.Name
 	g.ui.LoadChoice = normalizeLoad(fleet.LoadPct)
+	g.pveOdds(targetID, fleet.ID.String(), true) // chances à jour (milice, capitaine…)
 
 	g.Log("[UI_PVE] click target_name=%s target_id=%s", targetName, targetID)
 }
 
 // DrawPveConfirmModal renders the PvE chase confirmation dialog
 func (g *Game) DrawPveConfirmModal(screen *ebiten.Image) {
-	panelW, panelH := 460.0, 350.0
+	panelW, panelH := 480.0, 460.0
 	panelX, panelY := g.seaWindow(screen, panelW, panelH, "Confirmer l'attaque")
 
 	drawLabel(screen, g.ui.PveConfirmTargetName, panelX+24, panelY+66, 17, true, themeText)
-	drawLabel(screen, fmt.Sprintf("Niveau %d", g.ui.PveConfirmTier), panelX+24, panelY+92, 13, false, themeMuted)
+	sub := fmt.Sprintf("Palier %d", g.ui.PveConfirmTier)
+	if e := g.pveOdds(g.ui.PveConfirmTargetID, g.ui.PveConfirmFleetID, false); e != nil && e.odds != nil {
+		sub += " · " + e.odds.TierLabel + " · " + pveCompositionText(e.odds.Ships)
+	}
+	drawLabel(screen, sub, panelX+24, panelY+92, 13, false, themeMuted)
 	ty := seaWrap(screen, fmt.Sprintf("Ta flotte « %s » va prendre la cible en chasse et l'attaquer dès qu'elle l'aura rattrapée.", g.ui.PveConfirmFleetName), panelX+24, panelY+122, panelW-48, 14, themeText)
+	ty = g.drawPveOddsBlock(screen, panelX+24, ty+6, panelW-48)
 	g.drawLoadSelector(screen, panelX+24, ty+10, panelW-48)
 
 	btnW, btnH := 140.0, 42.0

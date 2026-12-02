@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 )
 
 // SendPvpAttack sends a fleet to attack an enemy island
@@ -73,4 +74,44 @@ func (c *APIClient) SendPveAttack(fleetID, targetPveID string, loadPct int) erro
 	}
 
 	return nil
+}
+
+// PveOdds : chances d'une flotte contre une cible PvE (GET /pve/odds).
+type PveOdds struct {
+	WinPct        int                `json:"win_pct"`
+	Rating        string             `json:"rating"` // safe, close, suicide
+	TierLabel     string             `json:"tier_label"`
+	Ships         []string           `json:"ships"`
+	Loot          map[string]float64 `json:"loot"`
+	TicketPct     int                `json:"ticket_pct"`
+	SinkMinPct    int                `json:"sink_min_pct"`
+	SinkMaxPct    int                `json:"sink_max_pct"`
+	MilitiaAtRisk int                `json:"militia_at_risk"`
+}
+
+// GetPveOdds : le serveur rejoue le combat avec la vraie flotte.
+func (c *APIClient) GetPveOdds(fleetID, targetPveID string) (*PveOdds, error) {
+	q := url.Values{}
+	q.Set("fleet_id", fleetID)
+	q.Set("target_id", targetPveID)
+	resp, err := c.doAuthorizedRequest("GET", "/pve/odds?"+q.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		var errRes struct {
+			Error string `json:"error"`
+		}
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
+			return nil, fmt.Errorf("%s", errRes.Error)
+		}
+		return nil, serverError(resp, nil)
+	}
+	var o PveOdds
+	if err := json.NewDecoder(resp.Body).Decode(&o); err != nil {
+		return nil, fmt.Errorf("réponse /pve/odds illisible : %v", err)
+	}
+	return &o, nil
 }

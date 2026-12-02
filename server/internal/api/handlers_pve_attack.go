@@ -114,3 +114,41 @@ func SendPveAttack(c echo.Context) error {
 		Message: fmt.Sprintf("À l'abordage ! Poursuite de %s engagée.", pveTarget.Name),
 	})
 }
+
+// GetPveOdds : chances de la flotte contre une cible PvE, butin et pertes
+// possibles (pastille de « Confirmer l'attaque » et du survol en mer).
+// GET /pve/odds?fleet_id=...&target_id=...
+func GetPveOdds(c echo.Context) error {
+	player := auth.GetAuthenticatedPlayer(c)
+	if player == nil {
+		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Non authentifié"})
+	}
+	fleetID, err := uuid.Parse(c.QueryParam("fleet_id"))
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Flotte invalide"})
+	}
+	targetID, err := uuid.Parse(c.QueryParam("target_id"))
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Cible invalide"})
+	}
+
+	db := repository.GetDB()
+	var fleet domain.Fleet
+	if err := db.Preload("Ships").Where("id = ?", fleetID).First(&fleet).Error; err != nil {
+		return c.JSON(http.StatusNotFound, map[string]string{"error": "Flotte introuvable"})
+	}
+	var island domain.Island
+	if err := db.Select("id", "player_id").Where("id = ?", fleet.IslandID).First(&island).Error; err != nil || island.PlayerID != player.ID {
+		return c.JSON(http.StatusForbidden, map[string]string{"error": "Cette flotte ne vous appartient pas"})
+	}
+	target := economy.GetPveTargetByUUID(player.ID, targetID)
+	if target == nil {
+		return c.JSON(http.StatusNotFound, map[string]string{"error": "Cible PvE introuvable ou expirée"})
+	}
+
+	var captains []domain.Captain
+	db.Where("player_id = ?", player.ID).Find(&captains)
+	captain := economy.FleetCaptain(&fleet, captains)
+
+	return c.JSON(http.StatusOK, economy.EstimatePveOdds(&fleet, captain, target))
+}
