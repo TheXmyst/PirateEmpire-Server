@@ -64,19 +64,33 @@ func CalculateShipBuildTime(shipType string, mods TechModifiers) int {
 	return int(finalTime)
 }
 
-// GetMaxFleets returns the maximum number of fleets a player can have
-// based on their Shipyard level.
-// Levels 1-9: 1 Fleet
-// Levels 10-19: 2 Fleets
-// Levels 20+: 3 Fleets
-func GetMaxFleets(shipyardLevel int) int {
-	if shipyardLevel >= 20 {
-		return 3
+// FleetUnlockTech returns the technology that unlocks fleet n (1-3).
+// Fleet 1 is always open (empty id); Fleet 2 needs "Amirauté" (nav_fleet_1),
+// Fleet 3 needs "Grande Armada" (nav_fleet_2). The client mirrors this rule
+// in client/internal/game/fleet_unlock.go.
+func FleetUnlockTech(n int) (id, name string) {
+	switch n {
+	case 2:
+		return "nav_fleet_1", "Amirauté"
+	case 3:
+		return "nav_fleet_2", "Grande Armada"
 	}
-	if shipyardLevel >= 10 {
-		return 2
+	return "", ""
+}
+
+// GetMaxFleets returns how many fleets the player can use, from their techs.
+func GetMaxFleets(unlockedTechs []string) int {
+	has := make(map[string]bool, len(unlockedTechs))
+	for _, t := range unlockedTechs {
+		has[t] = true
 	}
-	return 1
+	max := 1
+	for n := 2; n <= 3; n++ {
+		if id, _ := FleetUnlockTech(n); has[id] {
+			max = n
+		}
+	}
+	return max
 }
 
 // GetMaxShipsPerFleet returns the maximum number of ships a single fleet can hold

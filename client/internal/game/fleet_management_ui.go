@@ -524,35 +524,11 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 		isActive = true
 	}
 
-	// Determine status (Unlocked/Locked) - Simplified logic based on fleet name for now
-	// Reuse logic from original DrawFleetUI...
-	statusText := "Débloquée"
-	if fleet.Name == "Flotte 2" {
-		hasTech := false
-		for _, techID := range g.player.UnlockedTechs {
-			if techID == "nav_fleet_1" {
-				hasTech = true
-				break
-			}
-		}
-		if !hasTech {
-			statusText = "Verrouillée"
-		}
-	} else if fleet.Name == "Flotte 3" {
-		hasTech := false
-		for _, techID := range g.player.UnlockedTechs {
-			if techID == "nav_fleet_2" {
-				hasTech = true
-				break
-			}
-		}
-		if !hasTech {
-			statusText = "Verrouillée"
-		}
-	}
-
-	if statusText == "Verrouillée" {
-		uiPrint(screen, "Status: Verrouillée (Tech requise)", int(startX)+200, int(startY)+20)
+	// Flotte verrouillée : même règle que le serveur (fleet_unlock.go)
+	fleetNum := 0
+	fmt.Sscanf(fleet.Name, "Flotte %d", &fleetNum)
+	if fleetNum > 0 && !g.fleetUnlocked(fleetNum) {
+		uiPrint(screen, "Verrouillée : "+fleetLockHint(fleetNum), int(startX)+200, int(startY)+20)
 		return // Stop drawing details if locked
 	}
 
