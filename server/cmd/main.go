@@ -182,6 +182,14 @@ func main() {
 		protected.POST("/chat/send", api.SendChat, api.CountsForQuests(economy.QuestCounterChatMessages))
 		protected.GET("/chat/feed", api.GetChat)
 
+		// Messagerie (rapports de combat, messages privés, annonces)
+		protected.GET("/mail", api.GetMail)
+		protected.GET("/mail/unread", api.GetMailUnread)
+		protected.GET("/mail/:id", api.GetMailMessage)
+		protected.POST("/mail/read-all", api.MarkMailRead)
+		protected.POST("/mail/delete", api.DeleteMail)
+		protected.POST("/mail/send", api.SendMail)
+
 		protected.POST("/build", api.Build)
 		protected.POST("/upgrade", api.Upgrade)
 		protected.POST("/research/start", api.StartResearch)
@@ -251,6 +259,7 @@ func main() {
 
 		// Admin (toujours actif, réservé aux comptes admin, vérifié dans le handler).
 		protected.POST("/admin/tech-rollback", api.AdminTechRollback)
+		protected.POST("/admin/mail/announce", api.AdminAnnounce)
 	}
 
 	// Dev Routes (require authentication + admin check is done in handlers)
