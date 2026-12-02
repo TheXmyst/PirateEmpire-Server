@@ -202,6 +202,7 @@ func main() {
 		protected.POST("/tavern/exchange-shards", api.ExchangeShards)
 		// PVE endpoints
 		protected.GET("/pve/targets", api.GetPveTargets)
+		protected.GET("/pve/odds", api.GetPveOdds)                                                            // chances avant d'attaquer
 		protected.POST("/pve/attack", api.SendPveAttack, api.CountsForQuests(economy.QuestCounterFleetsSent)) // Phase K: PvE Chase Start
 		// Ship Militia endpoints
 		protected.POST("/ship/militia/assign", api.AssignShipMilitia)

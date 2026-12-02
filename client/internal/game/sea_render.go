@@ -779,29 +779,6 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) {
 	}
 }
 
-// seaDangerRating : pastille de danger sous l'étiquette d'une flotte PvE survolée.
-func (g *Game) seaDangerRating(screen *ebiten.Image, target domain.PveTarget, cx, y float64) {
-	var activeFleet *domain.Fleet
-	if g.player != nil && len(g.player.Islands) > 0 {
-		island := g.player.Islands[0]
-		if island.ActiveFleetID != nil {
-			for _, f := range island.Fleets {
-				if f.ID == *island.ActiveFleetID {
-					f := f
-					activeFleet = &f
-					break
-				}
-			}
-		}
-	}
-	rating := GetDangerRating(activeFleet, target)
-	textW := float64(len(rating.Label) * 6)
-	textX := cx - textW/2
-	uiFillRect(screen, float32(textX-5), float32(y-2), float32(textW+10), 16, color.RGBA{0, 0, 0, 200}, vecAA)
-	uiPrint(screen, rating.Label, int(textX), int(y))
-	uiFillRect(screen, float32(textX-15), float32(y+2), 8, 8, rating.Color, vecAA)
-}
-
 // seaPvpTooltip : infos d'un joueur survolé (même contenu qu'avant).
 func (g *Game) seaPvpTooltip(screen *ebiten.Image, target domain.PveTarget) {
 	if (g.player != nil && target.Name == g.player.Username) || target.Name == "" || target.Tier == 0 {

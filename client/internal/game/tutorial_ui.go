@@ -147,6 +147,12 @@ func shipDisplayName(t string) string {
 		return "Sloop"
 	case "brigantine":
 		return "Brigantin"
+	case "frigate":
+		return "Frégate"
+	case "galleon":
+		return "Galion"
+	case "manowar":
+		return "Vaisseau de guerre"
 	}
 	return t
 }
