@@ -380,7 +380,7 @@ func handleChasingPvE(db *gorm.DB, fleet *domain.Fleet) {
 			}
 		}
 
-		setCombatReport(fleet, "pve", target.Name, combatResult, loot)
+		setCombatReport(db, fleet, "pve", target.Name, combatResult, loot)
 
 		// La cible ne disparaît que si elle a été vaincue.
 		if combatResult.Winner == "fleet_a" {
@@ -607,6 +607,9 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 	}
 	dropDestroyedShips(attackerFleet, combatRes.ShipsDestroyedA)
 
+	// Le joueur attaqué reçoit son rapport dans sa messagerie.
+	sendDefenseReport(db, targetIsland.PlayerID, islandOwnerName(db, attackerFleet.IslandID), &combatRes, loot)
+
 	return &combatRes, loot, nil
 }
 
@@ -711,7 +714,7 @@ func handleTravelingToAttack(db *gorm.DB, fleet *domain.Fleet) {
 			}
 		}
 
-		setCombatReport(fleet, "pvp", islandOwnerName(db, *fleet.TargetIslandID), combatResult, loot)
+		setCombatReport(db, fleet, "pvp", islandOwnerName(db, *fleet.TargetIslandID), combatResult, loot)
 
 		// Set returning state or SeaStationed if FreeNav
 		if fleetWiped(fleet) {
@@ -931,7 +934,7 @@ func handleChasingPvP(db *gorm.DB, fleet *domain.Fleet) {
 			}
 		}
 
-		setCombatReport(fleet, "pvp", islandOwnerName(db, target.IslandID), combatRes, loot)
+		setCombatReport(db, fleet, "pvp", islandOwnerName(db, target.IslandID), combatRes, loot)
 
 		if fleetWiped(fleet) {
 			// plus de navires : rien à ramener

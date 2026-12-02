@@ -7,13 +7,16 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/api/dto"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/logger"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/mail"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
 // setCombatReport range le résultat du combat dans la flotte (sauvegardé avec
-// elle) : le client l'affiche dès qu'il en voit un nouveau.
-func setCombatReport(fleet *domain.Fleet, kind, enemy string, res *economy.CombatResult, loot map[domain.ResourceType]float64) {
+// elle) : le client l'affiche dès qu'il en voit un nouveau. Le même rapport
+// part aussi dans la messagerie du joueur (onglet Combats).
+func setCombatReport(db *gorm.DB, fleet *domain.Fleet, kind, enemy string, res *economy.CombatResult, loot map[domain.ResourceType]float64) {
 	if fleet == nil || res == nil {
 		return
 	}
@@ -37,6 +40,66 @@ func setCombatReport(fleet *domain.Fleet, kind, enemy string, res *economy.Comba
 	}
 	if data, err := json.Marshal(rep); err == nil {
 		fleet.LastCombatJSON = data
+	}
+	if db != nil {
+		if err := mail.CombatReport(db, fleetOwnerID(db, fleet), &rep); err != nil {
+			logger.Warn("[MAIL] combat report not saved", "fleet_id", fleet.ID, "error", err)
+		}
+	}
+}
+
+// fleetOwnerID : le joueur à qui appartient la flotte.
+func fleetOwnerID(db *gorm.DB, fleet *domain.Fleet) uuid.UUID {
+	if fleet.Island.PlayerID != uuid.Nil {
+		return fleet.Island.PlayerID
+	}
+	var island domain.Island
+	if err := db.Select("id", "player_id").First(&island, "id = ?", fleet.IslandID).Error; err == nil {
+		return island.PlayerID
+	}
+	return uuid.Nil
+}
+
+// sendDefenseReport : le joueur attaqué reçoit lui aussi son rapport, vu de
+// son côté (A = sa défense, B = l'attaquant). Ses navires ne coulent pas en
+// défense (voir executePvpCombat) : ses pertes restent donc à zéro.
+func sendDefenseReport(db *gorm.DB, defenderID uuid.UUID, attackerName string, res *economy.CombatResult, loot map[domain.ResourceType]float64) {
+	if db == nil || res == nil || defenderID == uuid.Nil {
+		return
+	}
+	r := res.ToDTO()
+	mirrored := *r
+	switch r.Winner {
+	case "fleet_a":
+		mirrored.Winner = "fleet_b"
+	case "fleet_b":
+		mirrored.Winner = "fleet_a"
+	}
+	mirrored.FleetAID, mirrored.FleetBID = r.FleetBID, r.FleetAID
+	mirrored.ShipsDestroyedA = []string{}
+	mirrored.ShipsDestroyedB = r.ShipsDestroyedA
+	mirrored.CaptainInjuredA, mirrored.CaptainInjuredB = nil, r.CaptainInjuredA
+	mirrored.Rounds = make([]dto.CombatRoundDTO, len(r.Rounds))
+	for i, round := range r.Rounds {
+		round.ShipsAliveA, round.ShipsAliveB = round.ShipsAliveB, round.ShipsAliveA
+		mirrored.Rounds[i] = round
+	}
+	mirrored.Applied = nil
+	rep := dto.FleetCombatReportDTO{
+		At:     time.Now().UTC(),
+		Kind:   "pvp",
+		Side:   "defense",
+		Enemy:  attackerName,
+		Result: &mirrored,
+	}
+	if r.Winner == "fleet_a" && len(loot) > 0 {
+		rep.Loot = map[string]float64{}
+		for k, v := range loot {
+			rep.Loot[string(k)] = v
+		}
+	}
+	if err := mail.CombatReport(db, defenderID, &rep); err != nil {
+		logger.Warn("[MAIL] defense report not saved", "player_id", defenderID, "error", err)
 	}
 }
 

@@ -52,6 +52,26 @@ type ChatMessage struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// Mail : un message de la messagerie en jeu (bouton « Messages » de la barre
+// du bas). Un message appartient à son destinataire (PlayerID). Voir
+// internal/mail pour l'envoi et le nettoyage.
+type Mail struct {
+	ID       uuid.UUID `json:"id" gorm:"type:uuid;primaryKey"`
+	PlayerID uuid.UUID `json:"-" gorm:"type:uuid;index:idx_mail_player_created,priority:1"`
+	// Category : onglet du message : "combat", "prive" ou "annonce".
+	Category string `json:"category" gorm:"size:16"`
+	// Kind : précision (pve, pvp_attack, pvp_defense, welcome, protection_end, admin).
+	Kind     string     `json:"kind,omitempty" gorm:"size:32"`
+	FromID   *uuid.UUID `json:"from_id,omitempty" gorm:"type:uuid"`
+	FromName string     `json:"from_name"`
+	Subject  string     `json:"subject"`
+	Body     string     `json:"body"`
+	// Report : rapport de combat complet (JSON), envoyé seulement à l'ouverture.
+	Report    []byte    `json:"-" gorm:"column:report"`
+	Read      bool      `json:"read" gorm:"default:false"`
+	CreatedAt time.Time `json:"created_at" gorm:"index:idx_mail_player_created,priority:2"`
+}
+
 // ResourceNode represents a resource gathering point (STUB - no logic implemented)
 type ResourceNode struct {
 	ID           string       `json:"id"`

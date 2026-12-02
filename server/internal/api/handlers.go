@@ -19,6 +19,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/auth"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/mail"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -248,6 +249,11 @@ func Register(c echo.Context) error {
 
 	// Transaction Committed
 	tx.Commit()
+
+	// Premier message de la messagerie.
+	if err := mail.Welcome(db, player.ID, player.Username); err != nil {
+		fmt.Printf("[MAIL] Register: welcome message not saved: %v\n", err)
+	}
 
 	// Ensure player has 3 fleets (after transaction commit)
 	if err := ensurePlayerFleets(db, &island); err != nil {

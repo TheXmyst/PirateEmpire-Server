@@ -122,7 +122,14 @@ func LoadWorld(db *gorm.DB) (*World, error) {
 // registerWriteCounter branche un petit compteur sur GORM : à chaque INSERT,
 // UPDATE, DELETE ou requête brute (Exec), writes augmente de 1.
 func (w *World) registerWriteCounter() {
-	mark := func(*gorm.DB) { w.writes.Add(1) }
+	mark := func(tx *gorm.DB) {
+		// La messagerie ne touche pas à l'état du monde en mémoire : inutile
+		// de tout recharger quand un message est lu ou envoyé.
+		if tx.Statement != nil && tx.Statement.Table == "mails" {
+			return
+		}
+		w.writes.Add(1)
+	}
 	cb := w.db.Callback()
 	_ = cb.Create().After("gorm:create").Register("world:count_write", mark)
 	_ = cb.Update().After("gorm:update").Register("world:count_write", mark)

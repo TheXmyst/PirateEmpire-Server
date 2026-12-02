@@ -29,11 +29,11 @@ type Game struct {
 	// Rapports de combat déjà montrés (flotte -> date du combat).
 	seenCombat     map[uuid.UUID]time.Time
 	seenCombatInit bool
-	api         *client.APIClient
-	player      *domain.Player
-	lastUpdate  time.Time
-	lastPvePoll time.Time        // Timer for polling PvE targets
-	captains    []client.Captain // List of player's captains
+	api            *client.APIClient
+	player         *domain.Player
+	lastUpdate     time.Time
+	lastPvePoll    time.Time        // Timer for polling PvE targets
+	captains       []client.Captain // List of player's captains
 
 	// Connection State
 	consecutiveFailures int
@@ -160,9 +160,11 @@ type Game struct {
 	leaderboardTried time.Time
 
 	// Journal de quêtes (quest_ui.go)
-	quest questUI
-	inv   invUI
-	tut   tutorialUI
+	quest     questUI
+	inv       invUI
+	mail      mailUI      // messagerie (mail_ui.go)
+	mailAdmin mailAdminUI // annonce admin du menu dev (mail_admin_ui.go)
+	tut       tutorialUI
 
 	settingsUI settingsUIState // fenêtre Réglages (settings_ui.go)
 

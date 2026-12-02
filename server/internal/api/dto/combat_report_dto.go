@@ -7,7 +7,10 @@ import "time"
 type FleetCombatReportDTO struct {
 	At     time.Time          `json:"at"`
 	Kind   string             `json:"kind"`  // "pve" ou "pvp"
-	Enemy  string             `json:"enemy"` // nom de la cible
+	Enemy  string             `json:"enemy"` // nom de la cible (ou de l'attaquant en défense)
+	// Side : "defense" quand c'est notre île qui a été attaquée (le rapport
+	// est alors vu de notre côté : A = nous, B = l'attaquant).
+	Side   string             `json:"side,omitempty"`
 	Result *CombatResultDTO   `json:"result"`
 	Loot   map[string]float64 `json:"loot,omitempty"`
 
