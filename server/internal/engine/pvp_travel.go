@@ -457,26 +457,19 @@ func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.
 		return nil, nil, err
 	}
 
-	// Loot Calculation (Simplified for PvE)
+	// Butin du palier (configs/pve.json) + chance de ticket de gacha
 	loot := make(map[domain.ResourceType]float64)
 	if combatRes.Winner == "fleet_a" {
-		// Tier based loot
-		baseLoot := float64(target.Tier * 1000)
-		loot[domain.Gold] = baseLoot
-		loot[domain.Wood] = baseLoot * 0.5
-		if target.Tier >= 2 {
-			loot[domain.Rum] = baseLoot * 0.2
-		}
-
-		// Rééquilibrage : chance de gagner un ticket de gacha selon le palier
-		if rand.Float64() < economy.PveTicketDropChance[target.Tier] {
+		loot = economy.PveLoot(target.Tier)
+		if rand.Float64() < economy.GetPveTier(target.Tier).TicketChance {
 			loot[domain.CaptainTicket] = 1
 		}
 		applyLootBonus(loot, attackerCaptain)
 	}
 
-	// Navires coulés, milice perdue, capitaine blessé
-	applyFleetLosses(db, attackerFleet, attackerCaptain, &combatRes)
+	// Navires coulés (règles du PvE : aucun en victoire), milice perdue,
+	// capitaine blessé
+	applyFleetLosses(db, attackerFleet, attackerCaptain, &combatRes, economy.PveLossRules())
 
 	// Moral, XP du capitaine, matelots sauvés (avant de couler les navires)
 	applyCombatOutcome(db, combatSide{
@@ -586,7 +579,7 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 	}
 
 	// Navires coulés, milice perdue, capitaine blessé (attaquant)
-	applyFleetLosses(db, attackerFleet, attackerCaptain, &combatRes)
+	applyFleetLosses(db, attackerFleet, attackerCaptain, &combatRes, economy.PvpLossRules)
 
 	// Moral, XP des capitaines, matelots sauvés (avant de couler les navires)
 	applyCombatOutcome(db, combatSide{

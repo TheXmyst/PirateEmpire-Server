@@ -21,18 +21,15 @@ type PveTargetCacheEntry struct {
 	IslandY   int
 }
 
-const (
-	TargetsPerTier = 3 // Standard density
-)
-
 // PveTarget represents a PVE target (NPC fleet) on the world map
 type PveTarget struct {
 	ID       uuid.UUID `json:"id"`                  // Stable ID (UUID) - Canonical SSOT
 	LegacyID string    `json:"legacy_id,omitempty"` // Legacy ID: "npc-<playerID>-<slotIndex>"
 	X        int       `json:"x"`                   // Position X on world map (Legacy/Int)
 	Y        int       `json:"y"`                   // Position Y on world map (Legacy/Int)
-	Tier     int       `json:"tier"`                // Tier 1, 2, or 3 (difficulty)
+	Tier     int       `json:"tier"`                // Palier 1 à 4 (difficulté, configs/pve.json)
 	Name     string    `json:"name"`                // Display name (e.g., "Corsaires égarés")
+	Ships    []string  `json:"ships,omitempty"`     // composition de la flotte (types de navires)
 
 	// Movement Simulation (New)
 	RealX        float64        `json:"real_x"`                   // High-precision X
@@ -147,73 +144,40 @@ func ConsumePveTarget(playerID uuid.UUID, targetID string) {
 }
 
 // generatePveTargets generates targets around the player's island with initial movement vectors
+// (TargetsPerTier cibles par palier, paliers et compositions dans configs/pve.json).
 func generatePveTargets(playerID uuid.UUID, islandX, islandY int) []PveTarget {
-	total := TargetsPerTier * 3
-	targets := make([]PveTarget, 0, total)
+	cfg := GetPveConfig()
+	targets := make([]PveTarget, 0, cfg.TargetsPerTier*len(cfg.Tiers))
 	rng := rand.New(rand.NewSource(time.Now().UnixNano() + int64(playerID[0])))
 
-	// Tier names
-	tierNames := map[int][]string{
-		1: {"Corsaires égarés", "Pirates solitaires", "Épaves errantes"},
-		2: {"Chasseurs de primes", "Flibustiers aguerris", "Raiders expérimentés"},
-		3: {"Escadre fantôme", "Armada redoutable", "Légion noire"},
-	}
-
-	// Generate targets for each tier
 	count := 0
-	for tier := 1; tier <= 3; tier++ {
-		for j := 0; j < TargetsPerTier; j++ {
+	for tier := 1; tier <= len(cfg.Tiers); tier++ {
+		tc := cfg.Tiers[tier-1]
+		for j := 0; j < cfg.TargetsPerTier; j++ {
 			// Random position 200-500 from island
 			angle := rng.Float64() * 2.0 * math.Pi
 			radius := 200.0 + rng.Float64()*300.0
-			x := float64(islandX) + radius*math.Cos(angle)
-			y := float64(islandY) + radius*math.Sin(angle)
-
-			// Simple clamping
-			if x < -1000 {
-				x = -1000
-			} else if x > 1000 {
-				x = 1000
-			}
-			if y < -1000 {
-				y = -1000
-			} else if y > 1000 {
-				y = 1000
-			}
+			x := math.Max(-1000, math.Min(1000, float64(islandX)+radius*math.Cos(angle)))
+			y := math.Max(-1000, math.Min(1000, float64(islandY)+radius*math.Sin(angle)))
 
 			// 1. Random initial destination
 			tx := -1000.0 + rng.Float64()*2000.0
 			ty := -1000.0 + rng.Float64()*2000.0
 
-			// 2. Determine representative fleet composition and BASE SPEED
-			var shipType string
-			switch tier {
-			case 1:
-				shipType = "sloop"
-			case 2:
-				shipType = "brigantine"
-			case 3:
-				shipType = "frigate"
+			// 2. Vitesse : celle de la composition du palier (x1 pour les PNJ)
+			dummyFleet := domain.Fleet{}
+			for _, st := range tc.Ships {
+				dummyFleet.Ships = append(dummyFleet.Ships, domain.Ship{Type: st})
 			}
-
-			// Create a dummy fleet to calculate base speed via CalculateFleetSpeed
-			dummyFleet := domain.Fleet{
-				Ships: []domain.Ship{
-					{Type: shipType},
-				},
-			}
-			// SSOT: Use ComputeTravelSpeed with isNPC=true (x1 multiplier)
 			baseSpeed := ComputeTravelSpeed(&dummyFleet, true)
 
-			// 3. Generate a representative captain based on tier
-			names := tierNames[tier]
+			// 3. Capitaine représentatif du palier
 			captain := domain.Captain{
 				ID:         uuid.New(),
-				Name:       fmt.Sprintf("Capitaine %s", names[rng.Intn(len(names))]),
-				Level:      1 + (tier-1)*20 + rng.Intn(10), // T1: 1-10, T2: 21-30, T3: 41-50
+				Name:       fmt.Sprintf("Capitaine %s", tc.Names[rng.Intn(len(tc.Names))]),
+				Level:      tc.CaptainLevelMin + rng.Intn(tc.CaptainLevelMax-tc.CaptainLevelMin+1),
 				TemplateID: "npc_captain",
 			}
-			// Assign a speed-related skill with some probability
 			skills := []string{"wind_favorable_speed_bonus", "wind_never_unfavorable", "nav_morale_decay_reduction"}
 			captain.SkillID = skills[rng.Intn(len(skills))]
 
@@ -231,7 +195,8 @@ func generatePveTargets(playerID uuid.UUID, islandX, islandY int) []PveTarget {
 				TargetY:      ty,
 				Speed:        baseSpeed,
 				Tier:         tier,
-				Name:         names[rng.Intn(len(names))],
+				Name:         tc.Names[rng.Intn(len(tc.Names))],
+				Ships:        append([]string(nil), tc.Ships...),
 				Captain:      captain,
 				NextChangeAt: time.Now().Add(time.Duration(30+rng.Intn(60)) * time.Second),
 			})
@@ -299,92 +264,47 @@ func NpcFleetForTarget(t *PveTarget) domain.Fleet {
 	return f
 }
 
-// GenerateNpcFleet generates a fleet NPC runtime based on tier
+// GenerateNpcFleet : la flotte PNJ d'un palier (composition fixe, coque et
+// moral lus dans configs/pve.json). Un palier inconnu donne le palier 1.
 // Returns a domain.Fleet with ships but no player/island association
-// PveTier1HullFactor : coque des épaves de tier 1 (part de la santé max).
-var PveTier1HullFactor = 0.8
-
 func GenerateNpcFleet(tier int, targetID string) domain.Fleet {
-	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+	tc := GetPveTier(tier)
 
-	// Fleet composition based on tier
-	var shipTypes []string
-	var shipCount int
-
-	switch tier {
-	case 1:
-		// Tier 1 : une épave, un seul sloop abîmé. Un débutant avec son
-		// premier sloop doit pouvoir gagner (quête « Premier sang »).
-		shipTypes = []string{"sloop"}
-		shipCount = 1
-	case 2:
-		// Tier 2: 3-4 medium ships
-		shipTypes = []string{"brigantine", "brigantine", "frigate", "frigate"}
-		shipCount = 3 + rng.Intn(2) // 3-4 ships
-	case 3:
-		// Tier 3: 4-5 strong ships
-		shipTypes = []string{"frigate", "frigate", "galleon", "galleon", "manowar"}
-		shipCount = 4 + rng.Intn(2) // 4-5 ships
-	default:
-		// Fallback to tier 1
-		shipTypes = []string{"sloop", "sloop"}
-		shipCount = 2
-	}
-
-	// Create fleet
 	fleet := domain.Fleet{
 		ID:    uuid.New(),
 		Name:  fmt.Sprintf("NPC Fleet %s", targetID),
-		Ships: make([]domain.Ship, 0, shipCount),
+		Ships: make([]domain.Ship, 0, len(tc.Ships)),
 	}
 
-	// Generate ships
-	for i := 0; i < shipCount && i < len(shipTypes); i++ {
-		shipType := shipTypes[i]
+	for i, shipType := range tc.Ships {
 		baseStats, err := gamedata.GetShipBaseStats(shipType)
 		if err != nil {
-			// Skip invalid ship type
 			continue
-		}
-
-		// Create ship (tier 1 : coque abîmée)
-		health := baseStats.HP
-		if tier == 1 {
-			health = baseStats.HP * PveTier1HullFactor
 		}
 		ship := domain.Ship{
 			ID:        uuid.New(),
 			Name:      fmt.Sprintf("NPC %s %d", shipType, i+1),
 			Type:      shipType,
-			Health:    health,
+			Health:    baseStats.HP * tc.HullFactor,
 			MaxHealth: baseStats.HP,
 			State:     "Ready",
-			X:         0,
-			Y:         0,
 			// No PlayerID, IslandID, FleetID for NPC ships (runtime only)
 		}
 
-		// Add basic crew (balanced RPS)
-		crewSize := int(baseStats.HP / 10) // Rough crew size based on HP
+		// Équipage : 1 matelot pour 10 PV, réparti à parts égales
+		crewSize := int(baseStats.HP / 10)
 		ship.MilitiaWarriors = crewSize / 3
 		ship.MilitiaArchers = crewSize / 3
 		ship.MilitiaGunners = crewSize / 3
-		// Distribute remainder
-		remainder := crewSize - (ship.MilitiaWarriors + ship.MilitiaArchers + ship.MilitiaGunners)
-		if remainder > 0 {
-			ship.MilitiaWarriors += remainder
-		}
+		ship.MilitiaWarriors += crewSize - 3*(crewSize/3)
 
 		fleet.Ships = append(fleet.Ships, ship)
 	}
 
-	// Set flagship (first ship)
 	if len(fleet.Ships) > 0 {
 		fleet.FlagshipShipID = &fleet.Ships[0].ID
 	}
-
-	// Set morale (NPC fleets have fixed morale based on tier)
-	morale := 25 + tier*15 // Tier 1: 40, Tier 2: 55, Tier 3: 70
+	morale := tc.Morale
 	fleet.MoraleCruise = &morale
 	return fleet
 }

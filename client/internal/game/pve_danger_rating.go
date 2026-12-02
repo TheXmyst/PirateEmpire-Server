@@ -21,9 +21,12 @@ var (
 
 	// Client-side approximation scores (calibrated for Dynamic Danger Rating v1)
 	// T1 = 12.0 (Sloop=10 + Crew=~2) -> 1 Sloop Player (11.5) = Balanced
+	// Paliers recalés le 02/12/2026 (2 brigantins / 2 frégates / galion + 2 frégates) :
+	// 3 navires du type prévu, milice pleine, ≈ 1,4 x le score du palier.
 	PveScoreTier1 = 12.0
-	PveScoreTier2 = 80.0
-	PveScoreTier3 = 250.0
+	PveScoreTier2 = 70.0
+	PveScoreTier3 = 140.0
+	PveScoreTier4 = 270.0
 
 	DebugDangerRating = false // Set to true to see ratio logs in console
 )
@@ -141,7 +144,9 @@ func ComputePveTargetCombatScore(target domain.PveTarget) float64 {
 	case 2:
 		return PveScoreTier2 // 80.0
 	case 3:
-		return PveScoreTier3 // 250.0
+		return PveScoreTier3
+	case 4:
+		return PveScoreTier4
 	default:
 		return PveScoreTier1 * float64(target.Tier)
 	}

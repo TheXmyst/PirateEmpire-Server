@@ -1,0 +1,55 @@
+# PvE : paliers, butin et pertes
+
+Rééquilibrage risque / gain du 02/12/2026. Tous les réglages sont dans
+`server/configs/pve.json`. Après une modification, relance le serveur
+(`update.sh` copie le dossier `configs`). Le serveur refuse de démarrer si le
+fichier est invalide (navire inconnu, pertes au-dessus de 100 %, etc.).
+
+## Les paliers
+
+Une cible par type de navire, chacune calée sur une flotte de 3 navires
+(la taille d'une flotte sans technologies) :
+
+| Palier | Composition | Battu par | Bat | Butin | Ticket |
+|---|---|---|---|---|---|
+| 1 Épaves | 1 sloop abîmé (80 % de coque) | 1 sloop | — | 1 500 (1 000 or, 500 bois) | 5 % |
+| 2 Chasseurs | 2 brigantins | 3 brigantins | 3 sloops | 4 500 (1 500 or, 1 200 bois, 900 pierre, 900 rhum) | 20 % |
+| 3 Flibustiers | 2 frégates | 3 frégates | 2 brigantins + 1 frégate | 6 750 (2 250 or, 1 800 bois, 1 350 pierre, 1 350 rhum) | 30 % |
+| 4 Armada | 1 galion + 2 frégates | 3 galions | 3 frégates | 20 000 (6 000 or, 6 000 bois, 4 000 pierre, 4 000 rhum) | 40 % |
+
+Le combat est presque déterministe : à flottes données, on gagne presque
+toujours ou presque jamais. Les tests (`economy/pve_balance_test.go`)
+vérifient sur 200 combats que la colonne « Battu par » gagne au moins 90 %
+du temps et que la colonne « Bat » gagne au plus 10 %. Si tu changes une
+composition ou un moral, relance `go test ./internal/economy/`.
+
+Le butin reste plafonné par la cale (réglage de chargement 100, 125 ou
+150 %) : il est taillé pour la flotte prévue chargée à 125-150 %.
+
+Chaque palier a 3 cibles en mer (`targets_per_tier`).
+
+## Les pertes
+
+- **Victoire** : aucun navire ne coule, même tombé à 0 PV
+  (`sink_on_victory: false`). La milice reste à bord.
+- **Défaite** : chaque navire coule avec `defeat_sink_base` +
+  `defeat_sink_intensity` x part de l'ennemi encore debout, soit 10 % pour
+  une défaite serrée et 50 % pour une raclée. Toute la milice est perdue et
+  le capitaine du navire amiral est blessé (inchangé, voir
+  `economy/defeat.go`).
+
+Le PvP garde ses règles (`economy.PvpLossRules` : 30 % + 60 %, un navire à
+0 PV coule même en victoire).
+
+## Les champs de pve.json
+
+| Champ | Rôle |
+|---|---|
+| `label` | nom du palier |
+| `names` | noms affichés en mer, tirés au hasard |
+| `ships` | composition fixe (types de `ships.json`) |
+| `morale` | moral de la flotte ennemie |
+| `hull_factor` | coque de départ (1 = pleine) |
+| `captain_level_min`, `captain_level_max` | niveau du capitaine ennemi |
+| `loot` | butin d'une victoire (`gold`, `wood`, `stone`, `rum`) |
+| `ticket_chance` | chance d'un ticket de gacha (0 à 1) |

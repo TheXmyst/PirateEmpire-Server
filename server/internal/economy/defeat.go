@@ -2,12 +2,13 @@ package economy
 
 // Conséquences d'une défaite en mer (règle de Kevin, 30/11/2026) :
 //   - chaque navire est coulé avec une probabilité qui dépend de l'intensité
-//     de la défaite (30 % + 60 % x part de l'ennemi encore debout) ;
+//     de la défaite (PvP : 30 % + 60 % x part de l'ennemi encore debout ;
+//     PvE : 10 % + 40 % depuis le 02/12/2026, voir configs/pve.json) ;
 //   - toute la milice à bord est perdue ;
 //   - le capitaine du navire amiral est blessé (durée selon sa rareté,
 //     réduite par l'Infirmerie).
-// Une victoire ou une égalité ne change pas : seuls les navires tombés à 0 PV
-// sont coulés.
+// Égalité : seuls les navires tombés à 0 PV sont coulés. Victoire : pareil en
+// PvP, mais en PvE aucun navire ne coule (sink_on_victory dans pve.json).
 
 import (
 	"math"
@@ -18,17 +19,26 @@ import (
 	"github.com/google/uuid"
 )
 
+// LossRules : règles de naufrage après un combat.
+type LossRules struct {
+	SinkBase      float64 // probabilité minimale de couler (défaite serrée)
+	SinkIntensity float64 // + x intensité (part de l'ennemi encore debout)
+	SinkOnVictory bool    // en victoire, un navire tombé à 0 PV coule-t-il ?
+}
+
+// PvpLossRules : règles du PvP (inchangées depuis le 30/11/2026). Le PvE a
+// ses propres règles dans configs/pve.json (PveLossRules).
+var PvpLossRules = LossRules{SinkBase: 0.30, SinkIntensity: 0.60, SinkOnVictory: true}
+
 var (
-	DefeatSinkBase      = 0.30 // probabilité minimale de couler (défaite serrée)
-	DefeatSinkIntensity = 0.60 // + 60 % x intensité (raclée : 90 %)
 	InfirmaryHealPerLvl = 0.03 // -3 % de durée de blessure par niveau d'Infirmerie
 	InfirmaryHealMax    = 0.60 // au plus -60 %
 )
 
-// DefeatSinkChance : probabilité de couler pour chaque navire du perdant.
-func DefeatSinkChance(enemyHealthLeft float64) float64 {
+// SinkChance : probabilité de couler pour chaque navire du perdant.
+func (r LossRules) SinkChance(enemyHealthLeft float64) float64 {
 	i := math.Max(0, math.Min(1, enemyHealthLeft))
-	return DefeatSinkBase + DefeatSinkIntensity*i
+	return r.SinkBase + r.SinkIntensity*i
 }
 
 // DefeatLosses : ce que la flotte A perd au combat.
@@ -42,8 +52,13 @@ type DefeatLosses struct {
 // cas de défaite, vide la milice des survivants (dans fleet.Ships, à
 // sauvegarder par l'appelant). res.ShipsDestroyedA est remplacé par la liste
 // des navires réellement coulés.
-func ResolveFleetLosses(res *CombatResult, fleet *domain.Fleet, rng *rand.Rand) DefeatLosses {
+func ResolveFleetLosses(res *CombatResult, fleet *domain.Fleet, rng *rand.Rand, rules LossRules) DefeatLosses {
 	out := DefeatLosses{Defeat: res.Winner == "fleet_b"}
+	if res.Winner == "fleet_a" && !rules.SinkOnVictory {
+		// Victoire : les navires tombés à 0 PV rentrent avec la flotte.
+		res.ShipsDestroyedA = []uuid.UUID{}
+		return out
+	}
 	if !out.Defeat {
 		out.Sunk = res.ShipsDestroyedA
 		for _, id := range out.Sunk {
@@ -55,7 +70,7 @@ func ResolveFleetLosses(res *CombatResult, fleet *domain.Fleet, rng *rand.Rand) 
 		}
 		return out
 	}
-	p := DefeatSinkChance(res.EnemyHealthLeftA)
+	p := rules.SinkChance(res.EnemyHealthLeftA)
 	for i := range fleet.Ships {
 		s := &fleet.Ships[i]
 		out.MilitiaLost += s.MilitiaWarriors + s.MilitiaArchers + s.MilitiaGunners

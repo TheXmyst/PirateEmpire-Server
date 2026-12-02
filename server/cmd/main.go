@@ -83,6 +83,10 @@ func main() {
 	if err := economy.LoadTutorialConfig("configs/tutorial.json"); err != nil {
 		panic(err)
 	}
+	// PvE : paliers, butin et pertes (après les navires : compositions vérifiées)
+	if err := economy.LoadPveConfig("configs/pve.json"); err != nil {
+		panic(err)
+	}
 	// Caisses de ressources des quêtes : rattrapage des quêtes déjà réclamées.
 	if n, crates, err := api.BackfillQuestCrates(db); err != nil {
 		fmt.Printf("[QUESTS] rattrapage des caisses échoué : %v\n", err)
@@ -198,7 +202,6 @@ func main() {
 		protected.POST("/tavern/exchange-shards", api.ExchangeShards)
 		// PVE endpoints
 		protected.GET("/pve/targets", api.GetPveTargets)
-		protected.POST("/pve/engage", api.EngagePve)     // Deprecated?
 		protected.POST("/pve/attack", api.SendPveAttack, api.CountsForQuests(economy.QuestCounterFleetsSent)) // Phase K: PvE Chase Start
 		// Ship Militia endpoints
 		protected.POST("/ship/militia/assign", api.AssignShipMilitia)
