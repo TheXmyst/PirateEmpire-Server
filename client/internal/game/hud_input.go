@@ -37,6 +37,7 @@ func (g *Game) closeMainPanels() {
 	g.ui.ShowSocialUI = false
 	g.quest.open = false
 	g.inv.open = false
+	g.mail.open = false
 }
 
 func (g *Game) onDockButton(id string) {
@@ -63,6 +64,12 @@ func (g *Game) onDockButton(id string) {
 		g.ui.ShowSocialUI = open
 		if open {
 			g.ensureSocialDefaults()
+		}
+	case "mail":
+		if g.mail.open {
+			g.mail.open = false
+		} else {
+			g.openMailUI("")
 		}
 	case "bag":
 		if g.inv.open {
@@ -122,6 +129,7 @@ func (g *Game) IsModalOpen() bool {
 		g.ui.ShowSocialUI ||
 		g.quest.open ||
 		g.inv.open ||
+		g.mail.open ||
 		(g.techUI != nil && g.techUI.Visible) ||
 		g.ui.ShowTavernUI ||
 		g.ui.ShowMilitiaUI ||
@@ -200,6 +208,20 @@ func (g *Game) GetActiveModalName() string {
 	}
 	if g.ui.ShowTechUI || (g.techUI != nil && g.techUI.Visible) {
 		return "TechUI"
+	}
+	// Fenêtres de la barre du bas : en mer, les clics ne doivent pas
+	// traverser jusqu'à la carte.
+	if g.mail.open {
+		return "Messages"
+	}
+	if g.inv.open {
+		return "Inventory"
+	}
+	if g.quest.open {
+		return "Quests"
+	}
+	if g.ui.ShowSocialUI {
+		return "Social"
 	}
 	if g.ui.ShowTavernUI {
 		return "Tavern"

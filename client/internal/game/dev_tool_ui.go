@@ -49,6 +49,10 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 		g.drawDevTechRollback(screen, panelX, panelY, panelW, panelH, btn)
 		return
 	}
+	if g.mailAdmin.open {
+		g.drawMailAdmin(screen, panelX, panelY, panelW, panelH, btn)
+		return
+	}
 
 	x0 := panelX + 20
 	btnW, btnH, gap := 130.0, 30.0, 10.0
@@ -57,8 +61,12 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 	uiSubtitle(screen, "Triches", int(x0), int(y))
 	y += 28
 	// Le serveur ajoute la même quantité à toutes les ressources.
-	if btn(x0, y, panelW-40, btnH, "+1000 de chaque ressource", btnPrimary) {
+	if btn(x0, y, wideW, btnH, "+1000 de chaque ressource", btnPrimary) {
 		g.devAddResources(1000)
+	}
+	if g.player != nil && g.player.IsAdmin && btn(x0+wideW+gap, y, wideW, btnH, "Annonce aux joueurs", btnPrimary) {
+		g.mailAdmin.open = true
+		g.mailAdmin.err, g.mailAdmin.result = "", ""
 	}
 	y += btnH + gap
 	if btn(x0, y, wideW, btnH, "Finir la construction", btnSecondary) {

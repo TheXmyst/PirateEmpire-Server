@@ -422,6 +422,7 @@ type FleetCombatReport struct {
 	At     time.Time          `json:"at"`
 	Kind   string             `json:"kind"` // "pve" ou "pvp"
 	Enemy  string             `json:"enemy"`
+	Side   string             `json:"side,omitempty"` // "defense" : notre île a été attaquée
 	Result *CombatResult      `json:"result"`
 	Loot   map[string]float64 `json:"loot,omitempty"`
 

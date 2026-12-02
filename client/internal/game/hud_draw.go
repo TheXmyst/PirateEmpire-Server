@@ -52,7 +52,9 @@ func (g *Game) hudVisible() bool {
 // dockButtons : les boutons de la barre du bas, avec leur position.
 func (g *Game) dockButtons() []dockButton {
 	onSea := g.state == StateWorldMap
+	// Messages à gauche : 3 boutons de chaque côté, Construire pile au centre.
 	btns := []dockButton{
+		{id: "mail", label: "Messages", icon: "letter", active: g.mail.open},
 		{id: "fleet", label: "Flotte", icon: "anchor", active: g.ui.ShowFleetUI},
 		{id: "sea", label: "Mer", icon: "map"},
 		{id: "build", label: "Construire", icon: "hammer", big: true, active: g.ui.ShowConstruction},
@@ -61,9 +63,9 @@ func (g *Game) dockButtons() []dockButton {
 		{id: "bag", label: "Sac", icon: "bag", active: g.inv.open},
 	}
 	if onSea {
-		btns[1].label, btns[1].icon = "Île", "island"
+		btns[2].label, btns[2].icon = "Île", "island"
 		// Pas de construction en mer.
-		btns = append(btns[:2], btns[3:]...)
+		btns = append(btns[:3], btns[4:]...)
 	}
 	total := 2 * dockPad
 	for i, b := range btns {
@@ -92,7 +94,7 @@ func (g *Game) dockButtons() []dockButton {
 
 // dockRect : le fond de la barre du bas.
 func (g *Game) dockRect() hudRect {
-	n := 5
+	n := 6 // petits boutons (Messages, Flotte, Mer, Capitaines, Social, Sac)
 	wide := 0.0
 	if g.state != StateWorldMap {
 		wide = dockBigW + dockGap
@@ -307,6 +309,9 @@ func (g *Game) drawDock(screen *ebiten.Image) {
 			if n := g.chestsToOpen(); n > 0 {
 				drawBadge(screen, r.x+r.w-6, r.y+6, n)
 			}
+		}
+		if b.id == "mail" {
+			drawBadge(screen, r.x+r.w-6, r.y+6, g.mail.unread.Total)
 		}
 	}
 }

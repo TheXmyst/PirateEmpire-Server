@@ -116,6 +116,11 @@ func (g *Game) DrawWorldMap(screen *ebiten.Image) {
 	// Social overlay (shared between island and world map)
 	g.DrawSocialUI(screen)
 
+	// Fenêtres de la barre du bas (avant, le Sac s'ouvrait en mer sans
+	// s'afficher).
+	g.drawInventoryUI(screen)
+	g.drawMailUI(screen)
+
 	// Draw Station Menu Overlay
 	if g.ui.ShowStationMenu {
 		g.DrawStationMenu(screen)
