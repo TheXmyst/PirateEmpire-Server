@@ -4,6 +4,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TheXmyst/Sea-Dogs/client/internal/client"
 	"github.com/TheXmyst/Sea-Dogs/client/internal/domain"
 	"github.com/google/uuid"
 )
@@ -152,6 +153,13 @@ type UIState struct {
 	LocalizationMode bool // Localization mode: hide DevMenu, show coords overlay
 	DevActionBusy    bool // Busy state while executing dev action and refreshing status
 	DevSimTier       int  // Selected enemy tier for combat simulator (default 1)
+	// Remise à niveau des technos (menu dev, dev_tech_rollback_ui.go)
+	DevTechView       bool
+	DevTechUser       string
+	DevTechFocus      bool
+	DevTechResult     *client.TechRollbackResult
+	DevTechPreviewFor string // pseudo de l'aperçu affiché (Appliquer n'est possible que pour lui)
+	DevTechError      string
 
 	// Captain UI
 	ShowCaptainUI       bool       // Show Captain roster/encyclopedia UI

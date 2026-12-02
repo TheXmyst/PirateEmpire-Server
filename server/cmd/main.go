@@ -248,6 +248,9 @@ func main() {
 		protected.GET("/tutorial", api.GetTutorial)
 		protected.POST("/tutorial/advance", api.AdvanceTutorial)
 		protected.POST("/tutorial/skip", api.SkipTutorial)
+
+		// Admin (toujours actif, réservé aux comptes admin, vérifié dans le handler).
+		protected.POST("/admin/tech-rollback", api.AdminTechRollback)
 	}
 
 	// Dev Routes (require authentication + admin check is done in handlers)
