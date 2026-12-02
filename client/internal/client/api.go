@@ -1808,3 +1808,52 @@ func captainRarityRank(r string) int {
 	}
 	return 1
 }
+
+// --- Admin : remise à niveau des technos (POST /admin/tech-rollback) ---
+
+type TechRollbackTech struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type TechRollbackPlayer struct {
+	Username          string             `json:"username"`
+	Academy           int                `json:"academy"`
+	TownHall          int                `json:"townhall"`
+	Removed           []TechRollbackTech `json:"removed"`
+	CancelledResearch *TechRollbackTech  `json:"cancelled_research"`
+	KeptAtSea         []TechRollbackTech `json:"kept_at_sea"`
+	ShipsToPort       int                `json:"ships_to_port"`
+	Refund            map[string]float64 `json:"refund"`
+	StorageOverflow   map[string]float64 `json:"storage_overflow"`
+}
+
+type TechRollbackResult struct {
+	Applied bool                 `json:"applied"`
+	Scanned int                  `json:"scanned"`
+	Players []TechRollbackPlayer `json:"players"`
+	Message string               `json:"message"`
+}
+
+// AdminTechRollback : aperçu (apply=false) ou application de la remise à
+// niveau des technos d'un joueur (username) ou de tous (username vide).
+func (c *APIClient) AdminTechRollback(username string, apply bool) (*TechRollbackResult, error) {
+	reqBody, _ := json.Marshal(map[string]interface{}{"username": username, "apply": apply})
+	resp, err := c.doAuthorizedRequest("POST", "/admin/tech-rollback", bytes.NewBuffer(reqBody))
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusUnauthorized {
+		return nil, fmt.Errorf("session expirée, veuillez vous reconnecter")
+	}
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return nil, serverError(resp, body)
+	}
+	var out TechRollbackResult
+	if err := json.Unmarshal(body, &out); err != nil {
+		return nil, fmt.Errorf("réponse illisible du serveur")
+	}
+	return &out, nil
+}

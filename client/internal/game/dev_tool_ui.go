@@ -45,6 +45,11 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 		return !g.ui.DevActionBusy && isHovered(x, y, bw, bh) && isMouseJustPressed(ebiten.MouseButtonLeft)
 	}
 
+	if g.ui.DevTechView {
+		g.drawDevTechRollback(screen, panelX, panelY, panelW, panelH, btn)
+		return
+	}
+
 	x0 := panelX + 20
 	btnW, btnH, gap := 130.0, 30.0, 10.0
 	wideW := btnW*2 + gap
@@ -79,6 +84,9 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 	y += btnH + gap
 	if btn(x0, y, wideW, btnH, "+1 ticket de guilde", btnSecondary) {
 		g.devGrantGuildTicket()
+	}
+	if btn(x0+wideW+gap, y, wideW, btnH, "Remise à niveau technos", btnPrimary) {
+		g.ui.DevTechView = true
 	}
 
 	// Journal : juste sous les boutons, pour voir tout de suite le résultat.
