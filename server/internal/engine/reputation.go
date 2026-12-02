@@ -2,10 +2,12 @@ package engine
 
 import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"log"
+	"time"
 )
 
 // ReputationConstants defines the base reputation values
@@ -159,6 +161,27 @@ func RecordPvEVictory(db *gorm.DB, playerID uuid.UUID, tier int) (reputationGain
 	}
 
 	return reputationGain, nil
+}
+
+// CountPvEVictoriesToday : victoires PvE du joueur depuis minuit (fuseau de
+// configs/pve.json). Sert au plafond des victoires payées en entier.
+func CountPvEVictoriesToday(db *gorm.DB, playerID uuid.UUID) int {
+	if playerID == uuid.Nil {
+		return 0
+	}
+	// Comparaison faite en Go : SQLite range les dates en texte, et deux
+	// fuseaux différents ne se comparent pas bien en texte.
+	start := economy.PveDayStart(time.Now())
+	var rows []domain.PvEVictory
+	db.Select("created_at").Where("player_id = ?", playerID).
+		Order("created_at desc").Limit(200).Find(&rows)
+	n := 0
+	for _, r := range rows {
+		if !r.CreatedAt.Before(start) {
+			n++
+		}
+	}
+	return n
 }
 
 // RecordPvPVictory records a PvP victory and updates reputation for both players

@@ -72,3 +72,20 @@ ticket et les pertes possibles) et au survol d'une cible en mer (composition +
 pastille). Il garde chaque réponse une minute par couple cible + flotte, et
 redemande à l'ouverture de « Confirmer l'attaque ». L'ancienne estimation
 faite par le client (`pve_danger_rating.go`) est supprimée.
+
+## Garde-fous anti-farm
+
+- **Réapparition cible par cible** : une cible battue laisse sa place vide.
+  Une nouvelle cible du même palier réapparaît après `respawn_minutes`
+  (30 min, 1 h, 2 h, 3 h). Les cibles non battues restent en mer (elles ne
+  sont plus toutes remplacées toutes les 10 min). Un redémarrage du serveur
+  remet toutes les cibles.
+- **Victoires payées par jour** (`daily`) : les `full_rewards` (5) premières
+  victoires PvE du jour paient le butin en entier ; les suivantes paient
+  `after_cap_factor` (25 %) du butin et de la chance de ticket. Le jour change
+  à minuit dans le fuseau `timezone` (Europe/Paris). Les victoires sont
+  comptées dans la table `pve_victories` ; les quêtes, l'XP et la réputation
+  ne sont pas plafonnées.
+- « Confirmer l'attaque » affiche « Victoires payées aujourd'hui : 3/5 », puis
+  « Plafond du jour atteint (5/5) : butin à 25 % jusqu'à minuit » avec le
+  butin réduit.

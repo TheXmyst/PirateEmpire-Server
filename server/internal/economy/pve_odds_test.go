@@ -26,7 +26,7 @@ func TestPveOddsRating(t *testing.T) {
 func TestEstimatePveOdds(t *testing.T) {
 	brigs := pvePlayerFleet("brigantine", "brigantine", "brigantine")
 	sloops := pvePlayerFleet("sloop", "sloop", "sloop")
-	o := EstimatePveOdds(&brigs, nil, oddsTarget(2))
+	o := EstimatePveOdds(&brigs, nil, oddsTarget(2), 0)
 	if o.Rating != "safe" {
 		t.Errorf("3 brigantins contre le palier 2 : %d %% (%s), attendu sûr", o.WinPct, o.Rating)
 	}
@@ -36,7 +36,7 @@ func TestEstimatePveOdds(t *testing.T) {
 	if o.MilitiaAtRisk != 300 {
 		t.Errorf("milice en jeu : %d, attendu 300", o.MilitiaAtRisk)
 	}
-	if o2 := EstimatePveOdds(&sloops, nil, oddsTarget(2)); o2.Rating != "suicide" {
+	if o2 := EstimatePveOdds(&sloops, nil, oddsTarget(2), 0); o2.Rating != "suicide" {
 		t.Errorf("3 sloops contre le palier 2 : %d %% (%s), attendu suicide", o2.WinPct, o2.Rating)
 	}
 	// L'estimation ne touche pas à la flotte.
@@ -44,7 +44,18 @@ func TestEstimatePveOdds(t *testing.T) {
 		t.Error("la flotte a été modifiée par l'estimation")
 	}
 	// Mêmes graines : même résultat.
-	if again := EstimatePveOdds(&brigs, nil, oddsTarget(2)); again.WinPct != o.WinPct {
+	if again := EstimatePveOdds(&brigs, nil, oddsTarget(2), 0); again.WinPct != o.WinPct {
 		t.Errorf("estimation instable : %d puis %d", o.WinPct, again.WinPct)
+	}
+}
+
+func TestPveOddsAfterDailyCap(t *testing.T) {
+	brigs := pvePlayerFleet("brigantine", "brigantine", "brigantine")
+	o := EstimatePveOdds(&brigs, nil, oddsTarget(2), 5)
+	if o.RewardPct != 25 || o.Loot["gold"] != 375 || o.TicketPct != 5 || o.WinsToday != 5 || o.DailyFull != 5 {
+		t.Errorf("après 5 victoires : %+v", o)
+	}
+	if o4 := EstimatePveOdds(&brigs, nil, oddsTarget(2), 4); o4.RewardPct != 100 || o4.Loot["gold"] != 1500 {
+		t.Errorf("4e victoire : %+v", o4)
 	}
 }

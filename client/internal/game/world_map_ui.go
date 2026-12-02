@@ -863,7 +863,7 @@ func (g *Game) engagePveTarget(targetID string) {
 
 // DrawPveConfirmModal renders the PvE chase confirmation dialog
 func (g *Game) DrawPveConfirmModal(screen *ebiten.Image) {
-	panelW, panelH := 480.0, 460.0
+	panelW, panelH := 480.0, 485.0
 	panelX, panelY := g.seaWindow(screen, panelW, panelH, "Confirmer l'attaque")
 
 	drawLabel(screen, g.ui.PveConfirmTargetName, panelX+24, panelY+66, 17, true, themeText)

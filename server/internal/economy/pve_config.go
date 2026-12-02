@@ -10,8 +10,11 @@ package economy
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"sync"
+	"time"
+	_ "time/tzdata" // fuseaux horaires embarqués (le VPS peut ne pas les avoir)
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 )
@@ -25,8 +28,9 @@ type PveTierConfig struct {
 	HullFactor      float64                         `json:"hull_factor"`       // coque de départ (part de la santé max)
 	CaptainLevelMin int                             `json:"captain_level_min"` // niveau du capitaine PNJ
 	CaptainLevelMax int                             `json:"captain_level_max"`
-	Loot            map[domain.ResourceType]float64 `json:"loot"`          // butin en cas de victoire
-	TicketChance    float64                         `json:"ticket_chance"` // chance d'un ticket de gacha
+	Loot            map[domain.ResourceType]float64 `json:"loot"`            // butin en cas de victoire
+	TicketChance    float64                         `json:"ticket_chance"`   // chance d'un ticket de gacha
+	RespawnMinutes  int                             `json:"respawn_minutes"` // délai avant qu'une cible battue soit remplacée
 }
 
 // PveLossConfig : pertes du joueur après un combat PvE.
@@ -41,6 +45,14 @@ type PveConfig struct {
 	TargetsPerTier int             `json:"targets_per_tier"`
 	Tiers          []PveTierConfig `json:"tiers"` // palier 1 = Tiers[0]
 	Losses         PveLossConfig   `json:"losses"`
+	Daily          PveDailyConfig  `json:"daily"`
+}
+
+// PveDailyConfig : victoires payées en entier chaque jour (anti-farm).
+type PveDailyConfig struct {
+	FullRewards    int     `json:"full_rewards"`     // victoires payées à 100 % par jour
+	AfterCapFactor float64 `json:"after_cap_factor"` // butin et chance de ticket au-delà
+	Timezone       string  `json:"timezone"`         // fuseau du changement de jour
 }
 
 func defaultPveConfig() PveConfig {
@@ -51,28 +63,29 @@ func defaultPveConfig() PveConfig {
 				Label: "Épaves", Names: []string{"Corsaires égarés", "Pirates solitaires", "Épaves errantes"},
 				Ships: []string{"sloop"}, Morale: 40, HullFactor: 0.8, CaptainLevelMin: 1, CaptainLevelMax: 10,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 1000, domain.Wood: 500},
-				TicketChance: 0.05,
+				TicketChance: 0.05, RespawnMinutes: 30,
 			},
 			{
 				Label: "Chasseurs", Names: []string{"Chasseurs de primes", "Corsaires aguerris", "Raiders expérimentés"},
 				Ships: []string{"brigantine", "brigantine"}, Morale: 55, HullFactor: 1, CaptainLevelMin: 21, CaptainLevelMax: 30,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 1500, domain.Wood: 1200, domain.Stone: 900, domain.Rum: 900},
-				TicketChance: 0.20,
+				TicketChance: 0.20, RespawnMinutes: 60,
 			},
 			{
 				Label: "Flibustiers", Names: []string{"Escadre fantôme", "Frères de la côte", "Légion noire"},
 				Ships: []string{"frigate", "frigate"}, Morale: 70, HullFactor: 1, CaptainLevelMin: 41, CaptainLevelMax: 50,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 2250, domain.Wood: 1800, domain.Stone: 1350, domain.Rum: 1350},
-				TicketChance: 0.30,
+				TicketChance: 0.30, RespawnMinutes: 120,
 			},
 			{
 				Label: "Armada", Names: []string{"Armada redoutable", "Flotte du Kraken", "Escadre royale déchue"},
 				Ships: []string{"galleon", "frigate", "frigate"}, Morale: 70, HullFactor: 1, CaptainLevelMin: 61, CaptainLevelMax: 70,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 6000, domain.Wood: 6000, domain.Stone: 4000, domain.Rum: 4000},
-				TicketChance: 0.40,
+				TicketChance: 0.40, RespawnMinutes: 180,
 			},
 		},
 		Losses: PveLossConfig{DefeatSinkBase: 0.10, DefeatSinkIntensity: 0.40, SinkOnVictory: false},
+		Daily:  PveDailyConfig{FullRewards: 5, AfterCapFactor: 0.25, Timezone: "Europe/Paris"},
 	}
 }
 
@@ -131,6 +144,9 @@ func validatePveConfig(c *PveConfig) error {
 		if t.CaptainLevelMin < 1 || t.CaptainLevelMax < t.CaptainLevelMin {
 			return fmt.Errorf("pve config: palier %d, niveaux de capitaine invalides", n)
 		}
+		if t.RespawnMinutes < 1 {
+			return fmt.Errorf("pve config: palier %d, respawn_minutes doit être au moins 1", n)
+		}
 		if t.TicketChance < 0 || t.TicketChance > 1 {
 			return fmt.Errorf("pve config: palier %d, ticket_chance hors de [0, 1]", n)
 		}
@@ -139,6 +155,13 @@ func validatePveConfig(c *PveConfig) error {
 				return fmt.Errorf("pve config: palier %d, butin %q invalide", n, res)
 			}
 		}
+	}
+	d := c.Daily
+	if d.FullRewards < 0 || d.AfterCapFactor < 0 || d.AfterCapFactor > 1 {
+		return fmt.Errorf("pve config: daily invalide (full_rewards >= 0, after_cap_factor entre 0 et 1)")
+	}
+	if _, err := time.LoadLocation(d.Timezone); err != nil || d.Timezone == "" {
+		return fmt.Errorf("pve config: fuseau horaire %q inconnu", d.Timezone)
 	}
 	l := c.Losses
 	if l.DefeatSinkBase < 0 || l.DefeatSinkIntensity < 0 || l.DefeatSinkBase+l.DefeatSinkIntensity > 1 {
@@ -184,4 +207,37 @@ func PveLoot(tier int) map[domain.ResourceType]float64 {
 func PveLossRules() LossRules {
 	l := GetPveConfig().Losses
 	return LossRules{SinkBase: l.DefeatSinkBase, SinkIntensity: l.DefeatSinkIntensity, SinkOnVictory: l.SinkOnVictory}
+}
+
+// PveDayStart : début du jour en cours (minuit dans le fuseau de pve.json).
+func PveDayStart(now time.Time) time.Time {
+	loc, err := time.LoadLocation(GetPveConfig().Daily.Timezone)
+	if err != nil {
+		loc = time.UTC
+	}
+	t := now.In(loc)
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc)
+}
+
+// PveRewardFactor : part du butin (et de la chance de ticket) d'une victoire,
+// selon le nombre de victoires PvE déjà remportées aujourd'hui.
+func PveRewardFactor(winsToday int) float64 {
+	d := GetPveConfig().Daily
+	if winsToday < d.FullRewards {
+		return 1
+	}
+	return d.AfterCapFactor
+}
+
+// ScaleLoot : multiplie les ressources d'un butin (arrondi à l'unité).
+func ScaleLoot(loot map[domain.ResourceType]float64, f float64) {
+	if f == 1 {
+		return
+	}
+	for res, v := range loot {
+		if res == domain.CaptainTicket {
+			continue
+		}
+		loot[res] = math.Floor(v * f)
+	}
 }

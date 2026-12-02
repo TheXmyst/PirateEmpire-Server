@@ -7,6 +7,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/auth"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/engine"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -15,7 +16,7 @@ import (
 // SendPveAttackRequest payload for sending fleet to attack NPC
 type SendPveAttackRequest struct {
 	FleetID     string `json:"fleet_id"`
-	TargetPveID string `json:"target_pve_id"` // UUID of the NPC target
+	TargetPveID string `json:"target_pve_id"`      // UUID of the NPC target
 	LoadPct     int    `json:"load_pct,omitempty"` // 100, 125 ou 150 (0 = garder le réglage)
 }
 
@@ -150,5 +151,6 @@ func GetPveOdds(c echo.Context) error {
 	db.Where("player_id = ?", player.ID).Find(&captains)
 	captain := economy.FleetCaptain(&fleet, captains)
 
-	return c.JSON(http.StatusOK, economy.EstimatePveOdds(&fleet, captain, target))
+	wins := engine.CountPvEVictoriesToday(db, player.ID)
+	return c.JSON(http.StatusOK, economy.EstimatePveOdds(&fleet, captain, target, wins))
 }

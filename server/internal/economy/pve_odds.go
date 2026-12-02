@@ -30,6 +30,9 @@ type PveOdds struct {
 	SinkMinPct    int                             `json:"sink_min_pct"`    // défaite serrée
 	SinkMaxPct    int                             `json:"sink_max_pct"`    // raclée
 	MilitiaAtRisk int                             `json:"militia_at_risk"` // matelots perdus en cas de défaite
+	WinsToday     int                             `json:"wins_today"`      // victoires PvE depuis minuit
+	DailyFull     int                             `json:"daily_full"`      // victoires payées en entier par jour
+	RewardPct     int                             `json:"reward_pct"`      // part du butin de la prochaine victoire
 }
 
 // PveOddsRating : la pastille pour un pourcentage de victoires.
@@ -45,14 +48,22 @@ func PveOddsRating(winPct int) string {
 }
 
 // EstimatePveOdds : chances de la flotte contre la cible (ne modifie rien).
-func EstimatePveOdds(fleet *domain.Fleet, captain *domain.Captain, target *PveTarget) PveOdds {
+// winsToday : victoires PvE du joueur depuis minuit (butin réduit au-delà du
+// plafond du jour).
+func EstimatePveOdds(fleet *domain.Fleet, captain *domain.Captain, target *PveTarget, winsToday int) PveOdds {
 	tc := GetPveTier(target.Tier)
 	rules := PveLossRules()
+	factor := PveRewardFactor(winsToday)
+	loot := PveLoot(target.Tier)
+	ScaleLoot(loot, factor)
 	out := PveOdds{
 		TierLabel:  tc.Label,
 		Ships:      append([]string(nil), tc.Ships...),
-		Loot:       PveLoot(target.Tier),
-		TicketPct:  int(tc.TicketChance*100 + 0.5),
+		Loot:       loot,
+		TicketPct:  int(tc.TicketChance*factor*100 + 0.5),
+		WinsToday:  winsToday,
+		DailyFull:  GetPveConfig().Daily.FullRewards,
+		RewardPct:  int(factor*100 + 0.5),
 		SinkMinPct: int(rules.SinkChance(0)*100 + 0.5),
 		SinkMaxPct: int(rules.SinkChance(1)*100 + 0.5),
 	}

@@ -12,13 +12,24 @@ import (
 	"github.com/google/uuid"
 )
 
-// PveTargetCacheEntry represents a cached PVE target entry
+// PveTargetCacheEntry : les cibles PvE d'un joueur. Depuis le 02/12/2026
+// (anti-farm), elles ne sont plus toutes régénérées toutes les 10 min : une
+// cible battue laisse sa place vide (Respawns) et une nouvelle cible du même
+// palier réapparaît après respawn_minutes (configs/pve.json).
 type PveTargetCacheEntry struct {
 	Targets   []PveTarget
-	ExpiresAt time.Time
+	ExpiresAt time.Time // dernière demande + 10 min : au-delà, les cibles ne bougent plus
 	PlayerID  uuid.UUID
 	IslandX   int
 	IslandY   int
+	Respawns  []PveRespawn
+	nextGen   int
+}
+
+// PveRespawn : une place libérée par une cible battue.
+type PveRespawn struct {
+	Tier int
+	At   time.Time
 }
 
 // PveTarget represents a PVE target (NPC fleet) on the world map
@@ -51,33 +62,62 @@ var (
 	cacheTTL       = 10 * time.Minute
 )
 
-// GetPveTargets returns 3 PVE targets for a player's island
-// Uses cache if available and not expired, otherwise generates new targets
+// GetPveTargets : les cibles PvE du joueur. Elles sont créées à la première
+// demande (ou si l'île a bougé), puis gardées ; les places libérées par des
+// cibles battues sont remplies quand leur délai de réapparition est passé.
 func GetPveTargets(playerID uuid.UUID, islandX, islandY int) []PveTarget {
-	pveCacheMutex.RLock()
-	entry, exists := pveTargetCache[playerID]
-	pveCacheMutex.RUnlock()
-
-	// Check if cache is valid
-	if exists && time.Now().Before(entry.ExpiresAt) && entry.IslandX == islandX && entry.IslandY == islandY {
-		return entry.Targets
-	}
-
-	// Generate new targets
-	targets := generatePveTargets(playerID, islandX, islandY)
-
-	// Update cache
 	pveCacheMutex.Lock()
-	pveTargetCache[playerID] = &PveTargetCacheEntry{
-		Targets:   targets,
-		ExpiresAt: time.Now().Add(cacheTTL),
-		PlayerID:  playerID,
-		IslandX:   islandX,
-		IslandY:   islandY,
+	defer pveCacheMutex.Unlock()
+	now := time.Now()
+	entry, exists := pveTargetCache[playerID]
+	if !exists || entry.IslandX != islandX || entry.IslandY != islandY {
+		entry = &PveTargetCacheEntry{
+			Targets:  generatePveTargets(playerID, islandX, islandY),
+			PlayerID: playerID,
+			IslandX:  islandX,
+			IslandY:  islandY,
+		}
+		pveTargetCache[playerID] = entry
 	}
-	pveCacheMutex.Unlock()
+	entry.ExpiresAt = now.Add(cacheTTL)
+	refillPveTargets(entry, now)
+	return append([]PveTarget(nil), entry.Targets...)
+}
 
-	return targets
+// refillPveTargets : fait réapparaître les cibles dont le délai est passé.
+func refillPveTargets(entry *PveTargetCacheEntry, now time.Time) {
+	if len(entry.Respawns) == 0 {
+		return
+	}
+	rng := rand.New(rand.NewSource(now.UnixNano() + int64(entry.PlayerID[0])))
+	kept := entry.Respawns[:0]
+	for _, r := range entry.Respawns {
+		if now.Before(r.At) || r.Tier < 1 || r.Tier > PveTierCount() {
+			if r.Tier >= 1 && r.Tier <= PveTierCount() {
+				kept = append(kept, r)
+			}
+			continue
+		}
+		entry.nextGen++
+		entry.Targets = append(entry.Targets, newPveTarget(rng, entry.PlayerID, r.Tier, fmt.Sprintf("r%d", entry.nextGen), entry.IslandX, entry.IslandY))
+	}
+	entry.Respawns = kept
+}
+
+// PveNextRespawn : prochaine réapparition d'une cible de ce palier (zéro si
+// aucune place n'est libre).
+func PveNextRespawn(playerID uuid.UUID, tier int) time.Time {
+	pveCacheMutex.RLock()
+	defer pveCacheMutex.RUnlock()
+	var next time.Time
+	if entry, ok := pveTargetCache[playerID]; ok {
+		for _, r := range entry.Respawns {
+			if r.Tier == tier && (next.IsZero() || r.At.Before(next)) {
+				next = r.At
+			}
+		}
+	}
+	return next
 }
 
 // GetPveTargetByID returns a target by ID (Legacy or UUID)
@@ -118,7 +158,8 @@ func GetPveTargetByUUID(playerID uuid.UUID, targetUUID uuid.UUID) *PveTarget {
 	return nil
 }
 
-// ConsumePveTarget removes a target from cache (when engaged)
+// ConsumePveTarget retire une cible battue ; une nouvelle cible du même
+// palier réapparaîtra après respawn_minutes.
 func ConsumePveTarget(playerID uuid.UUID, targetID string) {
 	pveCacheMutex.Lock()
 	defer pveCacheMutex.Unlock()
@@ -127,84 +168,81 @@ func ConsumePveTarget(playerID uuid.UUID, targetID string) {
 	if !exists {
 		return
 	}
-
-	// Remove the target from the list
 	newTargets := make([]PveTarget, 0, len(entry.Targets))
 	for _, t := range entry.Targets {
-		if t.LegacyID != targetID && t.ID.String() != targetID {
-			newTargets = append(newTargets, t)
+		if t.LegacyID == targetID || t.ID.String() == targetID {
+			entry.Respawns = append(entry.Respawns, PveRespawn{
+				Tier: t.Tier,
+				At:   time.Now().Add(time.Duration(GetPveTier(t.Tier).RespawnMinutes) * time.Minute),
+			})
+			continue
 		}
+		newTargets = append(newTargets, t)
 	}
-
 	entry.Targets = newTargets
-	// Cache expires immediately if all targets consumed, or keep remaining ones
-	if len(newTargets) == 0 {
-		delete(pveTargetCache, playerID)
-	}
 }
 
-// generatePveTargets generates targets around the player's island with initial movement vectors
-// (TargetsPerTier cibles par palier, paliers et compositions dans configs/pve.json).
+// generatePveTargets : TargetsPerTier cibles par palier autour de l'île
+// (paliers et compositions dans configs/pve.json).
 func generatePveTargets(playerID uuid.UUID, islandX, islandY int) []PveTarget {
 	cfg := GetPveConfig()
 	targets := make([]PveTarget, 0, cfg.TargetsPerTier*len(cfg.Tiers))
 	rng := rand.New(rand.NewSource(time.Now().UnixNano() + int64(playerID[0])))
-
 	count := 0
 	for tier := 1; tier <= len(cfg.Tiers); tier++ {
-		tc := cfg.Tiers[tier-1]
 		for j := 0; j < cfg.TargetsPerTier; j++ {
-			// Random position 200-500 from island
-			angle := rng.Float64() * 2.0 * math.Pi
-			radius := 200.0 + rng.Float64()*300.0
-			x := math.Max(-1000, math.Min(1000, float64(islandX)+radius*math.Cos(angle)))
-			y := math.Max(-1000, math.Min(1000, float64(islandY)+radius*math.Sin(angle)))
-
-			// 1. Random initial destination
-			tx := -1000.0 + rng.Float64()*2000.0
-			ty := -1000.0 + rng.Float64()*2000.0
-
-			// 2. Vitesse : celle de la composition du palier (x1 pour les PNJ)
-			dummyFleet := domain.Fleet{}
-			for _, st := range tc.Ships {
-				dummyFleet.Ships = append(dummyFleet.Ships, domain.Ship{Type: st})
-			}
-			baseSpeed := ComputeTravelSpeed(&dummyFleet, true)
-
-			// 3. Capitaine représentatif du palier
-			captain := domain.Captain{
-				ID:         uuid.New(),
-				Name:       fmt.Sprintf("Capitaine %s", tc.Names[rng.Intn(len(tc.Names))]),
-				Level:      tc.CaptainLevelMin + rng.Intn(tc.CaptainLevelMax-tc.CaptainLevelMin+1),
-				TemplateID: "npc_captain",
-			}
-			skills := []string{"wind_favorable_speed_bonus", "wind_never_unfavorable", "nav_morale_decay_reduction"}
-			captain.SkillID = skills[rng.Intn(len(skills))]
-
-			// Deterministic UUID for the target
-			targetUUID := uuid.NewSHA1(uuid.NameSpaceOID, []byte(fmt.Sprintf("npc-%s-%d", playerID.String(), count)))
-
-			targets = append(targets, PveTarget{
-				LegacyID:     fmt.Sprintf("npc-%s-%d", playerID.String(), count),
-				ID:           targetUUID, // UUID for DB referencing
-				X:            int(x),
-				Y:            int(y),
-				RealX:        x,
-				RealY:        y,
-				TargetX:      tx,
-				TargetY:      ty,
-				Speed:        baseSpeed,
-				Tier:         tier,
-				Name:         tc.Names[rng.Intn(len(tc.Names))],
-				Ships:        append([]string(nil), tc.Ships...),
-				Captain:      captain,
-				NextChangeAt: time.Now().Add(time.Duration(30+rng.Intn(60)) * time.Second),
-			})
+			targets = append(targets, newPveTarget(rng, playerID, tier, fmt.Sprint(count), islandX, islandY))
 			count++
 		}
 	}
-
 	return targets
+}
+
+// newPveTarget : une cible d'un palier, à 200-500 de l'île, qui part vers un
+// point au hasard. key rend l'identifiant unique pour ce joueur.
+func newPveTarget(rng *rand.Rand, playerID uuid.UUID, tier int, key string, islandX, islandY int) PveTarget {
+	tc := GetPveTier(tier)
+
+	angle := rng.Float64() * 2.0 * math.Pi
+	radius := 200.0 + rng.Float64()*300.0
+	x := math.Max(-1000, math.Min(1000, float64(islandX)+radius*math.Cos(angle)))
+	y := math.Max(-1000, math.Min(1000, float64(islandY)+radius*math.Sin(angle)))
+	tx := -1000.0 + rng.Float64()*2000.0
+	ty := -1000.0 + rng.Float64()*2000.0
+
+	// Vitesse : celle de la composition du palier (x1 pour les PNJ)
+	dummyFleet := domain.Fleet{}
+	for _, st := range tc.Ships {
+		dummyFleet.Ships = append(dummyFleet.Ships, domain.Ship{Type: st})
+	}
+	baseSpeed := ComputeTravelSpeed(&dummyFleet, true)
+
+	captain := domain.Captain{
+		ID:         uuid.New(),
+		Name:       fmt.Sprintf("Capitaine %s", tc.Names[rng.Intn(len(tc.Names))]),
+		Level:      tc.CaptainLevelMin + rng.Intn(tc.CaptainLevelMax-tc.CaptainLevelMin+1),
+		TemplateID: "npc_captain",
+	}
+	skills := []string{"wind_favorable_speed_bonus", "wind_never_unfavorable", "nav_morale_decay_reduction"}
+	captain.SkillID = skills[rng.Intn(len(skills))]
+
+	legacyID := fmt.Sprintf("npc-%s-%s", playerID.String(), key)
+	return PveTarget{
+		LegacyID:     legacyID,
+		ID:           uuid.NewSHA1(uuid.NameSpaceOID, []byte(legacyID)),
+		X:            int(x),
+		Y:            int(y),
+		RealX:        x,
+		RealY:        y,
+		TargetX:      tx,
+		TargetY:      ty,
+		Speed:        baseSpeed,
+		Tier:         tier,
+		Name:         tc.Names[rng.Intn(len(tc.Names))],
+		Ships:        append([]string(nil), tc.Ships...),
+		Captain:      captain,
+		NextChangeAt: time.Now().Add(time.Duration(30+rng.Intn(60)) * time.Second),
+	}
 }
 
 // TutorialWreckName : nom affiché de la cible du tutoriel.
@@ -318,7 +356,7 @@ func UpdatePveTargetSimulation(delta float64, islands []domain.Island) {
 	now := time.Now()
 
 	for playerID, entry := range pveTargetCache {
-		// Skip expired entries
+		// Joueur absent depuis 10 min : ses cibles ne bougent plus
 		if now.After(entry.ExpiresAt) {
 			continue
 		}
