@@ -352,7 +352,7 @@ func handleChasingPvE(db *gorm.DB, fleet *domain.Fleet) {
 		fmt.Printf("[PVE_TRACK] engage fleet=%s target=%s dist=%.2f\n", fleet.Name, target.Name, distance)
 
 		// Trigger Combat
-		combatResult, loot, err := executePveCombat(db, fleet, target)
+		combatResult, loot, err := executePveCombat(db, fleet, target, playerID)
 		if err != nil {
 			logger.Error("[PVE_TRACK] Combat error", "error", err)
 			returnHome(db, fleet)
@@ -436,7 +436,7 @@ func returnHome(db *gorm.DB, fleet *domain.Fleet) {
 }
 
 // executePveCombat triggers PvE combat
-func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.PveTarget) (*economy.CombatResult, map[domain.ResourceType]float64, error) {
+func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.PveTarget, playerID uuid.UUID) (*economy.CombatResult, map[domain.ResourceType]float64, error) {
 	// Generate NPC Fleet from Target
 	npcFleet := economy.NpcFleetForTarget(target)
 
@@ -457,11 +457,14 @@ func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.
 		return nil, nil, err
 	}
 
-	// Butin du palier (configs/pve.json) + chance de ticket de gacha
+	// Butin du palier (configs/pve.json) + chance de ticket de gacha, réduits
+	// au-delà des victoires payées en entier aujourd'hui (anti-farm).
 	loot := make(map[domain.ResourceType]float64)
 	if combatRes.Winner == "fleet_a" {
+		factor := economy.PveRewardFactor(CountPvEVictoriesToday(db, playerID))
 		loot = economy.PveLoot(target.Tier)
-		if rand.Float64() < economy.GetPveTier(target.Tier).TicketChance {
+		economy.ScaleLoot(loot, factor)
+		if rand.Float64() < economy.GetPveTier(target.Tier).TicketChance*factor {
 			loot[domain.CaptainTicket] = 1
 		}
 		applyLootBonus(loot, attackerCaptain)

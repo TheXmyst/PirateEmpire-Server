@@ -62,4 +62,3 @@ func GetPveTargets(c echo.Context) error {
 		Targets: targetDTOs,
 	})
 }
-

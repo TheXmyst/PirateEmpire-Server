@@ -119,6 +119,24 @@ func pveLootText(o *client.PveOdds) string {
 	return "Butin : " + strings.Join(parts, ", ")
 }
 
+// pveDailyText : victoires payées en entier aujourd'hui (anti-farm).
+func pveDailyText(o *client.PveOdds) string {
+	if o.DailyFull <= 0 {
+		return ""
+	}
+	if o.RewardPct < 100 {
+		return fmt.Sprintf("Plafond du jour atteint (%d/%d) : butin à %d %% jusqu'à minuit", o.WinsToday, o.DailyFull, o.RewardPct)
+	}
+	return fmt.Sprintf("Victoires payées aujourd'hui : %d/%d", o.WinsToday, o.DailyFull)
+}
+
+func pveDailyColor(o *client.PveOdds) color.Color {
+	if o.RewardPct < 100 {
+		return color.NRGBA{232, 150, 60, 255}
+	}
+	return themeText
+}
+
 // pveRiskText : ce qu'on perd en cas de défaite.
 func pveRiskText(o *client.PveOdds) string {
 	crew := "ta milice est perdue"
@@ -148,6 +166,7 @@ func (g *Game) drawPveOddsBlock(screen *ebiten.Image, x, y, w float64) float64 {
 	fillRoundRect(screen, x, y, w, h, 8, clr)
 	drawText(screen, fmt.Sprintf("%s · %d %% de victoires sur 20 combats simulés", word, o.WinPct), bodyFace(14, true), x+w/2, y+8, color.NRGBA{255, 250, 235, 255}, alignCenter)
 	y += h + 10
+	y = seaWrap(screen, pveDailyText(o), x, y, w, 13, pveDailyColor(o))
 	y = seaWrap(screen, pveLootText(o), x, y, w, 13, themeGold)
 	if o.TicketPct > 0 {
 		y = seaWrap(screen, fmt.Sprintf("Ticket de capitaine : %d %% de chance", o.TicketPct), x, y, w, 13, themeGold)

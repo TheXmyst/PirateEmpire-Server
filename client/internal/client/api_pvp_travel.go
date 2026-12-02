@@ -87,6 +87,9 @@ type PveOdds struct {
 	SinkMinPct    int                `json:"sink_min_pct"`
 	SinkMaxPct    int                `json:"sink_max_pct"`
 	MilitiaAtRisk int                `json:"militia_at_risk"`
+	WinsToday     int                `json:"wins_today"`
+	DailyFull     int                `json:"daily_full"`
+	RewardPct     int                `json:"reward_pct"`
 }
 
 // GetPveOdds : le serveur rejoue le combat avec la vraie flotte.
