@@ -1514,16 +1514,8 @@ func CreateFleet(c echo.Context) error {
 		return c.JSON(http.StatusNotFound, map[string]string{"error": "Île introuvable"})
 	}
 
-	// 1. Check Max Fleets
-	shipyardLevel := 0
-	for _, b := range island.Buildings {
-		if b.Type == "Chantier Naval" && b.Level >= 1 {
-			shipyardLevel = b.Level
-			break
-		}
-	}
-
-	maxFleets := economy.GetMaxFleets(shipyardLevel)
+	// 1. Check Max Fleets (unlocked by techs Amirauté / Grande Armada)
+	maxFleets := economy.GetMaxFleets(player.UnlockedTechs)
 	if len(island.Fleets) >= maxFleets {
 		return c.JSON(http.StatusConflict, map[string]string{"error": fmt.Sprintf("Nombre maximum de flottes atteint (%d/%d)", len(island.Fleets), maxFleets)})
 	}
@@ -1615,21 +1607,12 @@ func AddShipToFleet(c echo.Context) error {
 
 	// Check if fleet is unlocked based on tech requirements
 	if !isFleetUnlocked(fleet.Name, player.UnlockedTechs) {
-		// Determine which tech is needed
-		var requiredTech string
-		var techName string
-		if fleet.Name == "Flotte 2" {
-			requiredTech = "nav_fleet_1"
-			techName = "Amirauté"
-		} else if fleet.Name == "Flotte 3" {
-			requiredTech = "nav_fleet_2"
-			techName = "Grande Armada"
-		}
-
-		if requiredTech != "" {
+		n := 0
+		fmt.Sscanf(fleet.Name, "Flotte %d", &n)
+		if requiredTech, techName := economy.FleetUnlockTech(n); requiredTech != "" {
 			fmt.Printf("[FLEET] AddShipToFleet: Fleet is locked: fleet_name=%s, required_tech=%s\n", fleet.Name, requiredTech)
 			return c.JSON(http.StatusForbidden, map[string]string{
-				"error": fmt.Sprintf("Cette flotte est verrouillée. Débloquez-la via la technologie '%s' (%s).", techName, requiredTech),
+				"error": fmt.Sprintf("Cette flotte est verrouillée. Recherche « %s » à l'Académie pour la débloquer.", techName),
 			})
 		}
 		// Fallback for unknown fleet names
@@ -1821,34 +1804,23 @@ func ensurePlayerFleets(db *gorm.DB, island *domain.Island) error {
 	return nil
 }
 
-// isFleetUnlocked determines if a fleet is unlocked based on its name and player's unlocked techs
-// Fleet 1 is always unlocked
-// Fleet 2 is unlocked by nav_fleet_1 (Amirauté)
-// Fleet 3 is unlocked by nav_fleet_2 (Grande Armada)
+// isFleetUnlocked: Flotte 1 is always unlocked, Flotte 2 needs nav_fleet_1
+// (Amirauté), Flotte 3 needs nav_fleet_2 (Grande Armada). See economy.FleetUnlockTech.
 func isFleetUnlocked(fleetName string, unlockedTechs []string) bool {
-	switch fleetName {
-	case "Flotte 1":
-		return true // Always unlocked
-	case "Flotte 2":
-		// Unlocked by nav_fleet_1 (Amirauté)
-		for _, tech := range unlockedTechs {
-			if tech == "nav_fleet_1" {
-				return true
-			}
-		}
-		return false
-	case "Flotte 3":
-		// Unlocked by nav_fleet_2 (Grande Armada)
-		for _, tech := range unlockedTechs {
-			if tech == "nav_fleet_2" {
-				return true
-			}
-		}
-		return false
-	default:
-		// Unknown fleet name - assume unlocked for backward compatibility
+	n := 0
+	if _, err := fmt.Sscanf(fleetName, "Flotte %d", &n); err != nil {
+		return true // Unknown fleet name - assume unlocked for backward compatibility
+	}
+	id, _ := economy.FleetUnlockTech(n)
+	if id == "" {
 		return true
 	}
+	for _, t := range unlockedTechs {
+		if t == id {
+			return true
+		}
+	}
+	return false
 }
 
 // --- Dev Handlers ---

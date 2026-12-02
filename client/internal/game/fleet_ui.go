@@ -29,35 +29,8 @@ var fleetUI = FleetUI{
 
 // DrawFleetTab renders the Split Fleet Management Interface
 func (g *Game) DrawFleetTab(screen *ebiten.Image, lx, ly, lw, lh, rx, ry, rw, rh float64) {
-	// 1. Calculate Limits
-	shipyardLevel := 0
-	if g.player != nil && len(g.player.Islands) > 0 {
-		for _, b := range g.player.Islands[0].Buildings {
-			if b.Type == "Chantier Naval" {
-				shipyardLevel = b.Level
-				break
-			}
-		}
-	}
-
-	maxFleets := 1
-	if shipyardLevel >= 20 {
-		maxFleets = 3
-	} else if shipyardLevel >= 10 {
-		maxFleets = 2
-	}
-
-	maxShips := 3
-	if g.player != nil {
-		for _, id := range g.player.UnlockedTechs {
-			if id == "nav_fleet_1" {
-				maxShips++
-			}
-			if id == "nav_fleet_2" {
-				maxShips++
-			}
-		}
-	}
+	// 1. Calculate Limits (même règle que le serveur : technos Amirauté / Grande Armada)
+	maxShips := g.maxShipsPerFleet()
 
 	// 2. Draw Left Panel (Fleet List)
 	slotH := 120.0
@@ -72,7 +45,7 @@ func (g *Game) DrawFleetTab(screen *ebiten.Image, lx, ly, lw, lh, rx, ry, rw, rh
 	for i := 1; i <= 3; i++ {
 		slotY := startY + float64(i-1)*(slotH+padding)
 		msg := fmt.Sprintf("Flotte %d", i)
-		locked := i > maxFleets
+		locked := !g.fleetUnlocked(i)
 
 		// Interaction
 		hover := false
@@ -83,11 +56,7 @@ func (g *Game) DrawFleetTab(screen *ebiten.Image, lx, ly, lw, lh, rx, ry, rw, rh
 		if locked {
 			// Locked State
 			drawButton(screen, float64(lx), float64(slotY), float64(lw), float64(slotH), msg+" (Verrouillée)", kindFromColor(color.RGBA{50, 50, 50, 200}))
-			req := 10
-			if i == 3 {
-				req = 20
-			}
-			uiPrint(screen, fmt.Sprintf("Req: Niv. %d", req), int(lx)+10, int(slotY)+30)
+			uiPrint(screen, fleetLockHint(i), int(lx)+10, int(slotY)+30)
 		} else {
 			// Unlocked State
 			col := color.RGBA{0, 0, 0, 100} // Default Dark
@@ -136,8 +105,8 @@ func (g *Game) DrawFleetTab(screen *ebiten.Image, lx, ly, lw, lh, rx, ry, rw, rh
 	selIdx := fleetUI.SelectedFleetIndex
 
 	// Double check lock
-	if selIdx > maxFleets {
-		uiPrint(screen, "Flotte Verrouillée.", int(rx)+20, int(ry)+20)
+	if !g.fleetUnlocked(selIdx) {
+		uiPrint(screen, "Flotte Verrouillée. "+fleetLockHint(selIdx)+".", int(rx)+20, int(ry)+20)
 		return
 	}
 

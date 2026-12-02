@@ -523,7 +523,7 @@
     {
       "id": "nav_fleet_1",
       "name": "Amirauté",
-      "description": "",
+      "description": "Débloque la Flotte 2. Chaque flotte peut aussi emmener un navire de plus.",
       "tree": "naval",
       "tier": 3,
       "required_townhall": 10,
@@ -598,7 +598,7 @@
     {
       "id": "nav_fleet_2",
       "name": "Grande Armada",
-      "description": "",
+      "description": "Débloque la Flotte 3. Chaque flotte peut aussi emmener un navire de plus.",
       "tree": "naval",
       "tier": 5,
       "required_townhall": 20,

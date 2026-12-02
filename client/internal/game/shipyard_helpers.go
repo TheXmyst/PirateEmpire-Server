@@ -23,26 +23,7 @@ func GetActiveFleetShips(fleet *domain.Fleet) []domain.Ship {
 func (g *Game) DrawFleetList(screen *ebiten.Image, x, y, w, h float64) {
 	drawInset(screen, x, y, w, h)
 
-	// Calculate limits
-	shipyardLevel := g.getShipyardLevel()
-	maxFleets := 1
-	if shipyardLevel >= 20 {
-		maxFleets = 3
-	} else if shipyardLevel >= 10 {
-		maxFleets = 2
-	}
-
-	maxShips := 3
-	if g.player != nil {
-		for _, id := range g.player.UnlockedTechs {
-			if id == "nav_fleet_1" {
-				maxShips++
-			}
-			if id == "nav_fleet_2" {
-				maxShips++
-			}
-		}
-	}
+	maxShips := g.maxShipsPerFleet()
 
 	slotH := 86.0
 	padding := 10.0
@@ -53,7 +34,7 @@ func (g *Game) DrawFleetList(screen *ebiten.Image, x, y, w, h float64) {
 
 	for i := 1; i <= 3; i++ {
 		slotY := startY + float64(i-1)*(slotH+padding)
-		locked := i > maxFleets
+		locked := !g.fleetUnlocked(i)
 
 		// Check hover (shielded by modal)
 		hover := false
@@ -64,12 +45,8 @@ func (g *Game) DrawFleetList(screen *ebiten.Image, x, y, w, h float64) {
 		if locked {
 			// Locked state
 			fillRoundRect(screen, x, slotY, w, slotH, 10, color.NRGBA{0, 0, 0, 60})
-			req := 10
-			if i == 3 {
-				req = 20
-			}
 			drawText(screen, fmt.Sprintf("Flotte %d", i), titleFace(22), x+16, slotY+10, themeMuted, alignLeft)
-			drawText(screen, fmt.Sprintf("Verrouillée · chantier niveau %d requis", req), bodyFace(13, false), x+16, slotY+46, themeMuted, alignLeft)
+			drawText(screen, "Verrouillée · "+fleetLockHint(i), bodyFace(13, false), x+16, slotY+46, themeMuted, alignLeft)
 		} else {
 			// Unlocked state
 			drawCard(screen, x, slotY, w, slotH, shipyardUI.SelectedFleetIndex == i)
@@ -108,35 +85,16 @@ func (g *Game) DrawFleetDetails(screen *ebiten.Image, x, y, w, h float64) {
 		return
 	}
 
-	// Calculate maxFleets
-	shipyardLevel := g.getShipyardLevel()
-	maxFleets := 1
-	if shipyardLevel >= 20 {
-		maxFleets = 3
-	} else if shipyardLevel >= 10 {
-		maxFleets = 2
-	}
-
 	selIdx := shipyardUI.SelectedFleetIndex
-	if selIdx > maxFleets {
-		drawText(screen, "Flotte verrouillée.", bodyFace(14, false), x+16, y+16, themeMuted, alignLeft)
+	if !g.fleetUnlocked(selIdx) {
+		drawText(screen, "Flotte verrouillée. "+fleetLockHint(selIdx)+".", bodyFace(14, false), x+16, y+16, themeMuted, alignLeft)
 		return
 	}
 
 	uiSubtitle(screen, fmt.Sprintf("Flotte %d", selIdx), int(x)+16, int(y)+14)
 
 	// Get max ships
-	maxShips := 3
-	if g.player != nil {
-		for _, id := range g.player.UnlockedTechs {
-			if id == "nav_fleet_1" {
-				maxShips++
-			}
-			if id == "nav_fleet_2" {
-				maxShips++
-			}
-		}
-	}
+	maxShips := g.maxShipsPerFleet()
 
 	listY := y + 52
 	var currentFleet *domain.Fleet
@@ -265,17 +223,7 @@ func (g *Game) UpdateAddShipModalShipyard() bool {
 
 	// Find target fleet and calculate capacity (same logic as Draw)
 	var targetFleet *domain.Fleet
-	fleetCapacity := 3
-	if g.player != nil {
-		for _, id := range g.player.UnlockedTechs {
-			if id == "nav_fleet_1" {
-				fleetCapacity++
-			}
-			if id == "nav_fleet_2" {
-				fleetCapacity++
-			}
-		}
-	}
+	fleetCapacity := g.maxShipsPerFleet()
 	if g.player != nil && len(g.player.Islands) > 0 {
 		expectedName := fmt.Sprintf("Flotte %d", shipyardUI.TargetFleetIndex)
 		for i := range g.player.Islands[0].Fleets {
@@ -444,17 +392,7 @@ func (g *Game) DrawAddShipModalShipyard(screen *ebiten.Image) {
 	var totalShipsCount int
 
 	// Calculate fleet capacity FIRST (independent of targetFleet, needed for display)
-	fleetCapacity := 3
-	if g.player != nil {
-		for _, id := range g.player.UnlockedTechs {
-			if id == "nav_fleet_1" {
-				fleetCapacity++
-			}
-			if id == "nav_fleet_2" {
-				fleetCapacity++
-			}
-		}
-	}
+	fleetCapacity := g.maxShipsPerFleet()
 
 	// Find target fleet and calculate active ships
 	if g.player != nil && len(g.player.Islands) > 0 {
