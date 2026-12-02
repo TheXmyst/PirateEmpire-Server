@@ -133,9 +133,9 @@ func applyLootBonus(loot map[domain.ResourceType]float64, captain *domain.Captai
 // milice perdue et capitaine blessé. À appeler juste après le combat, avant
 // applyCombatOutcome et la destruction des navires (res.ShipsDestroyedA est
 // remplacé par les navires réellement coulés).
-func applyFleetLosses(db *gorm.DB, fleet *domain.Fleet, captain *domain.Captain, res *economy.CombatResult) {
+func applyFleetLosses(db *gorm.DB, fleet *domain.Fleet, captain *domain.Captain, res *economy.CombatResult, rules economy.LossRules) {
 	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
-	losses := economy.ResolveFleetLosses(res, fleet, rng)
+	losses := economy.ResolveFleetLosses(res, fleet, rng, rules)
 	res.MilitiaLostA = losses.MilitiaLost
 	res.CaptainInjuredA = nil
 	if !losses.Defeat {

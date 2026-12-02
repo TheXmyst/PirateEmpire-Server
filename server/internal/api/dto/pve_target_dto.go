@@ -17,5 +17,6 @@ type PveTargetDTO struct {
 	Speed        float64     `json:"speed"`
 	NextChangeAt time.Time   `json:"next_change_at,omitempty"`
 	Wreck        bool        `json:"wreck,omitempty"` // Navire perdu du tutoriel
+	Ships        []string    `json:"ships,omitempty"` // composition (types de navires)
 	Captain      *CaptainDTO `json:"captain,omitempty"`
 }

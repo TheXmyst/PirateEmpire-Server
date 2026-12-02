@@ -14,6 +14,7 @@ const (
 	PvETier1Reputation = 10  // Small enemies
 	PvETier2Reputation = 50  // Medium enemies
 	PvETier3Reputation = 200 // Hard enemies
+	PvETier4Reputation = 500 // Armada (palier 4, 02/12/2026)
 
 	// PvP reputation logic:
 	// When attacking a weaker player (loser rep < winner rep):
@@ -131,6 +132,8 @@ func RecordPvEVictory(db *gorm.DB, playerID uuid.UUID, tier int) (reputationGain
 		reputationGain = PvETier2Reputation
 	case 3:
 		reputationGain = PvETier3Reputation
+	case 4:
+		reputationGain = PvETier4Reputation
 	default:
 		reputationGain = PvETier1Reputation
 	}

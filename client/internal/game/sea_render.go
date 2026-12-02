@@ -539,7 +539,7 @@ func (g *Game) seaPlaque(dst *ebiten.Image, l seaLabel) {
 	if l.sub != "" {
 		w2 = textWidth(l.sub, sf)
 		if l.stars > 0 {
-			w2 += 6 + 3*10
+			w2 += 6 + seaPveMaxStars*10
 		}
 	}
 	w := math.Max(w1, w2) + 18
@@ -560,7 +560,7 @@ func (g *Game) seaPlaque(dst *ebiten.Image, l seaLabel) {
 		if l.stars > 0 {
 			sx := l.x - w2/2
 			drawText(dst, l.sub, sf, sx, by+18, color.NRGBA{199, 180, 141, 255}, alignLeft)
-			drawStars(dst, sx+textWidth(l.sub, sf)+6, by+25, l.stars, 3, 4, false)
+			drawStars(dst, sx+textWidth(l.sub, sf)+6, by+25, l.stars, seaPveMaxStars, 4, false)
 		} else {
 			drawText(dst, l.sub, sf, l.x, by+18, color.NRGBA{199, 180, 141, 255}, alignCenter)
 		}
@@ -570,7 +570,12 @@ func (g *Game) seaPlaque(dst *ebiten.Image, l seaLabel) {
 	}
 }
 
-var seaPveFleets = map[int][]string{1: {"sloop"}, 2: {"brigantine", "sloop"}, 3: {"galleon", "frigate", "frigate"}}
+// seaPveFleets : navires dessinés pour une cible PvE quand le serveur
+// n'envoie pas sa composition (anciens serveurs).
+var seaPveFleets = map[int][]string{1: {"sloop"}, 2: {"brigantine", "brigantine"}, 3: {"frigate", "frigate"}, 4: {"galleon", "frigate", "frigate"}}
+
+// seaPveMaxStars : étoiles du palier le plus haut.
+const seaPveMaxStars = 4
 
 // drawSeaScene dessine îles, flottes (joueur, PvE, PvP), sillages, nuages et
 // étiquettes, dans l'ordre de profondeur (ce qui est plus bas passe devant).
@@ -602,7 +607,10 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) {
 			moving = math.Hypot(dx, dy) > 2
 		}
 		head := g.seaHeading("pve:"+target.ID, dx, dy, moving)
-		types := seaPveFleets[target.Tier]
+		types := target.Ships
+		if len(types) == 0 {
+			types = seaPveFleets[target.Tier]
+		}
 		if types == nil {
 			types = seaPveFleets[1]
 		}
@@ -611,7 +619,7 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) {
 
 		lx, ly := g.seaToScreen(target.RealX, target.RealY-labelUp)
 		var accent color.Color
-		if target.Tier == 3 {
+		if target.Tier >= 3 {
 			accent = color.NRGBA{227, 181, 83, 255}
 		}
 		l := seaLabel{x: lx, y: ly - 8, title: target.Name, sub: fmt.Sprintf("Palier %d", target.Tier), stars: target.Tier, accent: accent}

@@ -18,11 +18,18 @@ func defeatFleet(n int) *domain.Fleet {
 }
 
 func TestDefeatSinkChance(t *testing.T) {
-	if p := DefeatSinkChance(0); p != 0.30 {
-		t.Errorf("défaite serrée : %v, attendu 0.30", p)
+	if p := PvpLossRules.SinkChance(0); p != 0.30 {
+		t.Errorf("PvP, défaite serrée : %v, attendu 0.30", p)
 	}
-	if p := DefeatSinkChance(1); p < 0.899 || p > 0.901 {
-		t.Errorf("raclée : %v, attendu 0.90", p)
+	if p := PvpLossRules.SinkChance(1); p < 0.899 || p > 0.901 {
+		t.Errorf("PvP, raclée : %v, attendu 0.90", p)
+	}
+	pve := PveLossRules()
+	if p := pve.SinkChance(0); p < 0.099 || p > 0.101 {
+		t.Errorf("PvE, défaite serrée : %v, attendu 0.10", p)
+	}
+	if p := pve.SinkChance(1); p < 0.499 || p > 0.501 {
+		t.Errorf("PvE, raclée : %v, attendu 0.50", p)
 	}
 }
 
@@ -32,7 +39,7 @@ func TestResolveFleetLossesDefeat(t *testing.T) {
 	for i := 0; i < 400; i++ {
 		f := defeatFleet(5)
 		res := &CombatResult{Winner: "fleet_b", EnemyHealthLeftA: 0.5} // p = 60 %
-		l := ResolveFleetLosses(res, f, rng)
+		l := ResolveFleetLosses(res, f, rng, PvpLossRules)
 		if l.MilitiaLost != 100 {
 			t.Fatalf("milice perdue %d, attendu 100", l.MilitiaLost)
 		}
@@ -56,7 +63,7 @@ func TestResolveFleetLossesDefeat(t *testing.T) {
 func TestResolveFleetLossesVictoryUnchanged(t *testing.T) {
 	f := defeatFleet(2)
 	res := &CombatResult{Winner: "fleet_a", ShipsDestroyedA: []uuid.UUID{f.Ships[0].ID}}
-	l := ResolveFleetLosses(res, f, rand.New(rand.NewSource(1)))
+	l := ResolveFleetLosses(res, f, rand.New(rand.NewSource(1)), PvpLossRules)
 	if len(l.Sunk) != 1 || l.Sunk[0] != f.Ships[0].ID || l.MilitiaLost != 20 {
 		t.Errorf("victoire : %+v", l)
 	}
@@ -78,7 +85,7 @@ func TestCaptainInjuryDurationInfirmary(t *testing.T) {
 }
 
 func TestEnemyHealthLeft(t *testing.T) {
-	a := GenerateNpcFleet(99, "a") // 2 sloops
+	a := pvePlayerFleet("sloop", "sloop")
 	b := GenerateNpcFleet(2, "b")
 	e := ComputeEngagementMorale(a, b, nil, nil)
 	r, err := ExecuteNavalCombat(&a, &b, nil, nil, e, 1)

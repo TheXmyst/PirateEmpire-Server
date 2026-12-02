@@ -52,10 +52,6 @@ const (
 	NodeMaxDurationBonus       = 2.0
 )
 
-// PveTicketDropChance : chance de gagner 1 ticket de gacha en battant une
-// cible PvE, selon son palier.
-var PveTicketDropChance = map[int]float64{1: 0.10, 2: 0.20, 3: 0.35}
-
 // NodeHarvestRatePerSec renvoie le débit de récolte d'un nœud de ressources :
 // débit de base de la ressource x richesse du nœud x bonus de durée.
 func NodeHarvestRatePerSec(res domain.ResourceType, richness, minutesStationed float64) float64 {

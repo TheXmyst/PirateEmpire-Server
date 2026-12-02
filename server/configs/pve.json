@@ -1,0 +1,55 @@
+{
+    "_doc": "Réglages du PvE (rééquilibrage du 02/12/2026). Palier 1 = premier élément de tiers. Relancer le serveur après modification. Voir docs/pve.md.",
+    "targets_per_tier": 3,
+    "tiers": [
+        {
+            "label": "Épaves",
+            "names": ["Corsaires égarés", "Pirates solitaires", "Épaves errantes"],
+            "ships": ["sloop"],
+            "morale": 40,
+            "hull_factor": 0.8,
+            "captain_level_min": 1,
+            "captain_level_max": 10,
+            "loot": {"gold": 1000, "wood": 500},
+            "ticket_chance": 0.05
+        },
+        {
+            "label": "Chasseurs",
+            "names": ["Chasseurs de primes", "Corsaires aguerris", "Raiders expérimentés"],
+            "ships": ["brigantine", "brigantine"],
+            "morale": 55,
+            "hull_factor": 1.0,
+            "captain_level_min": 21,
+            "captain_level_max": 30,
+            "loot": {"gold": 1500, "wood": 1200, "stone": 900, "rum": 900},
+            "ticket_chance": 0.20
+        },
+        {
+            "label": "Flibustiers",
+            "names": ["Escadre fantôme", "Frères de la côte", "Légion noire"],
+            "ships": ["frigate", "frigate"],
+            "morale": 70,
+            "hull_factor": 1.0,
+            "captain_level_min": 41,
+            "captain_level_max": 50,
+            "loot": {"gold": 2250, "wood": 1800, "stone": 1350, "rum": 1350},
+            "ticket_chance": 0.30
+        },
+        {
+            "label": "Armada",
+            "names": ["Armada redoutable", "Flotte du Kraken", "Escadre royale déchue"],
+            "ships": ["galleon", "frigate", "frigate"],
+            "morale": 70,
+            "hull_factor": 1.0,
+            "captain_level_min": 61,
+            "captain_level_max": 70,
+            "loot": {"gold": 6000, "wood": 6000, "stone": 4000, "rum": 4000},
+            "ticket_chance": 0.40
+        }
+    ],
+    "losses": {
+        "defeat_sink_base": 0.10,
+        "defeat_sink_intensity": 0.40,
+        "sink_on_victory": false
+    }
+}

@@ -355,7 +355,7 @@ type PveTarget struct {
 	ID   string  `json:"id"`   // Stable ID: UUID (SSOT)
 	X    float64 `json:"x"`    // Position X on world map
 	Y    float64 `json:"y"`    // Position Y on world map
-	Tier int     `json:"tier"` // Tier 1, 2, or 3 (difficulty)
+	Tier int     `json:"tier"` // Palier 1 à 4 (difficulté)
 	Name string  `json:"name"` // Display name (e.g., "Corsaires égarés")
 
 	RealX   float64  `json:"real_x,omitempty"`
@@ -369,6 +369,8 @@ type PveTarget struct {
 	Protected bool `json:"protected,omitempty"`
 	// Wreck : le « Navire perdu » du tutoriel (toujours battu).
 	Wreck bool `json:"wreck,omitempty"`
+	// Ships : composition d'une flotte PvE (types de navires).
+	Ships []string `json:"ships,omitempty"`
 }
 
 // CombatResult represents the final result of a naval combat

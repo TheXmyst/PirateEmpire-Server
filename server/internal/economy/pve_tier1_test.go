@@ -16,10 +16,10 @@ func TestTier1BeatableWithOneSloop(t *testing.T) {
 	wins := 0
 	const n = 200
 	for i := 0; i < n; i++ {
-		a := GenerateNpcFleet(99, "p") // 2 sloops de base
-		a.Ships = a.Ships[:1]
-		m := DefaultFleetMorale
-		a.MoraleCruise = &m
+		a := pvePlayerFleet("sloop") // le premier sloop d'un débutant, sans milice
+		for i := range a.Ships {
+			a.Ships[i].MilitiaWarriors, a.Ships[i].MilitiaArchers, a.Ships[i].MilitiaGunners = 0, 0, 0
+		}
 		b := GenerateNpcFleet(1, "x")
 		capB := &domain.Captain{ID: uuid.New(), Level: 5, TemplateID: "npc_captain"}
 		e := ComputeEngagementMorale(a, b, nil, capB)
