@@ -119,6 +119,11 @@ func IsBeginnerProtected(player *domain.Player, townHallLevel int, now time.Time
 // (bouclier de paix ou protection débutant), ou "" si l'attaque est permise.
 // targetIsland doit avoir Player et Buildings préchargés. Les admins passent.
 func PvpTargetBlockReason(attacker *domain.Player, targetIsland *domain.Island, now time.Time) string {
+	// On n'attaque pas un membre de sa propre guilde (même en admin).
+	if attacker != nil && attacker.GuildID != nil && targetIsland.Player.GuildID != nil &&
+		*attacker.GuildID == *targetIsland.Player.GuildID {
+		return "Ce joueur est dans ta guilde : on n'attaque pas son équipage !"
+	}
 	if attacker != nil && attacker.IsAdmin {
 		return ""
 	}

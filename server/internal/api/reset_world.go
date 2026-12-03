@@ -31,7 +31,7 @@ func WipeAllProgress(db *gorm.DB) (int, error) {
 			&domain.Building{}, &domain.Ship{}, &domain.Fleet{}, &domain.Captain{},
 			&domain.CaptainShardWallet{}, &domain.PvPInterceptCooldown{}, &domain.PvEVictory{},
 			&domain.PvPVictory{}, &domain.PlayerQuestClaim{}, &domain.PlayerItem{},
-			&domain.GuildMember{}, &domain.Guild{},
+			&domain.GuildMember{}, &domain.Guild{}, &domain.GuildInvite{},
 		} {
 			if err := tx.Where("1 = 1").Delete(model).Error; err != nil {
 				return fmt.Errorf("delete %T: %w", model, err)

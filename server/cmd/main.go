@@ -18,6 +18,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/engine"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/logger"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/social"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/webclient"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
@@ -36,6 +37,14 @@ func main() {
 
 	// Initialize Database
 	repository.InitDB()
+
+	// Amis et guildes : remise à niveau des données de l'ancien système
+	// (amitiés à sens unique, guildes vides). Sans effet si déjà faite.
+	if converted, dissolved, err := social.MigrateLegacy(repository.GetDB()); err != nil {
+		logger.Error("[BOOT] social migration failed", "error", err)
+	} else if converted > 0 || dissolved > 0 {
+		logger.Info("[BOOT] social migration", "friend_invites", converted, "guilds_dissolved", dissolved)
+	}
 
 	// Clean up stale destroyed ships (one-time logic to align with new permanent destruction rule)
 	db := repository.GetDB()
@@ -234,12 +243,25 @@ func main() {
 		protected.POST("/fleets/cargo/transfer-to-island", api.TransferToIsland)
 
 		// Social endpoints
+		protected.GET("/social", api.GetSocial)
 		protected.POST("/social/friends/search", api.SearchFriends)
 		protected.POST("/social/friends/add", api.AddFriend)
+		protected.POST("/social/friends/accept", api.AcceptFriend)
+		protected.POST("/social/friends/decline", api.DeclineFriend)
+		protected.POST("/social/friends/cancel", api.CancelFriendInvite)
 		protected.POST("/social/friends/remove", api.RemoveFriend)
 		protected.GET("/social/friends", api.ListFriends)
 		protected.POST("/guild/create", api.CreateGuild)
 		protected.GET("/guild/me", api.GetGuild)
+		protected.GET("/guild/list", api.ListGuilds)
+		protected.POST("/guild/join", api.JoinGuild)
+		protected.POST("/guild/dismiss", api.DismissGuild)
+		protected.POST("/guild/invite", api.InviteToGuild)
+		protected.POST("/guild/requests/accept", api.AcceptGuildRequest)
+		protected.POST("/guild/requests/decline", api.DeclineGuildRequest)
+		protected.POST("/guild/kick", api.KickFromGuild)
+		protected.POST("/guild/role", api.SetGuildRole)
+		protected.POST("/guild/settings", api.SetGuildSettings)
 		protected.POST("/guild/leave", api.LeaveGuild)
 		protected.GET("/leaderboard/players", api.GetLeaderboardPlayers)
 		protected.GET("/leaderboard/guilds", api.GetLeaderboardGuilds)
@@ -261,6 +283,7 @@ func main() {
 		// Admin (toujours actif, réservé aux comptes admin, vérifié dans le handler).
 		protected.POST("/admin/tech-rollback", api.AdminTechRollback)
 		protected.POST("/admin/mail/announce", api.AdminAnnounce)
+		protected.POST("/admin/guild-ticket", api.AdminGuildTicket)
 	}
 
 	// Dev Routes (require authentication + admin check is done in handlers)

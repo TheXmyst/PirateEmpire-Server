@@ -119,13 +119,26 @@ func LoadWorld(db *gorm.DB) (*World, error) {
 	return w, nil
 }
 
+// worldIgnoredTables : tables qui ne font pas partie de l'état du monde en
+// mémoire (messagerie, amis, guildes). Y écrire ne force pas de rechargement.
+// Attention : rejoindre ou quitter une guilde écrit aussi players.guild_id,
+// qui lui compte bien.
+var worldIgnoredTables = map[string]bool{
+	"mails":           true,
+	"friends":         true,
+	"friend_requests": true,
+	"guilds":          true,
+	"guild_members":   true,
+	"guild_invites":   true,
+}
+
 // registerWriteCounter branche un petit compteur sur GORM : à chaque INSERT,
 // UPDATE, DELETE ou requête brute (Exec), writes augmente de 1.
 func (w *World) registerWriteCounter() {
 	mark := func(tx *gorm.DB) {
 		// La messagerie ne touche pas à l'état du monde en mémoire : inutile
 		// de tout recharger quand un message est lu ou envoyé.
-		if tx.Statement != nil && tx.Statement.Table == "mails" {
+		if tx.Statement != nil && worldIgnoredTables[tx.Statement.Table] {
 			return
 		}
 		w.writes.Add(1)
