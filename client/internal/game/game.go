@@ -153,11 +153,9 @@ type Game struct {
 	chatHistoryPlayerID uuid.UUID
 
 	// Le chat se charge en arrière-plan : la requête ne bloque jamais l'image.
-	chatFetchBusy    bool
-	chatLastAttempt  time.Time
-	chatResults      chan chatFetchResult
-	leaderboardBusy  bool
-	leaderboardTried time.Time
+	chatFetchBusy   bool
+	chatLastAttempt time.Time
+	chatResults     chan chatFetchResult
 
 	// Journal de quêtes (quest_ui.go)
 	quest     questUI
@@ -168,9 +166,7 @@ type Game struct {
 
 	settingsUI settingsUIState // fenêtre Réglages (settings_ui.go)
 
-	// Social
-	socialStateLoaded   bool
-	socialStatePlayerID uuid.UUID
+	soc socialUI // menu Social : amis et guildes (social_ui.go)
 
 	// World Map Assets
 	// Carte de la mer en fausse 3D (sea_render.go)
@@ -505,99 +501,4 @@ func (g *Game) resetChatForPlayer(id uuid.UUID) {
 	g.seenChatIDs = make(map[uuid.UUID]struct{})
 	g.chatHistoryLoaded = false
 	g.chatHistoryPlayerID = id
-}
-
-// --- Social Persistence ---
-
-type socialStateFile struct {
-	Friends         []SocialProfile `json:"friends"`
-	GuildID         uuid.UUID       `json:"guild_id"`
-	GuildName       string          `json:"guild_name"`
-	GuildMembers    []SocialProfile `json:"guild_members"`
-	GuildReputation int             `json:"guild_reputation"`
-	GuildRank       int             `json:"guild_rank"`
-	HasTicket       bool            `json:"has_ticket"`
-}
-
-func (g *Game) socialStatePath() string {
-	if g.player == nil {
-		return ""
-	}
-	return filepath.Join("client_data", fmt.Sprintf("social_%s.json", g.player.ID.String()))
-}
-
-func (g *Game) resetSocialForPlayer(id uuid.UUID) {
-	g.ui.SocialFriends = nil
-	g.ui.SocialGuildID = uuid.Nil
-	g.ui.SocialGuildName = ""
-	g.ui.SocialGuildNameInput = ""
-	g.ui.SocialGuildMembers = nil
-	g.ui.SocialGuildMemberCount = 0
-	g.ui.SocialGuildReputation = 0
-	g.ui.SocialGuildRank = 0
-	g.ui.SocialGuildHasTicket = true // default test ticket available
-	g.ui.SocialStatus = ""
-	g.ui.SocialInfo = ""
-	g.ui.SocialError = ""
-	g.ui.SocialGuildError = ""
-	g.ui.SocialGuildInfo = ""
-	g.socialStateLoaded = false
-	g.socialStatePlayerID = id
-}
-
-func (g *Game) loadSocialState() {
-	if g.socialStateLoaded || g.player == nil {
-		return
-	}
-	path := g.socialStatePath()
-	if path == "" {
-		return
-	}
-	data, err := readUserFile(path)
-	if err != nil {
-		// No file yet: keep defaults (ticket true)
-		g.socialStateLoaded = true
-		return
-	}
-	var stored socialStateFile
-	if err := json.Unmarshal(data, &stored); err != nil {
-		g.socialStateLoaded = true
-		return
-	}
-	g.ui.SocialFriends = stored.Friends
-	g.ui.SocialGuildID = stored.GuildID
-	g.ui.SocialGuildName = stored.GuildName
-	g.ui.SocialGuildMembers = stored.GuildMembers
-	g.ui.SocialGuildReputation = stored.GuildReputation
-	g.ui.SocialGuildRank = stored.GuildRank
-	g.ui.SocialGuildHasTicket = stored.HasTicket
-	if !g.ui.SocialGuildHasTicket && g.ui.SocialGuildName == "" {
-		// If no guild persisted but ticket consumed, grant one for testing consistency
-		g.ui.SocialGuildHasTicket = true
-	}
-	g.socialStateLoaded = true
-}
-
-func (g *Game) persistSocialState() {
-	if g.player == nil {
-		return
-	}
-	path := g.socialStatePath()
-	if path == "" {
-		return
-	}
-	state := socialStateFile{
-		Friends:         g.ui.SocialFriends,
-		GuildID:         g.ui.SocialGuildID,
-		GuildName:       g.ui.SocialGuildName,
-		GuildMembers:    g.ui.SocialGuildMembers,
-		GuildReputation: g.ui.SocialGuildReputation,
-		GuildRank:       g.ui.SocialGuildRank,
-		HasTicket:       g.ui.SocialGuildHasTicket,
-	}
-	data, err := json.Marshal(state)
-	if err != nil {
-		return
-	}
-	_ = writeUserFile(path, data)
 }

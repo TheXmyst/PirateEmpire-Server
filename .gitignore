@@ -55,3 +55,6 @@ client/tools/colorfix/*.md
 # Dossiers temporaires de deploy/update.sh
 web.new/
 download.new/
+
+# Données locales du jeu (chat, préférences) : propres à chaque appareil
+client/client_data/

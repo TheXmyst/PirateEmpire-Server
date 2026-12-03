@@ -285,10 +285,14 @@ func (g *Game) devGrantTickets(amount int) {
 }
 
 func (g *Game) devGrantGuildTicket() {
-	// Local-only toggle for now (no backend endpoint yet)
-	g.ui.SocialGuildHasTicket = true
-	g.persistSocialState()
-	g.addDevLog("Ticket de guilde ajouté (local)")
+	go func() {
+		if err := g.api.AdminGuildTicket(); err != nil {
+			g.addDevLog("Ticket de guilde : " + friendlyError(err))
+			return
+		}
+		g.addDevLog("Ticket de guilde ajouté")
+		g.refreshSocial()
+	}()
 }
 
 func (g *Game) devSimulateEngagement() {

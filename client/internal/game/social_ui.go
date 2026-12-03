@@ -5,603 +5,987 @@ import (
 	"image/color"
 	"strings"
 	"time"
-	"unicode/utf8"
 
+	"github.com/TheXmyst/Sea-Dogs/client/internal/client"
 	"github.com/google/uuid"
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-func (g *Game) ensureSocialDefaults() {
-	if g.ui.SocialActiveTab == "" {
-		g.ui.SocialActiveTab = "friends"
+// =============================================================================
+//  MENU SOCIAL  (social_ui.go)
+// =============================================================================
+//
+// Trois onglets :
+//   - Amis : chercher un joueur et l'inviter, répondre aux invitations reçues,
+//     voir ses amis (Écrire, Retirer) et ses invitations envoyées ;
+//   - Guilde : sans guilde, fonder (ticket), répondre aux invitations, voir
+//     ses demandes et la liste des guildes (Rejoindre / Demander) ; avec une
+//     guilde, ses membres et, pour le chef et les officiers, le recrutement
+//     (inviter, demandes à traiter) et la gestion (rôles, exclusion) ;
+//   - Classement : joueurs et guildes.
+//
+// Tout vient du serveur (GET /social) : plus rien n'est gardé sur l'appareil.
+// Chaque action renvoie le menu à jour. La pastille du bouton Social compte
+// ce qui attend une réponse ; elle est rafraîchie toutes les 60 s.
+// =============================================================================
+
+const socialPollEvery = 60 * time.Second
+
+const (
+	socFocusNone = iota
+	socFocusSearch
+	socFocusGuildName
+)
+
+type socialUI struct {
+	playerID uuid.UUID
+	ov       *client.SocialOverview
+	polled   bool
+	polling  bool
+	lastPoll time.Time
+
+	tab      string // friends, guild, board
+	boardTab string // players, guilds
+	players  []client.LeaderboardEntry
+	guilds   []client.LeaderboardEntry
+	boardAt  time.Time
+
+	guildList   []client.SocialGuildCard
+	guildListAt time.Time
+
+	query      string
+	results    []client.SocialPlayer
+	resultsFor string // onglet de la recherche affichée
+	guildName  string
+	guildOpen  bool
+	focus      int
+
+	scrollFriends, scrollGuild, scrollBoard float64
+	expanded                                uuid.UUID // membre dont les actions sont dépliées
+	confirm                                 string    // bouton qui attend une confirmation
+
+	busy bool
+	err  string
+	info string
+}
+
+// scrollPtr : défilement de l'onglet affiché.
+func (s *socialUI) scrollPtr() *float64 {
+	switch s.tab {
+	case "guild":
+		return &s.scrollGuild
+	case "board":
+		return &s.scrollBoard
 	}
-	if g.ui.SocialLeaderboardTab == "" {
-		g.ui.SocialLeaderboardTab = "players"
+	return &s.scrollFriends
+}
+
+// socialTyping : un champ du menu Social reçoit le clavier.
+func (g *Game) socialTyping() bool {
+	return g.ui.ShowSocialUI && g.soc.focus != socFocusNone
+}
+
+// ---------------------------------------------------------------------------
+// Données
+
+// updateSocial : sondage régulier (pastille du bouton Social).
+func (g *Game) updateSocial() {
+	if g.player == nil || g.state == StateLogin {
+		return
 	}
-	// Load leaderboards from server if empty
-	// Une seule requête à la fois, et pas plus d'une tentative toutes les
-	// 10 secondes si la liste reste vide (avant : une requête par image).
-	if len(g.ui.SocialLeaderboardPlayers) == 0 && !g.ui.SocialSearchBusy &&
-		!g.leaderboardBusy && time.Since(g.leaderboardTried) >= 10*time.Second {
-		g.leaderboardBusy = true
-		g.leaderboardTried = time.Now()
-		go func() {
-			defer func() { g.leaderboardBusy = false }()
-			g.loadLeaderboards()
-		}()
+	s := &g.soc
+	if s.playerID != g.player.ID {
+		*s = socialUI{playerID: g.player.ID}
+		g.ui.ShowSocialUI = false
 	}
-	if g.ui.SocialGuildRank == 0 && g.ui.SocialGuildName != "" {
-		g.ui.SocialGuildRank = 42
+	if s.polling || time.Since(s.lastPoll) < socialPollEvery {
+		return
 	}
-	if !g.ui.SocialGuildHasTicket && g.ui.SocialGuildName == "" {
-		// For test purposes the account has a ticket available until consumed
-		g.ui.SocialGuildHasTicket = true
+	g.refreshSocial()
+}
+
+func (g *Game) refreshSocial() {
+	s := &g.soc
+	if s.polling {
+		return
+	}
+	s.polling = true
+	s.lastPoll = time.Now()
+	go func() {
+		defer func() { s.polling = false }()
+		ov, err := g.api.GetSocial()
+		if err != nil {
+			if g.ui.ShowSocialUI && s.ov == nil {
+				s.err = friendlyError(err)
+			}
+			return
+		}
+		g.setSocialOverview(ov)
+	}()
+}
+
+func (g *Game) setSocialOverview(ov *client.SocialOverview) {
+	s := &g.soc
+	if s.polled && s.ov != nil && ov.Pending > s.ov.Pending && !g.ui.ShowSocialUI {
+		g.showToast("Nouvelle invitation dans le menu Social")
+	}
+	s.ov = ov
+	s.polled = true
+	if ov.Guild == nil && (s.guildListAt.IsZero() || time.Since(s.guildListAt) > 30*time.Second) && s.tab == "guild" {
+		g.fetchGuildList()
 	}
 }
 
-func (g *Game) loadLeaderboards() {
-	players, err := g.api.GetLeaderboardPlayers()
-	if err == nil && len(players) > 0 {
-		// Convert LeaderboardEntry to SocialProfile
-		profiles := make([]SocialProfile, len(players))
-		for i, p := range players {
-			profiles[i] = SocialProfile{
-				ID:         p.ID,
-				Name:       p.Name,
-				Reputation: p.Reputation,
-				GuildName:  "", // Leaderboard doesn't include guild name for players
-			}
-		}
-		g.ui.SocialLeaderboardPlayers = profiles
+func (g *Game) socialPending() int {
+	if g.soc.ov == nil {
+		return 0
 	}
+	return g.soc.ov.Pending
+}
 
-	guilds, err := g.api.GetLeaderboardGuilds()
-	if err == nil && len(guilds) > 0 {
-		// Convert LeaderboardEntry to SocialGuildEntry
-		entries := make([]SocialGuildEntry, len(guilds))
-		for i, guild := range guilds {
-			entries[i] = SocialGuildEntry{
-				Name:        guild.Name,
-				MemberCount: guild.Members,
-				Reputation:  guild.Reputation,
-				Rank:        guild.Rank,
-			}
+// openSocialUI : ouvre le menu (appelé par le bouton de la barre du bas).
+func (g *Game) openSocialUI() {
+	s := &g.soc
+	if s.tab == "" {
+		s.tab = "friends"
+		// Une invitation de guilde ou une demande à traiter : on arrive dessus.
+		if ov := s.ov; ov != nil && len(ov.Incoming) == 0 &&
+			(len(ov.GuildInvites) > 0 || (ov.Guild != nil && len(ov.Guild.Requests) > 0)) {
+			s.tab = "guild"
 		}
-		g.ui.SocialLeaderboardGuilds = entries
+	}
+	if s.boardTab == "" {
+		s.boardTab = "players"
+	}
+	s.err, s.info, s.confirm = "", "", ""
+	g.ui.ShowSocialUI = true
+	g.refreshSocial()
+	g.onSocialTab()
+}
+
+func (g *Game) setSocialTab(tab string) {
+	s := &g.soc
+	s.tab = tab
+	s.focus = socFocusNone
+	s.confirm = ""
+	s.err, s.info = "", ""
+	g.onSocialTab()
+}
+
+func (g *Game) onSocialTab() {
+	s := &g.soc
+	switch s.tab {
+	case "board":
+		if time.Since(s.boardAt) > 30*time.Second {
+			g.fetchLeaderboards()
+		}
+	case "guild":
+		if s.ov == nil || s.ov.Guild == nil {
+			g.fetchGuildList()
+		}
 	}
 }
 
+func (g *Game) fetchLeaderboards() {
+	s := &g.soc
+	s.boardAt = time.Now()
+	go func() {
+		if p, err := g.api.GetLeaderboardPlayers(); err == nil {
+			s.players = p
+		}
+		if gl, err := g.api.GetLeaderboardGuilds(); err == nil {
+			s.guilds = gl
+		}
+	}()
+}
+
+func (g *Game) fetchGuildList() {
+	s := &g.soc
+	s.guildListAt = time.Now()
+	go func() {
+		if l, err := g.api.ListGuilds(""); err == nil {
+			s.guildList = l
+		}
+	}()
+}
+
+// socialDo lance une action serveur et applique le menu renvoyé.
+func (g *Game) socialDo(path string, body map[string]interface{}) {
+	s := &g.soc
+	if s.busy {
+		return
+	}
+	s.busy = true
+	s.err, s.info, s.confirm = "", "", ""
+	go func() {
+		defer func() { s.busy = false }()
+		res, err := g.api.SocialAction(path, body)
+		if err != nil {
+			s.err = friendlyError(err)
+			return
+		}
+		s.info = res.Message
+		if res.Overview != nil {
+			g.setSocialOverview(res.Overview)
+		}
+		// Les boutons des résultats de recherche et de la liste des guildes
+		// dépendent de ce qui vient de changer.
+		if len(s.results) > 0 {
+			g.socialSearch()
+		}
+		if res.Overview != nil && res.Overview.Guild == nil {
+			g.fetchGuildList()
+		}
+	}()
+}
+
+func (g *Game) socialSearch() {
+	s := &g.soc
+	q := strings.TrimSpace(s.query)
+	if len([]rune(q)) < 2 {
+		s.err = "Tape au moins 2 lettres du pseudo."
+		return
+	}
+	tab := s.tab
+	go func() {
+		res, err := g.api.SearchPlayers(q)
+		if err != nil {
+			s.err = friendlyError(err)
+			return
+		}
+		s.results = res
+		s.resultsFor = tab
+		if len(res) == 0 {
+			s.info = "Aucun joueur trouvé pour « " + q + " »."
+		}
+	}()
+}
+
+// ---------------------------------------------------------------------------
+// Géométrie (partagée par l'affichage et les clics)
+
+const (
+	socRowHeader = iota
+	socRowText
+	socRowCard
+)
+
+type socBtn struct {
+	r     hudRect
+	label string
+	kind  buttonKind
+	key   string // pour la confirmation (vide = pas de confirmation)
+	act   func()
+}
+
+type socRow struct {
+	kind      int
+	r         hudRect
+	title     string
+	tag       string // petit libellé doré après le titre (rôle, statut)
+	sub       string
+	highlight bool
+	btns      []socBtn
+}
+
+type socLayout struct {
+	win, close hudRect
+	tabs       []hudRect
+	area       hudRect
+	top        []socBtn // boutons fixes au-dessus de la liste
+	field      hudRect  // champ de saisie (recherche ou nom de guilde)
+	fieldID    int
+	header     hudRect // carte « ma guilde »
+	list       hudRect // zone qui défile
+	rows       []socRow
+	contentH   float64
+	subTabs    []hudRect // Classement : Joueurs / Guildes
+}
+
+var socTabs = []struct{ id, label string }{{"friends", "Amis"}, {"guild", "Guilde"}, {"board", "Classement"}}
+
+const (
+	socCardH = 56.0
+	socGap   = 6.0
+	socBtnH  = 34.0
+)
+
+func roleLabel(r string) string {
+	switch r {
+	case "chef":
+		return "Chef"
+	case "officier":
+		return "Officier"
+	}
+	return "Matelot"
+}
+
+// socRowsBuilder empile les lignes de la liste.
+type socRowsBuilder struct {
+	x, w, y0, y float64
+	rows        []socRow
+}
+
+func (b *socRowsBuilder) header(s string) {
+	if len(b.rows) > 0 {
+		b.y += 8
+	}
+	b.rows = append(b.rows, socRow{kind: socRowHeader, r: hudRect{b.x, b.y, b.w, 26}, title: s})
+	b.y += 30
+}
+
+func (b *socRowsBuilder) text(s string) {
+	f := bodyFace(14, false)
+	for _, l := range wrapText(s, f, b.w-16) {
+		b.rows = append(b.rows, socRow{kind: socRowText, r: hudRect{b.x, b.y, b.w, 22}, title: l})
+		b.y += lineH(22)
+	}
+	b.y += 4
+}
+
+// card ajoute une ligne avec ses boutons alignés à droite. Avec below, les
+// boutons passent sous le texte (ligne dépliée).
+func (b *socRowsBuilder) card(title, tag, sub string, highlight, below bool, btns ...socBtn) {
+	h := socCardH
+	if below && len(btns) > 0 {
+		h += socBtnH + 10
+	}
+	r := hudRect{b.x, b.y, b.w, h}
+	f := bodyFace(13, true)
+	if below {
+		bx := r.x + 12
+		for i := range btns {
+			bw := maxF(96, textWidth(btns[i].label, f)+28)
+			btns[i].r = hudRect{bx, r.y + socCardH - 4, bw, socBtnH}
+			bx += bw + 8
+		}
+	} else {
+		bx := r.x + r.w - 10
+		for i := len(btns) - 1; i >= 0; i-- {
+			bw := maxF(96, textWidth(btns[i].label, f)+28)
+			bx -= bw
+			btns[i].r = hudRect{bx, r.y + (socCardH-socBtnH)/2, bw, socBtnH}
+			bx -= 8
+		}
+	}
+	b.rows = append(b.rows, socRow{kind: socRowCard, r: r, title: title, tag: tag, sub: sub, highlight: highlight, btns: btns})
+	b.y += h + socGap
+}
+
+func maxF(a, b float64) float64 {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func playerSub(p client.SocialPlayer) string {
+	s := fmt.Sprintf("Réputation %d", p.Reputation)
+	if p.GuildName != "" {
+		s = p.GuildName + " · " + s
+	}
+	return s
+}
+
+func (g *Game) socialLayout() socLayout {
+	s := &g.soc
+	w := minF(840, float64(g.screenWidth)-32)
+	h := minF(630, float64(g.screenHeight)-32)
+	L := socLayout{win: hudRect{float64(g.screenWidth)/2 - w/2, float64(g.screenHeight)/2 - h/2, w, h}}
+	x, y := L.win.x, L.win.y
+	L.close = hudRect{x + w - 46, y + 11, 32, 32}
+	ty, th := y+64, 36.0
+	tabW := minF(170, (w-40-2*6)/3)
+	for i := range socTabs {
+		L.tabs = append(L.tabs, hudRect{x + 20 + float64(i)*(tabW+6), ty, tabW, th})
+	}
+	L.area = hudRect{x + 20, ty + th + 12, w - 40, y + h - 40 - (ty + th + 12)}
+	a := L.area
+	top := a.y + 12
+	fieldRow := func(id int, btnLabel string, act func(), extra ...socBtn) {
+		// Le bouton principal tout à droite, les autres juste avant lui.
+		bw := 130.0
+		main := socBtn{r: hudRect{a.x + a.w - 12 - bw, top, bw, 38}, label: btnLabel, kind: btnPrimary, act: act}
+		if s.busy {
+			main.kind = btnDisabled
+		}
+		left := main.r.x - 8
+		for i := len(extra) - 1; i >= 0; i-- {
+			extra[i].r = hudRect{left - extra[i].r.w, top, extra[i].r.w, 38}
+			left -= extra[i].r.w + 8
+		}
+		L.top = append(L.top, extra...)
+		L.top = append(L.top, main)
+		L.field = hudRect{a.x + 12, top, left + 8 - 10 - (a.x + 12), 38}
+		L.fieldID = id
+		top += 38 + 12
+	}
+
+	ov := s.ov
+	b := &socRowsBuilder{x: a.x + 10, w: a.w - 26}
+	switch s.tab {
+	case "board":
+		L.subTabs = []hudRect{{a.x + 12, top, 140, 32}, {a.x + 12 + 148, top, 140, 32}}
+		top += 32 + 10
+	case "guild":
+		if ov != nil && ov.Guild != nil {
+			gd := ov.Guild
+			L.header = hudRect{a.x + 12, top, a.w - 24, 70}
+			bx := L.header.x + L.header.w - 10
+			leave := socBtn{r: hudRect{bx - 110, L.header.y + 18, 110, socBtnH}, label: "Quitter", kind: btnDanger, key: "leave",
+				act: func() { g.socialDo("/guild/leave", nil) }}
+			L.top = append(L.top, leave)
+			if gd.MyRole == "chef" {
+				lbl := "Ouvrir à tous"
+				if gd.Open {
+					lbl = "Passer sur demande"
+				}
+				open := !gd.Open
+				L.top = append(L.top, socBtn{r: hudRect{leave.r.x - 8 - 170, leave.r.y, 170, socBtnH}, label: lbl, kind: btnSecondary,
+					act: func() { g.socialDo("/guild/settings", map[string]interface{}{"open": open}) }})
+			}
+			top += 70 + 12
+			if gd.MyRole == "chef" || gd.MyRole == "officier" {
+				fieldRow(socFocusSearch, "Chercher", g.socialSearch)
+			}
+		} else {
+			openLbl := "Mode : sur demande"
+			if s.guildOpen {
+				openLbl = "Mode : ouverte"
+			}
+			toggle := socBtn{r: hudRect{0, 0, 180, 38}, label: openLbl, kind: btnSecondary, act: func() { s.guildOpen = !s.guildOpen }}
+			found := func() {
+				g.socialDo("/guild/create", map[string]interface{}{"name": strings.TrimSpace(s.guildName), "open": s.guildOpen})
+			}
+			fieldRow(socFocusGuildName, "Fonder", found, toggle)
+			if ov != nil && ov.GuildTicket < 1 {
+				L.top[len(L.top)-1].kind = btnDisabled
+			}
+		}
+	default:
+		fieldRow(socFocusSearch, "Chercher", g.socialSearch)
+	}
+	L.list = hudRect{a.x, top, a.w, a.y + a.h - 6 - top}
+	b.y0 = L.list.y + 4 - *s.scrollPtr()
+	b.y = b.y0
+
+	if ov == nil && s.tab != "board" {
+		L.contentH = 0
+		return L
+	}
+	switch s.tab {
+	case "friends":
+		g.socialFriendRows(b)
+	case "guild":
+		if ov.Guild != nil {
+			g.socialGuildRows(b)
+		} else {
+			g.socialNoGuildRows(b)
+		}
+	case "board":
+		g.socialBoardRows(b)
+	}
+	L.rows = b.rows
+	L.contentH = b.y - b.y0 + 8
+	return L
+}
+
+func (g *Game) socialResultsRows(b *socRowsBuilder, guildInvite bool) {
+	s := &g.soc
+	if len(s.results) == 0 || s.resultsFor != s.tab {
+		return
+	}
+	b.header(fmt.Sprintf("Résultats de la recherche (%d)", len(s.results)))
+	for _, p := range s.results {
+		id := p.ID
+		var btn socBtn
+		if guildInvite {
+			switch {
+			case s.ov.Guild != nil && p.GuildID != nil && *p.GuildID == s.ov.Guild.ID:
+				btn = socBtn{label: "Dans la guilde", kind: btnDisabled}
+			case p.GuildID != nil:
+				btn = socBtn{label: "Déjà en guilde", kind: btnDisabled}
+			default:
+				btn = socBtn{label: "Inviter", kind: btnPrimary, act: func() { g.socialDo("/guild/invite", map[string]interface{}{"player_id": id}) }}
+			}
+		} else {
+			switch p.Relation {
+			case "friend":
+				btn = socBtn{label: "Déjà ami", kind: btnDisabled}
+			case "sent":
+				btn = socBtn{label: "Invitation envoyée", kind: btnDisabled}
+			case "received":
+				btn = socBtn{label: "Accepter", kind: btnSuccess, act: func() { g.socialDo("/social/friends/accept", map[string]interface{}{"player_id": id}) }}
+			default:
+				btn = socBtn{label: "Inviter en ami", kind: btnPrimary, act: func() { g.socialDo("/social/friends/add", map[string]interface{}{"player_id": id}) }}
+			}
+		}
+		b.card(p.Username, "", playerSub(p), false, false, btn)
+	}
+}
+
+func (g *Game) socialFriendRows(b *socRowsBuilder) {
+	s := &g.soc
+	ov := s.ov
+	g.socialResultsRows(b, false)
+
+	if len(ov.Incoming) > 0 {
+		b.header(fmt.Sprintf("Invitations reçues (%d)", len(ov.Incoming)))
+		for _, p := range ov.Incoming {
+			id := p.ID
+			b.card(p.Username, "veut devenir ton ami", playerSub(p), true, false,
+				socBtn{label: "Refuser", kind: btnSecondary, act: func() { g.socialDo("/social/friends/decline", map[string]interface{}{"player_id": id}) }},
+				socBtn{label: "Accepter", kind: btnSuccess, act: func() { g.socialDo("/social/friends/accept", map[string]interface{}{"player_id": id}) }})
+		}
+	}
+
+	b.header(fmt.Sprintf("Mes amis (%d / 50)", len(ov.Friends)))
+	if len(ov.Friends) == 0 {
+		b.text("Pas encore d'amis. Cherche un pseudo ci-dessus et envoie une invitation : quand le joueur accepte, vous devenez amis tous les deux.")
+	}
+	for _, p := range ov.Friends {
+		id, name := p.ID, p.Username
+		b.card(p.Username, "", playerSub(p), false, false,
+			socBtn{label: "Écrire", kind: btnSecondary, act: func() { g.openMailUI("prive"); g.mailCompose(name, "") }},
+			socBtn{label: "Retirer", kind: btnDanger, key: "rm-" + id.String(), act: func() { g.socialDo("/social/friends/remove", map[string]interface{}{"player_id": id}) }})
+	}
+
+	if len(ov.Outgoing) > 0 {
+		b.header(fmt.Sprintf("Invitations envoyées (%d)", len(ov.Outgoing)))
+		for _, p := range ov.Outgoing {
+			id := p.ID
+			b.card(p.Username, "en attente", playerSub(p), false, false,
+				socBtn{label: "Annuler", kind: btnSecondary, act: func() { g.socialDo("/social/friends/cancel", map[string]interface{}{"player_id": id}) }})
+		}
+	}
+}
+
+func guildCardSub(c client.SocialGuildCard) string {
+	mode := "Sur demande"
+	if c.Open {
+		mode = "Ouverte à tous"
+	}
+	return fmt.Sprintf("#%d · %d / %d membres · Réputation %d · %s", c.Rank, c.MemberCount, c.MaxMembers, c.Reputation, mode)
+}
+
+func (g *Game) socialNoGuildRows(b *socRowsBuilder) {
+	s := &g.soc
+	ov := s.ov
+	if ov.GuildTicket > 0 {
+		b.text("Fonder une guilde utilise ton ticket de guilde. Il te sera rendu si ta guilde est dissoute un jour. Mode « sur demande » : tu choisis qui entre. Mode « ouverte » : on rejoint sans attendre.")
+	} else {
+		b.text("Tu n'as plus de ticket de guilde pour en fonder une, mais tu peux rejoindre une guilde existante.")
+	}
+
+	if len(ov.GuildInvites) > 0 {
+		b.header(fmt.Sprintf("Invitations reçues (%d)", len(ov.GuildInvites)))
+		for _, c := range ov.GuildInvites {
+			id := c.ID
+			tag := ""
+			if c.By != "" {
+				tag = "invité par " + c.By
+			}
+			b.card(c.Name, tag, guildCardSub(c), true, false,
+				socBtn{label: "Refuser", kind: btnSecondary, act: func() { g.socialDo("/guild/dismiss", map[string]interface{}{"guild_id": id}) }},
+				socBtn{label: "Rejoindre", kind: btnSuccess, act: func() { g.socialDo("/guild/join", map[string]interface{}{"guild_id": id}) }})
+		}
+	}
+	if len(ov.GuildRequests) > 0 {
+		b.header(fmt.Sprintf("Mes demandes en attente (%d)", len(ov.GuildRequests)))
+		for _, c := range ov.GuildRequests {
+			id := c.ID
+			b.card(c.Name, "en attente", guildCardSub(c), false, false,
+				socBtn{label: "Retirer", kind: btnSecondary, act: func() { g.socialDo("/guild/dismiss", map[string]interface{}{"guild_id": id}) }})
+		}
+	}
+
+	b.header("Trouver une guilde")
+	if len(s.guildList) == 0 {
+		b.text("Aucune guilde pour l'instant. Fonde la première !")
+	}
+	for _, c := range s.guildList {
+		id := c.ID
+		var btn socBtn
+		switch {
+		case c.Status == "invited":
+			btn = socBtn{label: "Rejoindre", kind: btnSuccess, act: func() { g.socialDo("/guild/join", map[string]interface{}{"guild_id": id}) }}
+		case c.Status == "requested":
+			btn = socBtn{label: "Demande envoyée", kind: btnDisabled}
+		case c.MemberCount >= c.MaxMembers:
+			btn = socBtn{label: "Complète", kind: btnDisabled}
+		case c.Open:
+			btn = socBtn{label: "Rejoindre", kind: btnPrimary, act: func() { g.socialDo("/guild/join", map[string]interface{}{"guild_id": id}) }}
+		default:
+			btn = socBtn{label: "Demander à entrer", kind: btnPrimary, act: func() { g.socialDo("/guild/join", map[string]interface{}{"guild_id": id}) }}
+		}
+		b.card(c.Name, "", guildCardSub(c), false, false, btn)
+	}
+}
+
+func (g *Game) socialGuildRows(b *socRowsBuilder) {
+	s := &g.soc
+	gd := s.ov.Guild
+	manager := gd.MyRole == "chef" || gd.MyRole == "officier"
+	if manager {
+		g.socialResultsRows(b, true)
+		if len(gd.Requests) > 0 {
+			b.header(fmt.Sprintf("Demandes à traiter (%d)", len(gd.Requests)))
+			for _, p := range gd.Requests {
+				id := p.ID
+				b.card(p.Username, "veut rejoindre la guilde", playerSub(p), true, false,
+					socBtn{label: "Refuser", kind: btnSecondary, act: func() { g.socialDo("/guild/requests/decline", map[string]interface{}{"player_id": id}) }},
+					socBtn{label: "Accepter", kind: btnSuccess, act: func() { g.socialDo("/guild/requests/accept", map[string]interface{}{"player_id": id}) }})
+			}
+		}
+	}
+
+	b.header(fmt.Sprintf("Équipage (%d / %d)", gd.MemberCount, gd.MaxMembers))
+	me := g.player.ID
+	for _, p := range gd.Members {
+		id, name, role := p.ID, p.Username, p.Role
+		sub := fmt.Sprintf("Réputation %d", p.Reputation)
+		if !p.Since.IsZero() {
+			sub += " · à bord depuis le " + p.Since.Local().Format("02/01")
+		}
+		if id == me {
+			b.card(name+" (toi)", roleLabel(role), sub, false, false)
+			continue
+		}
+		var actions []socBtn
+		write := socBtn{label: "Écrire", kind: btnSecondary, act: func() { g.openMailUI("prive"); g.mailCompose(name, "") }}
+		kick := socBtn{label: "Exclure", kind: btnDanger, key: "kick-" + id.String(), act: func() { g.socialDo("/guild/kick", map[string]interface{}{"player_id": id}) }}
+		setRole := func(r string) func() {
+			return func() { g.socialDo("/guild/role", map[string]interface{}{"player_id": id, "role": r}) }
+		}
+		switch {
+		case gd.MyRole == "chef" && role == "officier":
+			actions = []socBtn{write, {label: "Rendre matelot", kind: btnSecondary, act: setRole("matelot")},
+				{label: "Passer la barre", kind: btnPrimary, key: "chef-" + id.String(), act: setRole("chef")}, kick}
+		case gd.MyRole == "chef":
+			actions = []socBtn{write, {label: "Nommer officier", kind: btnPrimary, act: setRole("officier")},
+				{label: "Passer la barre", kind: btnSecondary, key: "chef-" + id.String(), act: setRole("chef")}, kick}
+		case gd.MyRole == "officier" && role == "matelot":
+			actions = []socBtn{write, kick}
+		default:
+			actions = []socBtn{write}
+		}
+		if len(actions) == 1 {
+			b.card(name, roleLabel(role), sub, false, false, actions...)
+			continue
+		}
+		if s.expanded == id {
+			fold := socBtn{label: "Fermer", kind: btnSecondary, act: func() { s.expanded = uuid.Nil }}
+			b.card(name, roleLabel(role), sub, true, true, append(actions, fold)...)
+		} else {
+			b.card(name, roleLabel(role), sub, false, false,
+				socBtn{label: "Gérer", kind: btnSecondary, act: func() { s.expanded = id; s.confirm = "" }})
+		}
+	}
+
+	if manager && len(gd.Invited) > 0 {
+		b.header(fmt.Sprintf("Invitations envoyées (%d)", len(gd.Invited)))
+		for _, p := range gd.Invited {
+			id := p.ID
+			b.card(p.Username, "en attente", playerSub(p), false, false,
+				socBtn{label: "Annuler", kind: btnSecondary, act: func() { g.socialDo("/guild/requests/decline", map[string]interface{}{"player_id": id}) }})
+		}
+	}
+	if !manager {
+		b.text("Le chef et les officiers recrutent : demande-leur d'inviter tes amis !")
+	}
+}
+
+func (g *Game) socialBoardRows(b *socRowsBuilder) {
+	s := &g.soc
+	myGuild := ""
+	if s.ov != nil && s.ov.Guild != nil {
+		myGuild = s.ov.Guild.Name
+	}
+	if s.boardTab == "guilds" {
+		if len(s.guilds) == 0 {
+			b.text("Aucune guilde classée pour l'instant.")
+		}
+		for _, e := range s.guilds {
+			b.card(fmt.Sprintf("#%d  %s", e.Rank, e.Name), "", fmt.Sprintf("%d membres · Réputation %d", e.Members, e.Reputation), e.Name == myGuild, false)
+		}
+		return
+	}
+	if len(s.players) == 0 {
+		b.text("Chargement du classement…")
+	}
+	for _, e := range s.players {
+		b.card(fmt.Sprintf("#%d  %s", e.Rank, e.Name), "", fmt.Sprintf("Réputation %d", e.Reputation), g.player != nil && e.ID == g.player.ID, false)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Clics et clavier
+
+func (g *Game) socialField() (*string, int) {
+	s := &g.soc
+	switch s.focus {
+	case socFocusSearch:
+		return &s.query, 20
+	case socFocusGuildName:
+		return &s.guildName, 24
+	}
+	return nil, 0
+}
+
+// UpdateSocialUI : clics dans le menu Social. Renvoie true si l'entrée a été utilisée.
 func (g *Game) UpdateSocialUI() bool {
 	if !g.ui.ShowSocialUI {
 		return false
 	}
-
-	mx, my := cursorPosition()
-	cx, cy := float64(mx), float64(my)
-	w, h := float64(g.screenWidth), float64(g.screenHeight)
-
-	panelW, panelH := 720.0, 520.0
-	panelX, panelY := (w-panelW)/2, (h-panelH)/2
-
-	// Close on ESC
+	s := &g.soc
+	if p, n := g.socialField(); p != nil {
+		typeInto(p, n)
+		if isKeyJustPressed(ebiten.KeyEnter) {
+			if s.focus == socFocusSearch {
+				g.socialSearch()
+			} else {
+				L := g.socialLayout()
+				if len(L.top) > 0 && L.top[len(L.top)-1].kind != btnDisabled {
+					L.top[len(L.top)-1].act()
+				}
+			}
+		}
+	}
 	if isKeyJustPressed(ebiten.KeyEscape) {
-		g.ui.ShowSocialUI = false
-		g.ui.SocialSearchFocus = false
-		g.ui.SocialGuildNameFocus = false
+		switch {
+		case s.focus != socFocusNone:
+			s.focus = socFocusNone
+		case len(s.results) > 0:
+			s.results = nil
+		default:
+			g.ui.ShowSocialUI = false
+		}
 		return true
 	}
-
-	// Handle clicks
-	if isMouseJustPressed(ebiten.MouseButtonLeft) {
-		// Close button
-		if pointInRect(cx, cy, panelX+panelW-40, panelY+10, 30, 30) {
-			g.ui.ShowSocialUI = false
-			g.ui.SocialSearchFocus = false
-			g.ui.SocialGuildNameFocus = false
+	if !isMouseJustPressed(ebiten.MouseButtonLeft) {
+		return true
+	}
+	L := g.socialLayout()
+	mx, my := cursorPositionF()
+	if L.close.has(mx, my) || !L.win.has(mx, my) {
+		g.ui.ShowSocialUI = false
+		s.focus = socFocusNone
+		return true
+	}
+	for i, r := range L.tabs {
+		if r.has(mx, my) {
+			g.setSocialTab(socTabs[i].id)
 			return true
 		}
-
-		// Tabs
-		tabW, tabH := 120.0, 32.0
-		tabX := panelX + 20
-		tabY := panelY + 14
-		if pointInRect(cx, cy, tabX, tabY, tabW, tabH) {
-			g.ui.SocialActiveTab = "friends"
-		} else if pointInRect(cx, cy, tabX+tabW+10, tabY, tabW, tabH) {
-			g.ui.SocialActiveTab = "guild"
-		} else if pointInRect(cx, cy, tabX+2*(tabW+10), tabY, tabW, tabH) {
-			g.ui.SocialActiveTab = "leaderboard"
+	}
+	if L.fieldID != socFocusNone && L.field.has(mx, my) {
+		s.focus = L.fieldID
+		return true
+	}
+	s.focus = socFocusNone
+	for i, r := range L.subTabs {
+		if r.has(mx, my) {
+			s.boardTab = []string{"players", "guilds"}[i]
+			s.scrollBoard = 0
+			return true
 		}
-
-		// Content-specific clicks
-		switch g.ui.SocialActiveTab {
-		case "friends":
-			searchX, searchY := panelX+20, panelY+70
-			searchW, searchH := panelW-200, 32.0
-			if pointInRect(cx, cy, searchX, searchY, searchW, searchH) {
-				g.ui.SocialSearchFocus = true
-				g.ui.SocialGuildNameFocus = false
-			} else {
-				g.ui.SocialSearchFocus = false
-			}
-
-			// Search button
-			btnX := searchX + searchW + 10
-			btnY := searchY
-			if pointInRect(cx, cy, btnX, btnY, 120, searchH) {
-				g.runSocialSearch()
-			}
-
-			// Results
-			rowX := searchX
-			rowY := searchY + 50
-			rowW := panelW - 40
-			rowH := 30.0
-			ay, ah := socialSearchArea(panelY)
-			for i, entry := range g.ui.SocialSearchResult {
-				y := rowY + float64(i)*(rowH+6) - socialScroll.search
-				if cy >= ay && cy <= ay+ah && pointInRect(cx, cy, rowX, y, rowW, rowH) {
-					g.addFriend(entry)
-					break
-				}
-			}
-
-			// Friend list remove buttons
-			friendListX := rowX
-			friendListY := rowY + 170
-			entryW := rowW - 100.0
-			fy, fh := socialFriendsArea(panelY)
-			for i, friend := range g.ui.SocialFriends {
-				y := friendListY + float64(i)*(rowH+4) - socialScroll.friends
-				removeX := friendListX + entryW + 4
-				if cy >= fy && cy <= fy+fh && pointInRect(cx, cy, removeX, y, 80, rowH) {
-					g.removeFriend(friend.ID)
-					break
-				}
-			}
-		case "guild":
-			if !g.ui.SocialGuildHasTicket {
-				g.ui.SocialGuildInfo = "Ticket manquant"
-			}
-			nameX, nameY := panelX+20, panelY+86
-			nameW, nameH := panelW-200, 32.0
-			if !g.ui.SocialGuildNameFocus && pointInRect(cx, cy, nameX, nameY, nameW, nameH) {
-				g.ui.SocialGuildNameFocus = true
-				g.ui.SocialSearchFocus = false
-			} else if g.ui.SocialGuildNameFocus && !pointInRect(cx, cy, nameX, nameY, nameW, nameH) {
-				g.ui.SocialGuildNameFocus = false
-			}
-			btnX := nameX + nameW + 10
-			btnY := nameY
-			if g.ui.SocialGuildHasTicket && pointInRect(cx, cy, btnX, btnY, 120, nameH) && !g.ui.SocialGuildBusy {
-				g.createGuildFromInput()
-			}
-
-			// Leave Guild button (only when in guild)
-			if g.ui.SocialGuildName != "" {
-				leaveX := panelX + 20
-				leaveY := panelY + 170
-				if pointInRect(cx, cy, leaveX, leaveY, 120, 32) {
-					g.leaveGuild()
-				}
-			}
-		case "leaderboard":
-			subTabX := panelX + 20
-			subTabY := panelY + 62
-			if pointInRect(cx, cy, subTabX, subTabY, 140, 30) {
-				g.ui.SocialLeaderboardTab = "players"
-			} else if pointInRect(cx, cy, subTabX+150, subTabY, 140, 30) {
-				g.ui.SocialLeaderboardTab = "guilds"
+	}
+	if g.socialPress(L.top, mx, my) {
+		return true
+	}
+	if L.list.has(mx, my) {
+		for _, row := range L.rows {
+			if g.socialPress(row.btns, mx, my) {
+				return true
 			}
 		}
 	}
-
-	// Text input handling
-	for _, r := range ebiten.AppendInputChars(nil) {
-		if g.ui.SocialSearchFocus {
-			g.ui.SocialSearchQuery += string(r)
-		} else if g.ui.SocialGuildNameFocus {
-			g.ui.SocialGuildNameInput += string(r)
-		}
-	}
-
-	if isKeyJustPressed(ebiten.KeyBackspace) {
-		if g.ui.SocialSearchFocus && len(g.ui.SocialSearchQuery) > 0 {
-			_, size := utf8.DecodeLastRuneInString(g.ui.SocialSearchQuery)
-			g.ui.SocialSearchQuery = g.ui.SocialSearchQuery[:len(g.ui.SocialSearchQuery)-size]
-		}
-		if g.ui.SocialGuildNameFocus && len(g.ui.SocialGuildNameInput) > 0 {
-			_, size := utf8.DecodeLastRuneInString(g.ui.SocialGuildNameInput)
-			g.ui.SocialGuildNameInput = g.ui.SocialGuildNameInput[:len(g.ui.SocialGuildNameInput)-size]
-		}
-	}
-
-	if isKeyJustPressed(ebiten.KeyEnter) {
-		switch g.ui.SocialActiveTab {
-		case "friends":
-			if g.ui.SocialSearchFocus {
-				g.runSocialSearch()
-			}
-		case "guild":
-			if g.ui.SocialGuildNameFocus && !g.ui.SocialGuildHasTicket {
-				g.ui.SocialGuildError = "Ticket requis"
-			} else if g.ui.SocialGuildNameFocus {
-				g.createGuildFromInput()
-			}
-		}
-	}
-
+	s.confirm = ""
 	return true
 }
 
-func (g *Game) runSocialSearch() {
-	q := strings.TrimSpace(g.ui.SocialSearchQuery)
-	if q == "" {
-		g.ui.SocialSearchResult = []SocialProfile{}
-		g.ui.SocialStatus = "Entrez un nom pour rechercher"
-		return
-	}
-
-	// Call API
-	results, err := g.api.SearchFriends(q)
-	if err != nil {
-		g.ui.SocialStatus = "Erreur : " + friendlyError(err)
-		return
-	}
-
-	// Convert APIClient.PlayerSummary to SocialProfile
-	searchResults := make([]SocialProfile, 0, len(results))
-	for _, p := range results {
-		searchResults = append(searchResults, SocialProfile{
-			ID:   p.ID,
-			Name: p.Username,
-		})
-	}
-
-	if len(searchResults) == 0 {
-		g.ui.SocialStatus = "Aucun résultat"
-	} else {
-		g.ui.SocialStatus = fmt.Sprintf("%d résultat(s)", len(searchResults))
-	}
-	g.ui.SocialSearchResult = searchResults
-}
-
-func (g *Game) addFriend(p SocialProfile) {
-	// Check if already friended locally
-	for _, f := range g.ui.SocialFriends {
-		if f.ID == p.ID {
-			g.ui.SocialInfo = fmt.Sprintf("%s est déjà dans la liste", p.Name)
-			return
+// socialPress : clic sur un des boutons. Un bouton avec une clé demande une
+// confirmation (second clic).
+func (g *Game) socialPress(btns []socBtn, mx, my float64) bool {
+	s := &g.soc
+	for _, b := range btns {
+		if !b.r.has(mx, my) {
+			continue
 		}
+		if b.kind == btnDisabled || b.act == nil {
+			return true
+		}
+		if b.key != "" && s.confirm != b.key {
+			s.confirm = b.key
+			return true
+		}
+		s.confirm = ""
+		b.act()
+		return true
 	}
-
-	// Call API
-	err := g.api.AddFriend(p.ID)
-	if err != nil {
-		g.ui.SocialInfo = "Erreur : " + friendlyError(err)
-		return
-	}
-
-	g.ui.SocialFriends = append(g.ui.SocialFriends, p)
-	g.ui.SocialInfo = fmt.Sprintf("%s ajouté(e) aux amis", p.Name)
-	g.persistSocialState()
+	return false
 }
 
-func (g *Game) createGuildFromInput() {
-	name := strings.TrimSpace(g.ui.SocialGuildNameInput)
-	if name == "" {
-		g.ui.SocialGuildError = "Nom de guilde requis"
-		return
-	}
-
-	// Call API
-	guildInfo, err := g.api.CreateGuild(name)
-	if err != nil {
-		g.ui.SocialGuildError = "Erreur : " + friendlyError(err)
-		return
-	}
-
-	g.ui.SocialGuildError = ""
-	g.ui.SocialGuildInfo = "Guilde créée!"
-	g.ui.SocialGuildNameInput = ""
-	g.ui.SocialGuildName = guildInfo.Name
-	g.ui.SocialGuildID = guildInfo.ID
-
-	// Convert members
-	memberProfiles := make([]SocialProfile, 0, len(guildInfo.Members))
-	for _, m := range guildInfo.Members {
-		memberProfiles = append(memberProfiles, SocialProfile{
-			ID:   m.ID,
-			Name: m.Username,
-		})
-	}
-
-	g.ui.SocialGuildMembers = memberProfiles
-	g.ui.SocialGuildHasTicket = false
-	g.ui.SocialGuildMemberCount = guildInfo.MemberCount
-	g.persistSocialState()
-}
+// ---------------------------------------------------------------------------
+// Affichage
 
 func (g *Game) DrawSocialUI(screen *ebiten.Image) {
 	if !g.ui.ShowSocialUI {
 		return
 	}
+	s := &g.soc
+	L := g.socialLayout()
+	drawDimBackground(screen, 150)
+	drawWindowFrame(screen, L.win.x, L.win.y, L.win.w, L.win.h, "Social")
+	drawCloseButton(screen, L.close.x+16, L.close.y+16, 16)
 
-	w, h := float64(g.screenWidth), float64(g.screenHeight)
-	panelW, panelH := 720.0, 520.0
-	panelX, panelY := (w-panelW)/2, (h-panelH)/2
-
-	// Overlay
-	uiFillRect(screen, 0, 0, float32(w), float32(h), alpha(10, 10, 20, 180), vecAA)
-
-	// Panel
-	scrollBlocker(panelX, panelY, panelW, panelH)
-	draw9Slice(screen, g, panelX, panelY, panelW, panelH, 16)
-
-	// Header and tabs
-	tabW, tabH := 120.0, 32.0
-	tabX := panelX + 20
-	tabY := panelY + 14
-	g.drawSocialTab(screen, tabX, tabY, tabW, tabH, "Amis", g.ui.SocialActiveTab == "friends")
-	g.drawSocialTab(screen, tabX+tabW+10, tabY, tabW, tabH, "Guilde", g.ui.SocialActiveTab == "guild")
-	g.drawSocialTab(screen, tabX+2*(tabW+10), tabY, tabW, tabH, "Classement", g.ui.SocialActiveTab == "leaderboard")
-
-	// Close button
-	closeX, closeY := panelX+panelW-40, panelY+10
-	drawCloseButton(screen, float64(closeX)+float64(30)/2, float64(closeY)+float64(30)/2, 15)
-
-	switch g.ui.SocialActiveTab {
-	case "guild":
-		g.drawGuildTab(screen, panelX, panelY, panelW)
-	case "leaderboard":
-		g.drawLeaderboardTab(screen, panelX, panelY, panelW)
-	default:
-		g.drawFriendsTab(screen, panelX, panelY, panelW)
+	ov := s.ov
+	for i, t := range socTabs {
+		r := L.tabs[i]
+		drawTab(screen, r.x, r.y, r.w, r.h, t.label, s.tab == t.id)
+		if ov != nil {
+			n := 0
+			switch t.id {
+			case "friends":
+				n = len(ov.Incoming)
+			case "guild":
+				n = len(ov.GuildInvites)
+				if ov.Guild != nil {
+					n = len(ov.Guild.Requests)
+				}
+			}
+			drawBadge(screen, r.x+r.w-4, r.y+2, n)
+		}
 	}
-}
+	a := L.area
+	drawInset(screen, a.x, a.y, a.w, a.h)
 
-// Défilement des listes de la fenêtre Social (ui_scroll.go).
-var socialScroll struct{ search, friends, guild, board float64 }
-
-const socialPanelH = 520.0
-
-// socialSearchArea / socialFriendsArea : zones des listes de l'onglet Amis.
-func socialSearchArea(panelY float64) (y, h float64) { return panelY + 120, 132 }
-func socialFriendsArea(panelY float64) (y, h float64) {
-	return panelY + 290, panelY + socialPanelH - 14 - (panelY + 290)
-}
-
-func (g *Game) drawSocialTab(screen *ebiten.Image, x, y, w, h float64, label string, active bool) {
-	drawTab(screen, x, y, w, h, label, active)
-}
-
-func (g *Game) drawFriendsTab(screen *ebiten.Image, panelX, panelY, panelW float64) {
-
-	searchX, searchY := panelX+20, panelY+70
-	searchW, searchH := panelW-200, 32.0
-	registerTextField(textField{id: "social-search", x: searchX, y: searchY, w: searchW, h: searchH,
-		value: &g.ui.SocialSearchQuery, focused: g.ui.SocialSearchFocus, label: "Chercher un joueur"})
-	drawInputField(screen, searchX, searchY, searchW, searchH, g.ui.SocialSearchQuery, "Pseudo d'un joueur", g.ui.SocialSearchFocus)
-
-	btnX := searchX + searchW + 10
-	btnY := searchY
-	drawButton(screen, btnX, btnY, 120, searchH, "Rechercher", btnPrimary)
-
-	statusY := searchY + searchH + 6
-	if g.ui.SocialStatus != "" {
-		uiPrint(screen, g.ui.SocialStatus, int(searchX), int(statusY))
-	}
-	if g.ui.SocialInfo != "" {
-		uiPrint(screen, g.ui.SocialInfo, int(searchX)+200, int(statusY))
+	// Champ de saisie.
+	if L.fieldID != socFocusNone {
+		f := L.field
+		val, ph, label := &s.query, "Pseudo d'un joueur", "Chercher un joueur"
+		if L.fieldID == socFocusGuildName {
+			val, ph, label = &s.guildName, "Nom de ta future guilde", "Nom de la guilde"
+		} else if s.tab == "guild" {
+			ph = "Pseudo du joueur à inviter"
+		}
+		focused := s.focus == L.fieldID
+		registerTextField(textField{id: "social-field", x: f.x, y: f.y, w: f.w, h: f.h, value: val, focused: focused, label: label})
+		drawInputField(screen, f.x, f.y, f.w, f.h, *val, ph, focused)
 	}
 
-	// Results
-	rowX := searchX
-	rowY := searchY + 50
-	rowW := panelW - 40
-	rowH := 30.0
-	if len(g.ui.SocialSearchResult) > 0 {
-		drawText(screen, "Clique sur un joueur pour l'ajouter en ami", bodyFace(12, true), rowX, rowY-20, themeMuted, alignLeft)
+	// Carte « ma guilde ».
+	if ov != nil && ov.Guild != nil && s.tab == "guild" {
+		gd := ov.Guild
+		h := L.header
+		drawCard(screen, h.x, h.y, h.w, h.h, true)
+		drawText(screen, gd.Name, titleFace(24), h.x+14, h.y+8, themeGold, alignLeft)
+		mode := "sur demande"
+		if gd.Open {
+			mode = "ouverte à tous"
+		}
+		rank := "pas encore classée"
+		if gd.Rank > 0 {
+			rank = fmt.Sprintf("rang #%d", gd.Rank)
+		}
+		line := fmt.Sprintf("Tu es %s · %d / %d membres · Réputation %d · %s · %s",
+			strings.ToLower(roleLabel(gd.MyRole)), gd.MemberCount, gd.MaxMembers, gd.Reputation, rank, mode)
+		maxW := h.w - 28
+		if len(L.top) > 0 {
+			maxW = L.top[len(L.top)-1].r.x - h.x - 24
+		}
+		f := bodyFace(13, false)
+		drawText(screen, ellipsize(line, f, maxW), f, h.x+14, h.y+44, themeText, alignLeft)
 	}
-	{
-		ay, ah := socialSearchArea(panelY)
-		scrollRegion(screen, &socialScroll.search, rowX, ay, rowW, ah, float64(len(g.ui.SocialSearchResult))*(rowH+6))
-		view := clipTo(screen, rowX, ay, rowW, ah)
-		for i, entry := range g.ui.SocialSearchResult {
-			y := rowY + float64(i)*(rowH+6) - socialScroll.search
-			if y+rowH < ay || y > ay+ah {
+
+	for i, r := range L.subTabs {
+		lbl := []string{"Joueurs", "Guildes"}[i]
+		drawTab(screen, r.x, r.y, r.w, r.h, lbl, s.boardTab == []string{"players", "guilds"}[i])
+	}
+	for _, b := range L.top {
+		g.drawSocialBtn(screen, b)
+	}
+
+	// Liste.
+	list := L.list
+	if ov == nil && s.tab != "board" {
+		msg := "Ouverture du menu Social…"
+		if s.err != "" {
+			msg = s.err
+		}
+		drawText(screen, msg, bodyFace(15, false), a.x+a.w/2, list.y+30, themeMuted, alignCenter)
+	} else {
+		view := clipTo(screen, list.x, list.y, list.w, list.h)
+		for _, row := range L.rows {
+			if row.r.y+row.r.h < list.y || row.r.y > list.y+list.h {
 				continue
 			}
-			line := fmt.Sprintf("%s  ·  Réputation %d  ·  Guilde %s", entry.Name, entry.Reputation, entry.GuildName)
-			drawCard(view, rowX, y, rowW-12, rowH, false)
-			drawLabel(view, line, rowX+10, y+8, 13, false, themeText)
+			g.drawSocialRow(view, row)
 		}
+		scrollRegion(screen, s.scrollPtr(), list.x, list.y, list.w, list.h, L.contentH)
 	}
 
-	// Friend list
-	listX := rowX
-	listY := rowY + 170
-	uiSubtitle(screen, "Mes amis", int(listX), int(listY)-30)
-	if len(g.ui.SocialFriends) == 0 {
-		drawText(screen, "Pas encore d'amis. Cherche un pseudo ci-dessus !", bodyFace(14, false), listX, listY+4, themeMuted, alignLeft)
+	// Pied : erreur, info ou aide.
+	foot, clr, bold := "", color.Color(themeMuted), false
+	switch {
+	case s.err != "":
+		foot, clr, bold = s.err, themeOrange, true
+	case s.busy:
+		foot = "Envoi au serveur…"
+	case s.confirm != "":
+		foot, clr, bold = "Touche encore le bouton pour confirmer.", themeOrange, true
+	case s.info != "":
+		foot, clr = s.info, themeGreen
+	case s.tab == "friends":
+		foot = "Tes amis et ta guilde sont tes alliés."
+	case s.tab == "guild" && ov != nil && ov.Guild == nil:
+		foot = "Une guilde compte 15 membres au plus."
+	case s.tab == "guild":
+		foot = "On n'attaque pas un membre de sa guilde."
+	}
+	f := bodyFace(13, bold)
+	drawText(screen, ellipsize(foot, f, L.area.w), f, L.win.x+L.win.w/2, L.win.y+L.win.h-30, clr, alignCenter)
+}
+
+func (g *Game) drawSocialBtn(screen *ebiten.Image, b socBtn) {
+	label, kind := b.label, b.kind
+	if b.key != "" && g.soc.confirm == b.key {
+		label, kind = "Confirmer ?", btnDanger
+	}
+	if g.soc.busy && kind != btnDisabled && b.act != nil {
+		kind = btnDisabled
+	}
+	drawButton(screen, b.r.x, b.r.y, b.r.w, b.r.h, label, kind)
+}
+
+func (g *Game) drawSocialRow(screen *ebiten.Image, row socRow) {
+	r := row.r
+	switch row.kind {
+	case socRowHeader:
+		drawText(screen, row.title, bodyFace(15, true), r.x+4, r.y+4, themeGold, alignLeft)
+		return
+	case socRowText:
+		drawText(screen, row.title, bodyFace(14, false), r.x+8, r.y+2, themeMuted, alignLeft)
 		return
 	}
-	fy, fh := socialFriendsArea(panelY)
-	scrollRegion(screen, &socialScroll.friends, listX, fy, rowW, fh, float64(len(g.ui.SocialFriends))*(rowH+4))
-	full := screen
-	for i, entry := range g.ui.SocialFriends {
-		y := listY + float64(i)*(rowH+4) - socialScroll.friends
-		if y+rowH < fy || y > fy+fh {
-			continue
-		}
-		screen := clipTo(full, listX, fy, rowW, fh)
-		entryW := rowW - 100.0
-		line := fmt.Sprintf("%s  ·  Réputation %d  ·  Guilde %s", entry.Name, entry.Reputation, entry.GuildName)
-		drawCard(screen, listX, y, entryW, rowH, false)
-		drawLabel(screen, line, listX+10, y+8, 13, false, themeText)
-
-		// Remove button
-		removeX := listX + entryW + 4
-		removeY := y
-		removeW := 80.0
-		drawButton(screen, removeX, removeY, removeW, rowH, "Retirer", btnDanger)
+	drawCard(screen, r.x, r.y, r.w, r.h, row.highlight)
+	textW := r.w - 24
+	if len(row.btns) > 0 && row.btns[0].r.y < r.y+socCardH-6 {
+		textW = row.btns[0].r.x - r.x - 20
 	}
-}
-
-func (g *Game) drawGuildTab(screen *ebiten.Image, panelX, panelY, panelW float64) {
-	if g.ui.SocialGuildName == "" {
-		drawText(screen, "Tu n'as pas encore de guilde. Fondes-en une :", bodyFace(14, false), panelX+20, panelY+62, themeText, alignLeft)
-		nameX, nameY := panelX+20, panelY+86
-		nameW, nameH := panelW-200, 32.0
-		registerTextField(textField{id: "guild-name", x: nameX, y: nameY, w: nameW, h: nameH,
-			value: &g.ui.SocialGuildNameInput, focused: g.ui.SocialGuildNameFocus, label: "Nom de guilde"})
-		drawInputField(screen, nameX, nameY, nameW, nameH, g.ui.SocialGuildNameInput, "Nom de la guilde", g.ui.SocialGuildNameFocus)
-
-		btnX := nameX + nameW + 10
-		btnY := nameY
-		kind, label := btnPrimary, "Fonder"
-		if !g.ui.SocialGuildHasTicket {
-			kind, label = btnDisabled, "Ticket requis"
-		}
-		drawButton(screen, btnX, btnY, 120, nameH, label, kind)
-
-		infoY := nameY + nameH + 10
-		if g.ui.SocialGuildError != "" {
-			uiPrint(screen, g.ui.SocialGuildError, int(nameX), int(infoY))
-		} else if g.ui.SocialGuildInfo != "" {
-			uiPrint(screen, g.ui.SocialGuildInfo, int(nameX), int(infoY))
-		} else if g.ui.SocialGuildHasTicket {
-			drawText(screen, "Tu as un ticket de guilde : fonder une guilde le consomme.", bodyFace(13, false), nameX, infoY, themeMuted, alignLeft)
-		}
-		return
-	}
-
-	// Guild summary
-	infoY := panelY + 90
-	drawText(screen, g.ui.SocialGuildName, titleFace(28), panelX+20, infoY-30, themeGold, alignLeft)
-	drawText(screen, fmt.Sprintf("Membres %d / 15 · Réputation %d · Rang #%d", len(g.ui.SocialGuildMembers), g.ui.SocialGuildReputation, g.ui.SocialGuildRank), bodyFace(14, false), panelX+20, infoY+10, themeText, alignLeft)
-
-	// Leave Guild button
-	leaveX := panelX + 20
-	leaveY := infoY + 80
-	drawButton(screen, leaveX, leaveY, 120, 32, "Quitter", btnDanger)
-
-	listY := leaveY + 40
-	uiSubtitle(screen, "Membres", int(panelX)+20, int(listY)-22)
-	rowH := 28.0
-	rowW := panelW - 40
-	listH := panelY + socialPanelH - 14 - listY
-	scrollRegion(screen, &socialScroll.guild, panelX+20, listY, rowW, listH, float64(len(g.ui.SocialGuildMembers))*(rowH+4))
-	full := screen
-	rowW -= 12
-	for i, m := range g.ui.SocialGuildMembers {
-		y := listY + float64(i)*(rowH+4) - socialScroll.guild
-		if y+rowH < listY || y > listY+listH {
-			continue
-		}
-		screen := clipTo(full, panelX+20, listY, rowW+12, listH)
-		drawCard(screen, panelX+20, y, rowW, rowH, false)
-		drawText(screen, m.Name, bodyFace(14, true), panelX+32, y+5, themeText, alignLeft)
-		drawText(screen, fmt.Sprintf("Réputation %d", m.Reputation), bodyFace(13, false), panelX+20+rowW-12, y+6, themeMuted, alignRight)
-	}
-}
-
-func (g *Game) drawLeaderboardTab(screen *ebiten.Image, panelX, panelY, panelW float64) {
-	subTabX := panelX + 20
-	subTabY := panelY + 62
-	g.drawSocialTab(screen, subTabX, subTabY, 140, 30, "Joueurs", g.ui.SocialLeaderboardTab == "players")
-	g.drawSocialTab(screen, subTabX+150, subTabY, 140, 30, "Guildes", g.ui.SocialLeaderboardTab == "guilds")
-
-	listY := subTabY + 50
-	rowH := 30.0
-	rowW := panelW - 40
-	listH := panelY + socialPanelH - 14 - listY
-	n := len(g.ui.SocialLeaderboardPlayers)
-	if g.ui.SocialLeaderboardTab == "guilds" {
-		n = len(g.ui.SocialLeaderboardGuilds)
-	}
-	scrollRegion(screen, &socialScroll.board, panelX+20, listY, rowW, listH, float64(n)*(rowH+4))
-	full := screen
-	screen = clipTo(full, panelX+20, listY, rowW, listH)
-	listY -= socialScroll.board
-	rowW -= 12
-
-	switch g.ui.SocialLeaderboardTab {
-	case "guilds":
-		for i, gentry := range g.ui.SocialLeaderboardGuilds {
-			y := listY + float64(i)*(rowH+4)
-			drawLeaderRow(screen, panelX+20, y, rowW, rowH, gentry.Rank, gentry.Name, fmt.Sprintf("%d membres · Réputation %d", gentry.MemberCount, gentry.Reputation))
-		}
-	default:
-		for i, p := range g.ui.SocialLeaderboardPlayers {
-			y := listY + float64(i)*(rowH+4)
-			detail := fmt.Sprintf("Réputation %d", p.Reputation)
-			if p.GuildName != "" {
-				detail = p.GuildName + " · " + detail
-			}
-			drawLeaderRow(screen, panelX+20, y, rowW, rowH, i+1, p.Name, detail)
+	fT := bodyFace(15, true)
+	title := ellipsize(row.title, fT, textW)
+	drawText(screen, title, fT, r.x+12, r.y+8, themeText, alignLeft)
+	if row.tag != "" {
+		tw := textWidth(title, fT)
+		fTag := bodyFace(12, true)
+		if rest := textW - tw - 14; rest > 40 {
+			drawText(screen, ellipsize(row.tag, fTag, rest), fTag, r.x+12+tw+10, r.y+11, themeGold, alignLeft)
 		}
 	}
-}
-
-func (g *Game) removeFriend(friendID uuid.UUID) {
-	g.ui.SocialSearchBusy = true
-	go func() {
-		defer func() { g.ui.SocialSearchBusy = false }()
-		err := g.api.RemoveFriend(friendID)
-		if err != nil {
-			g.ui.SocialStatus = "Erreur : " + friendlyError(err)
-			return
-		}
-
-		// Remove from local list
-		filtered := []SocialProfile{}
-		for _, f := range g.ui.SocialFriends {
-			if f.ID != friendID {
-				filtered = append(filtered, f)
-			}
-		}
-		g.ui.SocialFriends = filtered
-		g.ui.SocialStatus = "Ami supprimé"
-		g.persistSocialState()
-	}()
-}
-
-func (g *Game) leaveGuild() {
-	g.ui.SocialGuildBusy = true
-	go func() {
-		defer func() { g.ui.SocialGuildBusy = false }()
-		err := g.api.LeaveGuild()
-		if err != nil {
-			g.ui.SocialStatus = "Erreur : " + friendlyError(err)
-			return
-		}
-
-		// Reset guild state
-		g.ui.SocialGuildName = ""
-		g.ui.SocialGuildMembers = []SocialProfile{}
-		g.ui.SocialGuildID = uuid.UUID{}
-		g.ui.SocialGuildMemberCount = 0
-		g.ui.SocialGuildReputation = 0
-		g.ui.SocialGuildRank = 0
-		g.ui.SocialGuildHasTicket = true
-		g.ui.SocialGuildInfo = "Guilde quittée"
-		g.persistSocialState()
-	}()
-}
-
-func pointInRect(px, py, x, y, w, h float64) bool {
-	return px >= x && px <= x+w && py >= y && py <= y+h
-}
-
-// drawLeaderRow : une ligne de classement (rang, nom, détail à droite).
-func drawLeaderRow(screen *ebiten.Image, x, y, w, h float64, rank int, name, detail string) {
-	drawCard(screen, x, y, w, h, false)
-	clr := color.Color(themeMuted)
-	if rank <= 3 {
-		clr = themeGold
+	fS := bodyFace(13, false)
+	drawText(screen, ellipsize(row.sub, fS, textW), fS, r.x+12, r.y+32, themeMuted, alignLeft)
+	for _, b := range row.btns {
+		g.drawSocialBtn(screen, b)
 	}
-	drawText(screen, fmt.Sprintf("#%d", rank), bodyFace(14, true), x+12, y+6, clr, alignLeft)
-	drawText(screen, name, bodyFace(14, true), x+56, y+6, themeText, alignLeft)
-	drawText(screen, detail, bodyFace(13, false), x+w-12, y+7, themeMuted, alignRight)
 }

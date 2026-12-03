@@ -313,6 +313,9 @@ func (g *Game) drawDock(screen *ebiten.Image) {
 		if b.id == "mail" {
 			drawBadge(screen, r.x+r.w-6, r.y+6, g.mail.unread.Total)
 		}
+		if b.id == "social" {
+			drawBadge(screen, r.x+r.w-6, r.y+6, g.socialPending())
+		}
 	}
 }
 

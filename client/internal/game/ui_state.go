@@ -22,22 +22,6 @@ const (
 	StateWorldMap
 )
 
-// SocialProfile represents a lightweight player entry for search/friends/leaderboards.
-type SocialProfile struct {
-	ID         uuid.UUID
-	Name       string
-	Reputation int
-	GuildName  string
-}
-
-// SocialGuildEntry represents guild leaderboard entries and the player's guild info.
-type SocialGuildEntry struct {
-	Name        string
-	MemberCount int
-	Reputation  int
-	Rank        int
-}
-
 // UIState contains all UI-related state variables for the game.
 // This includes login form state, menu visibility flags, hover states, scroll positions, etc.
 type UIState struct {
@@ -172,35 +156,9 @@ type UIState struct {
 	CaptainUITab        string     // Current tab: "list" or "upgrade"
 
 	// Social UI
-	ShowSocialUI       bool
-	HoverSocialButton  bool
-	SocialButtonScale  float64
-	SocialActiveTab    string // "friends", "guild", "leaderboard"
-	SocialStatus       string
-	SocialError        string
-	SocialInfo         string
-	SocialSearchQuery  string
-	SocialSearchFocus  bool
-	SocialSearchBusy   bool
-	SocialSearchResult []SocialProfile
-	SocialFriends      []SocialProfile
-
-	SocialGuildID          uuid.UUID
-	SocialGuildHasTicket   bool
-	SocialGuildNameFocus   bool
-	SocialGuildNameInput   string
-	SocialGuildName        string
-	SocialGuildMembers     []SocialProfile
-	SocialGuildMemberCount int
-	SocialGuildRank        int
-	SocialGuildReputation  int
-	SocialGuildBusy        bool
-	SocialGuildInfo        string
-	SocialGuildError       string
-
-	SocialLeaderboardTab     string // "players" or "guilds"
-	SocialLeaderboardPlayers []SocialProfile
-	SocialLeaderboardGuilds  []SocialGuildEntry
+	ShowSocialUI      bool
+	HoverSocialButton bool
+	SocialButtonScale float64
 
 	// Prerequisites Modal
 	ShowPrereqModal     bool                 // Show prerequisites modal

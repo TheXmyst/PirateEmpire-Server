@@ -84,19 +84,10 @@ func (g *Game) updateGame() error {
 		g.loadChatHistory()
 	}
 
-	// Reload social state when player changes (new session)
-	if g.player != nil && g.socialStatePlayerID != g.player.ID {
-		g.resetSocialForPlayer(g.player.ID)
-	}
-	if g.player != nil && !g.socialStateLoaded {
-		g.loadSocialState()
-		g.ensureSocialDefaults()
-	}
-
 	// Ensure chat is primed with latest messages when in-game
 	g.ensureChatLoaded()
-	// Ensure social defaults are present (leaderboards/mock search)
-	g.ensureSocialDefaults()
+	// Menu Social : pastille (invitations en attente)
+	g.updateSocial()
 
 	// Chat input is global across island and sea views
 	g.updateChatInput()
@@ -174,9 +165,9 @@ func (g *Game) updateGame() error {
 	_ = g.UpdateInventoryUI()
 	g.updateMail()
 	_ = g.UpdateMailUI()
+	_ = g.UpdateSocialUI()
 	g.UpdateDashboard()
 	g.UpdateHUDInput()
-	g.UpdateSocialUI()
 
 	// DMS Debug Keys (F9/F10)
 	if g.seaDMS != nil && g.isDev {

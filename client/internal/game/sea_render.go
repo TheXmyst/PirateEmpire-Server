@@ -657,7 +657,15 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) {
 			}
 			lx, ly := g.seaToScreen(x, y-labelUp)
 			sub, accent := "Flotte d'un joueur", color.NRGBA{214, 84, 70, 255}
-			if target.Protected {
+			switch {
+			case target.Ally == "guild":
+				sub, accent = "Flotte de ta guilde", color.NRGBA{120, 200, 120, 255}
+			case target.Ally == "friend":
+				sub = "Flotte d'un ami"
+				if target.Protected {
+					sub, accent = "Flotte d'un ami · protégé", color.NRGBA{120, 170, 230, 255}
+				}
+			case target.Protected:
 				sub, accent = "Flotte d'un joueur · protégé", color.NRGBA{120, 170, 230, 255}
 			}
 			labels = append(labels, seaLabel{x: lx, y: ly - 8, title: name, sub: sub, accent: accent})
@@ -672,7 +680,12 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) {
 			}
 			lx, ly := g.seaToScreen(x, y-112*seaWS)
 			sub := fmt.Sprintf("Joueur · niv. %d", target.Tier)
-			if target.Protected {
+			switch {
+			case target.Ally == "guild":
+				sub = fmt.Sprintf("Ta guilde · niv. %d", target.Tier)
+			case target.Ally == "friend":
+				sub = fmt.Sprintf("Ami · niv. %d", target.Tier)
+			case target.Protected:
 				sub = fmt.Sprintf("Protégé · niv. %d", target.Tier)
 			}
 			labels = append(labels, seaLabel{x: lx, y: ly, title: name, sub: sub})
