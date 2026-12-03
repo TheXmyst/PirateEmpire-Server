@@ -54,6 +54,7 @@ type pointerState struct {
 
 	wheelY   float64 // crans de molette générés cette frame
 	scrollDY float64 // glisser du doigt (pixels) qui fait défiler, cette frame
+	scrollDX float64 // idem, à l'horizontale (arbre de l'Académie)
 	wheelAcc float64
 
 	panDX, panDY float64 // déplacement de caméra demandé (pixels écran)
@@ -107,6 +108,7 @@ func (g *Game) updatePointer() {
 	p.justDown = false
 	p.wheelY = 0
 	p.scrollDY = 0
+	p.scrollDX = 0
 	p.panDX, p.panDY = 0, 0
 	p.zoomFactor = 1
 
@@ -247,6 +249,7 @@ func (g *Game) updatePointer() {
 			dx, dy := float64(x-p.lastX), float64(y-p.lastY)
 			if p.dragScrolls {
 				p.scrollDY = dy
+				p.scrollDX = dx
 				// Doigt qui monte = contenu qui monte = molette vers le bas.
 				p.wheelAcc += dy
 				for p.wheelAcc >= touchWheelStep {
