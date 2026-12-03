@@ -17,6 +17,31 @@ import (
 // No logic or behavior changes were made - only code organization.
 
 func (g *Game) DrawWorldMap(screen *ebiten.Image) {
+	// Mer en résolution réduite (Réglages, ou Auto sur un appareil qui rame) :
+	// eau, ressources, îles et navires sont dessinés dans une image plus
+	// petite, agrandie ensuite ; les étiquettes et le reste restent nets.
+	if seaLowRes() && g.sea.load() {
+		sw, sh, cz := g.screenWidth, g.screenHeight, g.camZoom
+		bw := int(math.Ceil(float64(sw) * seaLowResScale))
+		bh := int(math.Ceil(float64(sh) * seaLowResScale))
+		buf := g.sea.lowResBuffer(bw, bh)
+		g.sea.rs = float64(bw) / float64(sw)
+		g.screenWidth, g.screenHeight, g.camZoom = bw, bh, cz*g.sea.rs
+		ov := g.drawWorldMapSea(buf)
+		g.screenWidth, g.screenHeight, g.camZoom = sw, sh, cz
+		g.sea.rs = 1
+		op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+		op.GeoM.Scale(float64(sw)/float64(bw), float64(sh)/float64(bh))
+		screen.DrawImage(buf, op)
+		g.drawWorldMapTop(screen, ov)
+		return
+	}
+	g.sea.rs = 1
+	g.drawWorldMapTop(screen, g.drawWorldMapSea(screen))
+}
+
+// drawWorldMapSea : l'eau, les ressources, les îles et les navires.
+func (g *Game) drawWorldMapSea(screen *ebiten.Image) seaOverlay {
 	// Mer en fausse 3D (sea_render.go). L'ancien shader ne sert plus que de secours.
 	if !g.drawSeaWater(screen) {
 		if g.waterShader != nil {
@@ -79,8 +104,14 @@ func (g *Game) DrawWorldMap(screen *ebiten.Image) {
 	}
 	g.ui.ResourceNodesMutex.RUnlock()
 
-	// Îles, flottes (les tiennes, PvE, PvP), sillages, nuages et étiquettes.
-	g.drawSeaScene(screen, isModalOpen)
+	// Îles, flottes (les tiennes, PvE, PvP), sillages, nuages.
+	return g.drawSeaScene(screen, isModalOpen)
+}
+
+// drawWorldMapTop : tout ce qui passe par-dessus la mer, en taille réelle.
+func (g *Game) drawWorldMapTop(screen *ebiten.Image, ov seaOverlay) {
+	// Étiquettes des îles et des flottes.
+	g.drawSeaOverlay(screen, ov)
 
 	// Repère du déplacement libre (bouton « Naviguer ici »).
 	g.drawSeaNavMarker(screen)
@@ -137,6 +168,9 @@ func (g *Game) DrawWorldMap(screen *ebiten.Image) {
 
 	// Draw Pursuit Warning Banner
 	g.DrawPursuitBanner(screen)
+
+	// Petits messages (ex. : mer allégée par le mode Auto).
+	g.drawQuestToast(screen)
 }
 
 // UpdateWorldMapLogic handles logic/simulation for the World Map screen (Always runs).
@@ -144,6 +178,9 @@ func (g *Game) UpdateWorldMapLogic() {
 	// Mer rouverte après un moment : les flottes sont replacées directement
 	// à leur position actuelle au lieu de foncer pour la rattraper.
 	g.seaResyncIfReopened()
+
+	// Mode Auto : allège la mer si l'appareil n'arrive pas à suivre.
+	g.updateSeaAutoQuality()
 
 	// 1. Load Data (Always check polling)
 	if len(g.ui.PveTargets) == 0 && !g.ui.PveTargetsBusy && g.player != nil && len(g.player.Islands) > 0 {

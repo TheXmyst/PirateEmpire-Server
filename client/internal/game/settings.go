@@ -10,7 +10,8 @@ import (
 // settings.go : les réglages du joueur (roue crantée en haut à droite).
 //   - luminosité de tout l'écran ;
 //   - volume de la musique (île et mer) ;
-//   - taille et police de tous les textes du jeu.
+//   - taille et police de tous les textes du jeu ;
+//   - qualité graphique de la mer (voir sea_quality.go).
 // Ils sont gardés sur l'appareil (fichier settings.json à côté du jeu sur PC,
 // stockage du navigateur sur la version web) : on ne veut pas forcément la
 // même chose sur un téléphone et sur un grand écran.
@@ -36,6 +37,21 @@ var textScaleChoices = []struct {
 	{"Très grand", 1.3},
 }
 
+// Qualité graphique de la mer.
+const (
+	qualityAuto = "auto" // Haute, puis allégée toute seule si le jeu rame
+	qualityHigh = "high" // tous les effets
+	qualityEco  = "eco"  // effets réduits (appareils modestes)
+)
+
+var qualityChoices = []struct {
+	id, label string
+}{
+	{qualityAuto, "Auto"},
+	{qualityHigh, "Haute"},
+	{qualityEco, "Économie"},
+}
+
 var fontChoices = []struct {
 	id, label string
 }{
@@ -51,6 +67,8 @@ type gameSettings struct {
 	TextScale    float64 `json:"text_scale"`    // voir textScaleChoices
 	Font         string  `json:"font"`          // voir fontChoices
 	PirateTitles bool    `json:"pirate_titles"` // titres en police pirate
+	Quality      string  `json:"quality"`       // voir qualityChoices
+	LowRes       bool    `json:"low_res"`       // mer dessinée à 75 % puis agrandie
 }
 
 func defaultSettings() gameSettings {
@@ -60,6 +78,7 @@ func defaultSettings() gameSettings {
 		TextScale:    1,
 		Font:         fontInter,
 		PirateTitles: true,
+		Quality:      qualityAuto,
 	}
 }
 
@@ -93,6 +112,15 @@ func (s *gameSettings) clamp() {
 	}
 	if !ok {
 		s.Font = d.Font
+	}
+	ok = false
+	for _, c := range qualityChoices {
+		if c.id == s.Quality {
+			ok = true
+		}
+	}
+	if !ok {
+		s.Quality = d.Quality
 	}
 }
 

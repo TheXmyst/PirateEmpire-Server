@@ -36,8 +36,10 @@ type settingsLayout struct {
 	fonts            []uiBox
 	preview          uiBox
 	titles           uiBox
+	quality          []uiBox
+	lowRes           uiBox
 	reset, done      uiBox
-	rowY             [6]float64 // haut des intitulés de chaque ligne
+	rowY             [7]float64 // haut des intitulés de chaque ligne
 }
 
 type uiBox struct{ x, y, w, h float64 }
@@ -47,7 +49,7 @@ func (b uiBox) has(px, py float64) bool {
 }
 
 func (g *Game) settingsLayout() settingsLayout {
-	const w, h = 580.0, 584.0
+	const w, h = 580.0, 694.0
 	L := settingsLayout{w: w, h: h}
 	L.x = math.Round(float64(g.screenWidth)/2 - w/2)
 	L.y = math.Round(float64(g.screenHeight)/2 - h/2)
@@ -85,11 +87,23 @@ func (g *Game) settingsLayout() settingsLayout {
 		L.fonts = append(L.fonts, uiBox{left + float64(i)*(tw+8), y + 28, tw, 40})
 	}
 	y += 78
-	L.preview = uiBox{left, y, inner, 64}
-	y += 80
+	L.preview = uiBox{left, y, inner, 52}
+	y += 66
 	// Titres pirates
 	L.rowY[4] = y
 	L.titles = uiBox{left + inner - 140, y - 6, 140, 38}
+	y += 50
+	// Qualité graphique (mer)
+	L.rowY[5] = y
+	n = float64(len(qualityChoices))
+	tw = (inner - (n-1)*8) / n
+	for i := range qualityChoices {
+		L.quality = append(L.quality, uiBox{left + float64(i)*(tw+8), y + 28, tw, 40})
+	}
+	y += 86
+	// Résolution réduite (mer)
+	L.rowY[6] = y
+	L.lowRes = uiBox{left + inner - 140, y - 6, 140, 38}
 
 	L.reset = uiBox{left, L.y + h - 60, 180, 42}
 	L.done = uiBox{left + inner - 180, L.y + h - 60, 180, 42}
@@ -183,9 +197,12 @@ func (g *Game) updateSettingsUI() {
 	case L.titles.has(mx, my):
 		settings.PirateTitles = !settings.PirateTitles
 		resetFaceCache()
+	case L.lowRes.has(mx, my):
+		settings.LowRes = !settings.LowRes
 	case L.reset.has(mx, my):
 		settings = defaultSettings()
 		resetFaceCache()
+		seaAuto.reset()
 	default:
 		for i, b := range L.sizes {
 			if b.has(mx, my) {
@@ -197,6 +214,12 @@ func (g *Game) updateSettingsUI() {
 			if b.has(mx, my) {
 				settings.Font = fontChoices[i].id
 				resetFaceCache()
+			}
+		}
+		for i, b := range L.quality {
+			if b.has(mx, my) {
+				settings.Quality = qualityChoices[i].id
+				seaAuto.reset() // Auto repart de la qualité haute
 			}
 		}
 	}
@@ -300,6 +323,28 @@ func (g *Game) drawSettingsUI(screen *ebiten.Image) {
 		drawButton(screen, tb.x, tb.y, tb.w, tb.h, "Oui", btnPrimary)
 	} else {
 		drawButton(screen, tb.x, tb.y, tb.w, tb.h, "Non", btnSecondary)
+	}
+
+	// Qualité graphique de la mer
+	label("Qualité graphique (mer)", L.rowY[5])
+	if note := seaAutoNote(); note != "" {
+		drawText(screen, note, bodyFace(12, false), right, L.rowY[5]+3, themeMuted, alignRight)
+	}
+	for i, c := range qualityChoices {
+		b := L.quality[i]
+		drawTab(screen, b.x, b.y, b.w, b.h, c.label, settings.Quality == c.id)
+	}
+
+	// Résolution réduite
+	label("Mer en résolution réduite", L.rowY[6])
+	lb := L.lowRes
+	switch {
+	case settings.LowRes:
+		drawButton(screen, lb.x, lb.y, lb.w, lb.h, "Oui", btnPrimary)
+	case seaLowRes():
+		drawButton(screen, lb.x, lb.y, lb.w, lb.h, "Auto : oui", btnSecondary)
+	default:
+		drawButton(screen, lb.x, lb.y, lb.w, lb.h, "Non", btnSecondary)
 	}
 
 	drawButton(screen, L.reset.x, L.reset.y, L.reset.w, L.reset.h, "Réinitialiser", btnSecondary)
