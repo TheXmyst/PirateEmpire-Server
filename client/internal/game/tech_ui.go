@@ -62,6 +62,7 @@ type TechUI struct {
 	HoverID     string
 	SelectedID  string
 	ScrollY     float64 // défilement vertical de l'arbre (ui_scroll.go)
+	ScrollX     float64 // défilement horizontal (7 paliers ne tiennent pas en largeur)
 
 	// UI Metrics
 	X, Y, W, H float64
@@ -103,7 +104,7 @@ func (ui *TechUI) Update(g *Game) {
 		tx, ty, tw, th := ui.tabRect(i)
 		if cmx >= tx && cmx < tx+tw && cmy >= ty && cmy < ty+th && isMouseJustPressed(ebiten.MouseButtonLeft) {
 			if ui.SelectedTab != t {
-				ui.ScrollY = 0
+				ui.ScrollY, ui.ScrollX = 0, 0
 			}
 			ui.SelectedTab = t
 		}
@@ -124,7 +125,7 @@ func (ui *TechUI) Update(g *Game) {
 		if !ok {
 			continue
 		}
-		if cmy < ui.treeTop() || cmy > ui.listBottom() {
+		if cmy < ui.treeTop() || cmy > ui.listBottom() || cmx < ui.X+10 || cmx > ui.X+10+ui.treeW() {
 			break // pointeur hors de l'arbre (partie coupée)
 		}
 		if cmx >= nx && cmx < nx+techNodeW && cmy >= ny && cmy < ny+techNodeH {
@@ -155,6 +156,9 @@ func (ui *TechUI) tabRect(i int) (x, y, w, h float64) {
 // listBottom : bas de la zone des technologies (au-dessus de la barre d'amélioration).
 func (ui *TechUI) listBottom() float64 { return ui.Y + ui.H - 110 }
 
+// treeW : largeur de la zone de l'arbre (à gauche du panneau de détail).
+func (ui *TechUI) treeW() float64 { return ui.W - techDetailW - 40 }
+
 // nodePos : position de la i-ème technologie (une colonne par palier).
 func (ui *TechUI) nodePos(list []CTechnology, i int) (x, y float64, ok bool) {
 	yIdx := 0
@@ -163,9 +167,36 @@ func (ui *TechUI) nodePos(list []CTechnology, i int) (x, y float64, ok bool) {
 			yIdx++
 		}
 	}
-	x = ui.X + 20 + float64(list[i].Tier-1)*techColW
+	x = ui.X + 20 + float64(list[i].Tier-1)*techColW - ui.ScrollX
 	y = ui.Y + 66 + float64(yIdx)*techRowH - ui.ScrollY
-	return x, y, y+techNodeH > ui.treeTop() && y < ui.listBottom()
+	left, right := ui.X+10, ui.X+10+ui.treeW()
+	return x, y, y+techNodeH > ui.treeTop() && y < ui.listBottom() && x+techNodeW > left && x < right
+}
+
+// treeContentW : largeur de l'arbre (un palier par colonne).
+func treeContentW(list []CTechnology) float64 {
+	maxTier := 0
+	for _, t := range list {
+		if t.Tier > maxTier {
+			maxTier = t.Tier
+		}
+	}
+	return 10 + float64(maxTier-1)*techColW + techNodeW + 14
+}
+
+// revealTech : fait défiler l'arbre pour que la recherche id soit visible
+// (raccourci « Aller à l'Académie » vers une techno d'un palier lointain).
+func (ui *TechUI) revealTech(id string) {
+	for _, t := range ui.GetListForTab(ui.SelectedTab) {
+		if t.ID != id {
+			continue
+		}
+		colX := 10 + float64(t.Tier-1)*techColW
+		if colX < ui.ScrollX || colX+techNodeW+14 > ui.ScrollX+ui.treeW() {
+			ui.ScrollX = math.Max(0, colX+techNodeW+14-ui.treeW())
+		}
+		return
+	}
 }
 
 // treeTop : haut de la zone de l'arbre (sous les onglets).
@@ -292,8 +323,8 @@ func (ui *TechUI) Draw(screen *ebiten.Image, g *Game) {
 		drawText(screen, "Aucune recherche disponible pour l'instant.", bodyFace(15, true), ui.X+24, ui.Y+80, themeText, alignLeft)
 		drawText(screen, "Améliore l'Hôtel de Ville et l'Académie pour en débloquer.", bodyFace(14, false), ui.X+24, ui.Y+104, themeMuted, alignLeft)
 	}
-	treeW := ui.W - techDetailW - 40
-	scrollRegion(screen, &ui.ScrollY, ui.X+10, ui.treeTop(), treeW, ui.listBottom()-ui.treeTop(), treeContentH(list))
+	treeW := ui.treeW()
+	scrollRegion2D(screen, &ui.ScrollX, &ui.ScrollY, ui.X+10, ui.treeTop(), treeW, ui.listBottom()-ui.treeTop(), treeContentW(list), treeContentH(list)+12)
 	full := screen
 	for i, tech := range list {
 		nx, ny, ok := ui.nodePos(list, i)

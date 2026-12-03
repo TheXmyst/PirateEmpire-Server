@@ -215,6 +215,7 @@ func (g *Game) goToAcademy(techID string) {
 		}
 	}
 	g.techUI.SelectedID = techID
+	g.techUI.revealTech(techID)
 	g.techUI.Visible = true
 	g.ui.ShowTechUI = true
 }
