@@ -275,6 +275,10 @@ func (g *Game) DrawPvpTargetList(screen *ebiten.Image) {
 		drawLabel(screen, fmt.Sprintf("Niveau %d", t.Tier), mx+38, ry+40, 13, false, themeMuted)
 		bw, bh := 120.0, 38.0
 		bx, by := mx+mw-22-14-bw, ry+(rowH-bh)/2
+		if t.Ally == "guild" {
+			drawLabel(screen, "Ta guilde", bx+14, by+10, 15, true, themeGreen)
+			continue
+		}
 		if t.Protected && (g.player == nil || !g.player.IsAdmin) {
 			// Visible, mais protégé (débutant ou bouclier de paix).
 			drawLabel(screen, "Protégé", bx+18, by+10, 15, true, themeMuted)

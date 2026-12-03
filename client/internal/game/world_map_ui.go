@@ -959,6 +959,14 @@ func (g *Game) engagePvpTarget(targetID string) {
 		return
 	}
 
+	// Membre de ma guilde : jamais attaquable.
+	if target.Ally == "guild" {
+		g.ui.PveEngageError = "Ce joueur est dans ta guilde : on n'attaque pas son équipage !"
+		g.ui.PveEngageErrorCode = "TARGET_PROTECTED"
+		g.ui.ShowPveEngageError = true
+		return
+	}
+
 	// Joueur protégé : on le voit, mais on ne peut pas l'attaquer.
 	if target.Protected && !g.player.IsAdmin {
 		g.ui.PveEngageError = "Ce joueur est protégé (protection débutant ou bouclier de paix) : impossible de l'attaquer pour l'instant."

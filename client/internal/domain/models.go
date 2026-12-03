@@ -367,6 +367,8 @@ type PveTarget struct {
 	FleetID string   `json:"fleet_id,omitempty"`
 	// Protected : joueur protégé (débutant ou bouclier) : visible, pas attaquable.
 	Protected bool `json:"protected,omitempty"`
+	// Ally : "guild" (membre de ma guilde, jamais attaquable) ou "friend" (ami).
+	Ally string `json:"ally,omitempty"`
 	// Wreck : le « Navire perdu » du tutoriel (toujours battu).
 	Wreck bool `json:"wreck,omitempty"`
 	// Ships : composition d'une flotte PvE (types de navires).

@@ -61,9 +61,8 @@ func (g *Game) onDockButton(id string) {
 	case "social":
 		open := !g.ui.ShowSocialUI
 		g.closeMainPanels()
-		g.ui.ShowSocialUI = open
 		if open {
-			g.ensureSocialDefaults()
+			g.openSocialUI()
 		}
 	case "mail":
 		if g.mail.open {

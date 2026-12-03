@@ -68,8 +68,8 @@ func (g *Game) updateChatInput() {
 	}
 
 	// C ouvre / ferme le chat (sauf pendant qu'on écrit dedans).
-	if !g.ui.ChatInputFocus && !g.mailTyping() && !g.ui.DevTechFocus && !g.ui.SocialSearchFocus &&
-		!g.ui.SocialGuildNameFocus && isKeyJustPressed(ebiten.KeyC) {
+	if !g.ui.ChatInputFocus && !g.mailTyping() && !g.ui.DevTechFocus && !g.socialTyping() &&
+		isKeyJustPressed(ebiten.KeyC) {
 		if g.ui.ShowChat {
 			g.closeChat()
 		} else {

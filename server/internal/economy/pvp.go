@@ -35,6 +35,8 @@ type PvpTarget struct {
 	TargetY     *float64   `json:"target_y,omitempty"`
 	// Protected : protection débutant ou bouclier de paix (visible, pas attaquable).
 	Protected bool `json:"protected,omitempty"`
+	// GuildID : guilde du propriétaire (pour repérer les alliés).
+	GuildID *uuid.UUID `json:"-"`
 }
 
 // Nombre maximum d'îles et de flottes renvoyées (les plus proches d'abord).
@@ -97,6 +99,7 @@ func GetPvpTargets(playerID, seaID uuid.UUID, x, y int) ([]PvpTarget, error) {
 			ResourceEst: est,
 			TownHallLvl: th,
 			Protected:   PvpTargetBlockReason(nil, island, now) != "",
+			GuildID:     island.Player.GuildID,
 		})
 	}
 	sort.SliceStable(targets, func(i, j int) bool { return targets[i].Distance < targets[j].Distance })
@@ -148,6 +151,7 @@ func GetPvpTargets(playerID, seaID uuid.UUID, x, y int) ([]PvpTarget, error) {
 			FleetID:     &fleet.ID,
 			Speed:       ComputeTravelSpeed(fleet, false),
 			Protected:   PvpTargetBlockReason(nil, island, now) != "",
+			GuildID:     island.Player.GuildID,
 		}
 		if fleet.TargetX != nil && fleet.TargetY != nil {
 			tx, ty := float64(*fleet.TargetX), float64(*fleet.TargetY)

@@ -26,8 +26,12 @@ type PvpTargetDTO struct {
 	FleetID string   `json:"fleet_id,omitempty"`
 	TargetX *float64 `json:"target_x,omitempty"`
 	TargetY *float64 `json:"target_y,omitempty"`
-	// Protected : visible mais pas attaquable (protection débutant, bouclier).
+	// Protected : visible mais pas attaquable (protection débutant, bouclier,
+	// membre de ma guilde).
 	Protected bool `json:"protected,omitempty"`
+	// Ally : "guild" (même guilde, jamais attaquable) ou "friend" (ami, reste
+	// attaquable). Vide sinon.
+	Ally string `json:"ally,omitempty"`
 }
 
 // GetPvpTargetsResponse response structure
@@ -56,6 +60,19 @@ func GetPvpTargets(c echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur lors de la recherche de cibles"})
 	}
 
+	// Alliés : mes amis et les membres de ma guilde.
+	var myGuild *uuid.UUID
+	var me domain.Player
+	if err := db.Select("id, guild_id").First(&me, "id = ?", player.ID).Error; err == nil {
+		myGuild = me.GuildID
+	}
+	var friendIDs []uuid.UUID
+	db.Model(&domain.Friend{}).Where("player_id = ?", player.ID).Pluck("friend_id", &friendIDs)
+	isFriend := make(map[uuid.UUID]bool, len(friendIDs))
+	for _, id := range friendIDs {
+		isFriend[id] = true
+	}
+
 	// Map to DTO for client compatibility (Client uses PveTarget struct with specific JSON tags)
 	dtos := make([]PvpTargetDTO, len(targets))
 	for i, t := range targets {
@@ -77,6 +94,13 @@ func GetPvpTargets(c echo.Context) error {
 		}
 		if t.FleetID != nil {
 			dtos[i].FleetID = t.FleetID.String()
+		}
+		switch {
+		case myGuild != nil && t.GuildID != nil && *t.GuildID == *myGuild:
+			dtos[i].Ally = "guild"
+			dtos[i].Protected = true
+		case isFriend[t.PlayerID]:
+			dtos[i].Ally = "friend"
 		}
 	}
 

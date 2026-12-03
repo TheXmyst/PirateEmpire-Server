@@ -665,7 +665,9 @@ func (PvPInterceptCooldown) TableName() string {
 	return "pvp_intercept_cooldowns"
 }
 
-// Friend represents a friend relationship (unidirectional)
+// Friend : un lien d'amitié. Depuis les vraies invitations, une amitié est
+// toujours mutuelle : deux lignes (A→B et B→A), créées ensemble quand B
+// accepte l'invitation de A, et supprimées ensemble.
 type Friend struct {
 	ID        uuid.UUID `json:"id" gorm:"type:uuid;primaryKey"`
 	PlayerID  uuid.UUID `json:"player_id" gorm:"type:uuid;index:idx_friends_unique,unique"`
@@ -679,9 +681,14 @@ func (Friend) TableName() string {
 
 // Guild represents a player-created guild
 type Guild struct {
-	ID        uuid.UUID `json:"id" gorm:"type:uuid;primaryKey"`
-	Name      string    `json:"name" gorm:"uniqueIndex"`
-	OwnerID   uuid.UUID `json:"owner_id" gorm:"type:uuid;index"`
+	ID      uuid.UUID `json:"id" gorm:"type:uuid;primaryKey"`
+	Name    string    `json:"name" gorm:"uniqueIndex"`
+	OwnerID uuid.UUID `json:"owner_id" gorm:"type:uuid;index"` // le chef actuel
+	// FounderID : qui a fondé la guilde (et dépensé son ticket). Le ticket
+	// lui est rendu si la guilde est dissoute.
+	FounderID *uuid.UUID `json:"founder_id,omitempty" gorm:"type:uuid"`
+	// Open : guilde ouverte (on rejoint directement) ou sur demande.
+	Open      bool      `json:"open" gorm:"default:false"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -694,11 +701,47 @@ func (Guild) TableName() string {
 type GuildMember struct {
 	GuildID  uuid.UUID `json:"guild_id" gorm:"type:uuid;primaryKey;index"`
 	PlayerID uuid.UUID `json:"player_id" gorm:"type:uuid;primaryKey;index"`
+	// Role : "officier" ou vide (matelot). Le chef est Guild.OwnerID.
+	Role     string    `json:"role" gorm:"size:16;default:''"`
 	JoinedAt time.Time `json:"joined_at"`
 }
 
 func (GuildMember) TableName() string {
 	return "guild_members"
+}
+
+// FriendRequest : une invitation d'ami en attente (From invite To).
+// DeclinedAt est rempli quand To refuse : la ligne reste 24 h pour empêcher
+// From de renvoyer l'invitation en boucle.
+type FriendRequest struct {
+	ID         uuid.UUID  `json:"id" gorm:"type:uuid;primaryKey"`
+	FromID     uuid.UUID  `json:"from_id" gorm:"type:uuid;index:idx_friend_req_pair,unique,priority:1"`
+	ToID       uuid.UUID  `json:"to_id" gorm:"type:uuid;index:idx_friend_req_pair,unique,priority:2;index"`
+	CreatedAt  time.Time  `json:"created_at"`
+	DeclinedAt *time.Time `json:"declined_at,omitempty"`
+}
+
+func (FriendRequest) TableName() string {
+	return "friend_requests"
+}
+
+// GuildInvite : un lien en attente entre une guilde et un joueur.
+//   - Kind "invite"  : la guilde (chef ou officier ByID) invite le joueur ;
+//   - Kind "request" : le joueur demande à rejoindre la guilde.
+//
+// Comme pour les amis, DeclinedAt garde un refus 24 h contre le spam.
+type GuildInvite struct {
+	ID         uuid.UUID  `json:"id" gorm:"type:uuid;primaryKey"`
+	GuildID    uuid.UUID  `json:"guild_id" gorm:"type:uuid;index:idx_guild_invite_pair,unique,priority:1"`
+	PlayerID   uuid.UUID  `json:"player_id" gorm:"type:uuid;index:idx_guild_invite_pair,unique,priority:2;index"`
+	Kind       string     `json:"kind" gorm:"size:16"`
+	ByID       *uuid.UUID `json:"by_id,omitempty" gorm:"type:uuid"`
+	CreatedAt  time.Time  `json:"created_at"`
+	DeclinedAt *time.Time `json:"declined_at,omitempty"`
+}
+
+func (GuildInvite) TableName() string {
+	return "guild_invites"
 }
 
 // PlayerQuestClaim : une quête dont le joueur a réclamé la récompense.
