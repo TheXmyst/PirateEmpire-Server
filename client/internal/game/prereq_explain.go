@@ -198,7 +198,7 @@ func (g *Game) goToAcademy(techID string) {
 	if tab != "" {
 		g.techUI.SelectedTab = tab
 	}
-	// L'arbre cache les recherches pas encore accessibles : on dit pourquoi.
+	// Recherche pas encore accessible (grisée dans l'arbre) : on dit pourquoi.
 	if tech != nil {
 		acad, th := g.finishedBuildingLevel("Académie"), g.finishedBuildingLevel("Hôtel de Ville")
 		msg := ""

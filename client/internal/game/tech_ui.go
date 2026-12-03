@@ -140,9 +140,9 @@ var techTabs = []string{"economy", "naval", "combat", "logistics"}
 var techTabNames = map[string]string{"economy": "Économie", "naval": "Navale", "combat": "Combat", "logistics": "Logistique"}
 
 const (
-	techNodeW   = 126.0
+	techNodeW   = 122.0
 	techNodeH   = 80.0
-	techColW    = 136.0
+	techColW    = 132.0
 	techRowH    = 92.0
 	techDetailW = 290.0
 )
@@ -210,43 +210,27 @@ func (ui *TechUI) GetTech(id string) *CTechnology {
 	return nil
 }
 
+// GetVisibleListForTab : toutes les recherches de l'onglet. Celles dont
+// l'Académie ou l'Hôtel de Ville est trop bas restent affichées, en grisé
+// (voir techLock) : les cacher faisait croire qu'elles n'existaient pas.
 func (ui *TechUI) GetVisibleListForTab(tab string, g *Game) []CTechnology {
-	fullList := ui.GetListForTab(tab)
+	return ui.GetListForTab(tab)
+}
 
-	thLevel := 0
-	acadLevel := 0
-	if g.player != nil && len(g.player.Islands) > 0 {
-		for _, b := range g.player.Islands[0].Buildings {
-			if b.Type == "Hôtel de Ville" {
-				thLevel = b.Level
-			}
-			if b.Type == "Académie" {
-				acadLevel = b.Level
-			}
-		}
+// techLock : ce qui manque pour lancer la recherche. short sert sur la
+// carte de l'arbre (place comptée), long sur le bouton du détail. Les deux
+// sont vides si la recherche est accessible ou déjà apprise.
+func techLock(g *Game, t CTechnology) (short, long string) {
+	if g.techUnlocked(t.ID) {
+		return "", ""
 	}
-
-	// Check Unlocked Cache
-	unlockedMap := make(map[string]bool)
-	if g.player != nil {
-		for _, id := range g.player.UnlockedTechs {
-			unlockedMap[id] = true
-		}
+	if t.ReqAcad > g.finishedBuildingLevel("Académie") {
+		return fmt.Sprintf("Acad. %d requise", t.ReqAcad), fmt.Sprintf("Académie niveau %d requise", t.ReqAcad)
 	}
-
-	var visible []CTechnology
-	for _, t := range fullList {
-		// Show if unlocked OR requirements met
-		if unlockedMap[t.ID] {
-			visible = append(visible, t)
-			continue
-		}
-
-		if t.ReqTH <= thLevel && t.ReqAcad <= acadLevel {
-			visible = append(visible, t)
-		}
+	if t.ReqTH > g.finishedBuildingLevel("Hôtel de Ville") {
+		return fmt.Sprintf("HdV %d requis", t.ReqTH), fmt.Sprintf("Hôtel de Ville niveau %d requis", t.ReqTH)
 	}
-	return visible
+	return "", ""
 }
 
 func (ui *TechUI) Draw(screen *ebiten.Image, g *Game) {
@@ -328,13 +312,20 @@ func (ui *TechUI) Draw(screen *ebiten.Image, g *Game) {
 			drawText(screen, l, bodyFace(13, true), nx+8, ny+6+float64(k)*16, themeText, alignLeft)
 		}
 		status, clr := "Disponible", color.Color(themeGold)
+		lock, _ := techLock(g, tech)
 		if isUnlocked {
 			status, clr = "Apprise", themeGreen
 		} else if isResearching {
 			status, clr = "En cours", themeOrange
+		} else if lock != "" {
+			status, clr = lock, themeMuted
 		}
 		fillRoundRect(screen, nx+8, ny+techNodeH-17, 7, 7, 3.5, clr)
 		drawText(screen, status, bodyFace(12, false), nx+20, ny+techNodeH-22, clr, alignLeft)
+		if lock != "" && !isResearching {
+			// Voile sombre : recherche visible mais pas encore accessible.
+			fillRoundRect(screen, nx, ny, techNodeW, techNodeH, 8, color.RGBA{0, 0, 0, 90})
+		}
 	}
 
 	// Détail de la technologie choisie
@@ -426,12 +417,7 @@ func (ui *TechUI) drawTechDetail(screen *ebiten.Image, g *Game, t CTechnology, i
 	drawText(screen, "Durée "+formatDuration(t.TimeSec), bodyFace(13, false), px, cy+2, themeMuted, alignLeft)
 	cy += 24
 
-	thOK := false
-	for _, b := range island.Buildings {
-		if b.Type == "Hôtel de Ville" && b.Level >= t.ReqTH {
-			thOK = true
-		}
-	}
+	thOK := g.finishedBuildingLevel("Hôtel de Ville") >= t.ReqTH
 	reqClr := func(ok bool) color.Color {
 		if ok {
 			return themeText
@@ -440,7 +426,7 @@ func (ui *TechUI) drawTechDetail(screen *ebiten.Image, g *Game, t CTechnology, i
 	}
 	drawText(screen, fmt.Sprintf("Hôtel de Ville niv. %d", t.ReqTH), bodyFace(13, false), px, cy, reqClr(thOK), alignLeft)
 	cy += 17
-	drawText(screen, fmt.Sprintf("Académie niv. %d", t.ReqAcad), bodyFace(13, false), px, cy, reqClr(g.getAcademyLevel() >= t.ReqAcad), alignLeft)
+	drawText(screen, fmt.Sprintf("Académie niv. %d", t.ReqAcad), bodyFace(13, false), px, cy, reqClr(g.finishedBuildingLevel("Académie") >= t.ReqAcad), alignLeft)
 	cy += 24
 
 	if len(t.Effects) > 0 {
@@ -461,6 +447,7 @@ func (ui *TechUI) drawTechDetail(screen *ebiten.Image, g *Game, t CTechnology, i
 	btnW, btnH := w-40, 42.0
 	btnX, btnY := x+20, y+h-btnH-16
 	researching := g.player.ResearchingTechID
+	_, lockMsg := techLock(g, t)
 	switch {
 	case researching == t.ID:
 		remaining := time.Until(g.player.ResearchFinishTime)
@@ -481,6 +468,8 @@ func (ui *TechUI) drawTechDetail(screen *ebiten.Image, g *Game, t CTechnology, i
 		drawButton(screen, btnX, btnY, btnW, btnH, "Une recherche est en cours", btnDisabled)
 	case isUnlocked:
 		drawButton(screen, btnX, btnY, btnW, btnH, "Déjà apprise", btnDisabled)
+	case lockMsg != "":
+		drawButton(screen, btnX, btnY, btnW, btnH, lockMsg, btnDisabled)
 	default:
 		drawButton(screen, btnX, btnY, btnW, btnH, "Rechercher", btnPrimary)
 		tutMark("tech.start", hudRect{btnX, btnY, btnW, btnH})
