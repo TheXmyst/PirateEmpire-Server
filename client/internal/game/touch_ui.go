@@ -77,8 +77,18 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	beginTextFieldFrame()
 	inDraw = true
 	beginScrollZones()
+	// « Rhum à bord » passe par-dessus tout : les fenêtres en dessous (qui
+	// gèrent leurs clics pendant le dessin) ne doivent pas voir le clic.
+	rumOpen, rumClick := g.rum.open, pointer.clickForDraw
+	if rumOpen {
+		pointer.clickForDraw = false
+	}
 	g.drawGame(screen)
 	endScrollZones()
+	if rumOpen {
+		pointer.clickForDraw = rumClick
+	}
+	g.drawRumGate(screen)
 	g.drawTutorial(screen)
 	g.drawTouchButtons(screen)
 	g.drawSettingsUI(screen)

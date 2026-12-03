@@ -164,6 +164,7 @@ type Game struct {
 	inv       invUI
 	mail      mailUI      // messagerie (mail_ui.go)
 	mailAdmin mailAdminUI // annonce admin du menu dev (mail_admin_ui.go)
+	rum       rumGateUI   // fenêtre « Rhum à bord » avant un départ (rum_gate_ui.go)
 	tut       tutorialUI
 
 	settingsUI settingsUIState // fenêtre Réglages (settings_ui.go)

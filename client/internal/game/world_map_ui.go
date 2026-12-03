@@ -405,12 +405,15 @@ func (g *Game) UpdateWorldMapInteraction() {
 					}
 					switch stationFleetAction(f) {
 					case "send":
-						go func(fleetID, nodeID string) {
-							if err := g.api.StationFleet(fleetID, nodeID); err != nil {
-								g.Log("Failed to station: %v", err)
-							}
-							g.loadPlayerData()
-						}(f.ID.String(), g.ui.StationMenuNodeID)
+						fleetID, nodeID := f.ID.String(), g.ui.StationMenuNodeID
+						g.withRum(fleetID, func() {
+							go func() {
+								if err := g.api.StationFleet(fleetID, nodeID); err != nil {
+									g.Log("Failed to station: %v", err)
+								}
+								g.loadPlayerData()
+							}()
+						})
 						g.ui.ShowStationMenu = false
 					case "recall":
 						go func(fleetID string) {
@@ -657,16 +660,18 @@ func (g *Game) confirmNavFree() {
 
 	g.clearSeaNavMarker()
 
-	go func() {
-		err := g.api.NavigateFleet(fid, tx, ty)
-		if err != nil {
-			g.Log("Navigation failed: %v", err)
-		} else {
-			g.Log("Cap mis sur (%d, %d)", tx, ty)
-		}
-		// Refresh status to see movement
-		g.loadPlayerData()
-	}()
+	g.withRum(fid, func() {
+		go func() {
+			err := g.api.NavigateFleet(fid, tx, ty)
+			if err != nil {
+				g.Log("Navigation failed: %v", err)
+			} else {
+				g.Log("Cap mis sur (%d, %d)", tx, ty)
+			}
+			// Refresh status to see movement
+			g.loadPlayerData()
+		}()
+	})
 }
 func (g *Game) loadPveTargets() {
 	if g.ui.PveTargetsBusy {
@@ -907,8 +912,13 @@ func (g *Game) DrawPveConfirmModal(screen *ebiten.Image) {
 func (g *Game) confirmPveChase() {
 	g.Log("[UI_PVE] send /pve/attack target_id=%s fleet_id=%s", g.ui.PveConfirmTargetID, g.ui.PveConfirmFleetID)
 
+	fleetID, targetID, load := g.ui.PveConfirmFleetID, g.ui.PveConfirmTargetID, g.ui.LoadChoice
+	g.withRum(fleetID, func() { g.sendPveChase(fleetID, targetID, load) })
+}
+
+func (g *Game) sendPveChase(fleetID, targetID string, load int) {
 	go func() {
-		err := g.api.SendPveAttack(g.ui.PveConfirmFleetID, g.ui.PveConfirmTargetID, g.ui.LoadChoice)
+		err := g.api.SendPveAttack(fleetID, targetID, load)
 		if err != nil {
 			g.Log("[PVE] Chase start failed: %v", err)
 
@@ -1011,7 +1021,6 @@ func (g *Game) engagePvpTarget(targetID string) {
 		return
 	}
 
-	g.ui.PveEngageBusy = true
 	g.ui.PveEngageError = ""
 	g.ui.PveEngageErrorCode = ""
 	g.ui.ShowPveEngageError = false
@@ -1019,7 +1028,11 @@ func (g *Game) engagePvpTarget(targetID string) {
 	g.ui.ShowPveResultUI = false
 
 	fleetID := fleet.ID
+	g.withRum(fleetID.String(), func() { g.sendPvpIslandAttack(fleetID, targetID) })
+}
 
+func (g *Game) sendPvpIslandAttack(fleetID uuid.UUID, targetID string) {
+	g.ui.PveEngageBusy = true
 	g.Log("[PVP] engage start island=%s fleet=%s", targetID, fleetID.String()[:8])
 
 	go func() {

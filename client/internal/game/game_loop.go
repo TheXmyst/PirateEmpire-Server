@@ -68,6 +68,8 @@ func (g *Game) updateGame() error {
 		ebiten.SetFullscreen(!ebiten.IsFullscreen())
 	}
 
+	g.updateRumGate()
+
 	// Route to state-specific update logic
 	if err := g.updateByState(); err != nil {
 		return err

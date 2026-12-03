@@ -782,6 +782,20 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 	}
 	currentY += 25
 
+	// Autonomie en rhum (72 rhum/h par navire, voir rum_gate_ui.go).
+	if n := len(fleet.Ships); n > 0 {
+		rumLine, rumClr := "Rhum : aucun à bord, la flotte partira avec des malus", color.Color(themeOrange)
+		if h := rumHours(&fleet); fleet.Cargo[domain.Rum] > 0 {
+			rumLine = fmt.Sprintf("Rhum : environ %s d'autonomie (%s rhum/h)", formatRumHours(h), formatThousands(rumPerShipHour*float64(n)))
+			rumClr = themeMuted
+			if h < rumGateMinHours {
+				rumClr = themeGold
+			}
+		}
+		drawLabel(screen, rumLine, startX+20, currentY+2, 13, false, rumClr)
+		currentY += 22
+	}
+
 	// 3. Debug Log (Client-side console)
 	if g.ui.LastLogFleetID != fleet.ID.String() {
 		g.ui.LastLogFleetID = fleet.ID.String()
