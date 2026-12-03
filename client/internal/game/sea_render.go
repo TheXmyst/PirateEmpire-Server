@@ -67,6 +67,13 @@ type seaGfx struct {
 	t0    time.Time
 	rnd   *rand.Rand
 
+	// Allègements (sea_quality.go).
+	rep     map[*ebiten.Image]*ebiten.Image // tuiles d'eau regroupées 4×4
+	lowBuf  *ebiten.Image                   // mer en résolution réduite
+	plaques map[string]seaPlaqueImg         // étiquettes déjà dessinées
+	glintOn [][3]float64                    // reflets allumés pendant cette image
+	rs      float64                         // échelle de l'image de la mer (1 ou 0.75)
+
 	// Réouverture de la mer : voir seaResyncIfReopened.
 	lastTick  time.Time
 	snapUntil atomic.Int64
@@ -273,6 +280,15 @@ func (g *Game) seaLayer(dst, tile *ebiten.Image, sc, vx, vy, alpha, t, ax float6
 	TX, T := 256*sc*ax*ez, 256*sc*ez
 	ox := seaMod(-g.camX*g.camZoom+W/2+t*vx*ez, TX) - TX
 	oy := seaMod(-g.camY*g.camZoom+H/2+t*vy*ez, T) - T
+	retX, retY, retTX, retT := ox, oy, TX, T
+	// Tuile minuscule à l'écran (dézoom) : on dessine des blocs de 4×4 tuiles.
+	src, srcN := tile, 256.0
+	if T < 128 {
+		src, srcN = g.sea.repeated(tile), 256*seaRepN
+		TX, T = TX*seaRepN, T*seaRepN
+		ox = seaMod(-g.camX*g.camZoom+W/2+t*vx*ez, TX) - TX
+		oy = seaMod(-g.camY*g.camZoom+H/2+t*vy*ez, T) - T
+	}
 	op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
 	if lighter {
 		op.Blend = ebiten.BlendLighter
@@ -283,14 +299,14 @@ func (g *Game) seaLayer(dst, tile *ebiten.Image, sc, vx, vy, alpha, t, ax float6
 		for i := 0; ox+float64(i)*TX < W; i++ {
 			x0, x1 := math.Round(ox+float64(i)*TX), math.Round(ox+float64(i+1)*TX)
 			op.GeoM.Reset()
-			op.GeoM.Scale((x1-x0)/256, (y1-y0)/256)
+			op.GeoM.Scale((x1-x0)/srcN, (y1-y0)/srcN)
 			op.GeoM.Translate(x0, y0)
 			op.ColorScale.Reset()
 			op.ColorScale.ScaleAlpha(float32(alpha))
-			dst.DrawImage(tile, op)
+			dst.DrawImage(src, op)
 		}
 	}
-	return ox, oy, TX, T
+	return retX, retY, retTX, retT
 }
 
 // ---------- l'eau ----------
@@ -310,20 +326,33 @@ func (g *Game) drawSeaWater(screen *ebiten.Image) bool {
 	op.GeoM.Scale(W/64, H/64)
 	screen.DrawImage(s.bg, op)
 
+	if seaEco() {
+		// Économie : la grande houle seule, sur le dégradé de fond.
+		g.seaLayer(screen, s.swell, 2.2, 8, 2, 0.75, t, 2.2, false)
+		return true
+	}
+
 	g.seaLayer(screen, s.depth, 7, 1.5, 0.8, 0.55, t, 1, false)                      // zones plus ou moins profondes
 	sx0, sy0, STX, ST := g.seaLayer(screen, s.swell, 2.2, 8, 2, 0.75, t, 2.2, false) // grande houle, étirée par le vent
 	g.seaLayer(screen, s.chop, 0.8, 5, 6, 0.3, t, 1.6, false)                        // clapot fin
 	g.seaLayer(screen, s.tileB, 3.2, -6, 7, 0.07, t, 1, true)                        // reflets sous la surface
 
-	// Scintillements du soleil sur les crêtes.
+	// Scintillements du soleil sur les crêtes. Leur éclat ne dépend que du
+	// temps : on cherche une fois les reflets allumés, puis on les pose sur
+	// chaque tuile de houle.
+	on := s.glintOn[:0]
+	for _, gl := range seaGlints {
+		a := math.Pow(math.Max(0, math.Sin(t*gl[3]*2.2+gl[2])), 14)
+		if a >= 0.05 {
+			on = append(on, [3]float64{gl[0], gl[1], a})
+		}
+	}
+	s.glintOn = on
 	kx, k := STX/256, ST/256
-	for y := sy0; y < H; y += ST {
+	for y := sy0; y < H && len(on) > 0; y += ST {
 		for x := sx0; x < W; x += STX {
-			for _, gl := range seaGlints {
-				a := math.Pow(math.Max(0, math.Sin(t*gl[3]*2.2+gl[2])), 14)
-				if a < 0.05 {
-					continue
-				}
+			for _, gl := range on {
+				a := gl[2]
 				px, py := x+gl[0]*kx, y+gl[1]*k
 				if px < -4 || py < -4 || px > W+4 || py > H+4 {
 					continue
@@ -377,7 +406,14 @@ type seaLabel struct {
 	title, sub string
 	accent     color.Color
 	stars      int
-	extra      func(x, top float64)
+	extra      func(dst *ebiten.Image, x, top float64)
+}
+
+// seaOverlay : ce qui se dessine par-dessus la mer, toujours en taille réelle
+// (même quand la mer est en résolution réduite).
+type seaOverlay struct {
+	labels   []seaLabel
+	hoverPvp *domain.PveTarget
 }
 
 // seaHeading : cap lissé d'une flotte. (dx, dy) = direction du mouvement sur la
@@ -413,6 +449,11 @@ func (g *Game) seaFleet(dst *ebiten.Image, items *[]seaItem, key string, types [
 	ez := g.camZoom * seaWS
 	k := ez * seaShipK
 	ca, sa := math.Cos(head), math.Sin(head)
+	eco := seaEco()
+	wakeRate := 22.0
+	if eco {
+		wakeRate = 8
+	}
 	di := int(math.Round(seaMod(head, 2*math.Pi)/(2*math.Pi)*16)) % 16
 	for i, typ := range types {
 		cells, ok := s.ships[typ]
@@ -434,7 +475,7 @@ func (g *Game) seaFleet(dst *ebiten.Image, items *[]seaItem, key string, types [
 			py = y + (-back*sa+lat*ca)*0.6
 		}
 		// Sillage : petites particules d'écume à la poupe.
-		if moving && s.rnd.Float64() < g.dt*22 {
+		if moving && s.rnd.Float64() < g.dt*wakeRate {
 			L := seaShipLen[typ] * seaWS
 			s.wakes = append(s.wakes, seaWake{
 				x: px - ca*L*0.5, y: py - sa*L*0.3 + 3*seaWS,
@@ -448,19 +489,21 @@ func (g *Game) seaFleet(dst *ebiten.Image, items *[]seaItem, key string, types [
 		roll := math.Sin(t*1.25+idx*2.1) * 0.025
 		lead := i == 0
 		// Ombre portée projetée sur l'eau (soleil en haut à droite), sous tout le reste.
-		*items = append(*items, seaItem{y: py - 1e6, draw: func() {
-			sx, sy := g.seaToScreen(px, py)
-			var shear ebiten.GeoM
-			shear.SetElement(0, 1, 0.75)
-			shear.SetElement(1, 1, -0.32)
-			op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
-			op.GeoM.Translate(-seaShipAncX, -seaShipAncY)
-			op.GeoM.Scale(k, k)
-			op.GeoM.Concat(shear)
-			op.GeoM.Translate(sx, sy+2)
-			op.ColorScale.Scale(0, 0, 0, 0.38)
-			dst.DrawImage(spr, op)
-		}})
+		if !eco {
+			*items = append(*items, seaItem{y: py - 1e6, draw: func() {
+				sx, sy := g.seaToScreen(px, py)
+				var shear ebiten.GeoM
+				shear.SetElement(0, 1, 0.75)
+				shear.SetElement(1, 1, -0.32)
+				op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
+				op.GeoM.Translate(-seaShipAncX, -seaShipAncY)
+				op.GeoM.Scale(k, k)
+				op.GeoM.Concat(shear)
+				op.GeoM.Translate(sx, sy+2)
+				op.ColorScale.Scale(0, 0, 0, 0.38)
+				dst.DrawImage(spr, op)
+			}})
+		}
 		*items = append(*items, seaItem{y: py, draw: func() {
 			sx, sy := g.seaToScreen(px, py)
 			fw := 1.0
@@ -532,41 +575,15 @@ func (g *Game) seaIsland(dst *ebiten.Image, items *[]seaItem, view int, x, y, k 
 }
 
 // seaPlaque : étiquette bois et or (nom + sous-titre), centrée en x, bas en y.
+// L'image de l'étiquette est gardée en mémoire (sea_quality.go).
 func (g *Game) seaPlaque(dst *ebiten.Image, l seaLabel) {
-	tf, sf := bodyFace(12, true), bodyFace(11, false)
-	w1 := textWidth(l.title, tf)
-	w2 := 0.0
-	if l.sub != "" {
-		w2 = textWidth(l.sub, sf)
-		if l.stars > 0 {
-			w2 += 6 + seaPveMaxStars*10
-		}
-	}
-	w := math.Max(w1, w2) + 18
-	h := 20.0
-	if l.sub != "" {
-		h = 34
-	}
-	bx, by := math.Round(l.x-w/2), math.Round(l.y-h)
-	accent := l.accent
-	if accent == nil {
-		accent = color.NRGBA{201, 154, 69, 255}
-	}
-	fillRoundRect(dst, bx+2, by+3, w, h, 5, color.NRGBA{0, 0, 0, 90})
-	fillRoundRect(dst, bx, by, w, h, 5, color.NRGBA{59, 39, 22, 255})
-	strokeRoundRect(dst, bx, by, w, h, 5, 1.2, accent)
-	drawText(dst, l.title, tf, l.x, by+3, color.NRGBA{243, 220, 160, 255}, alignCenter)
-	if l.sub != "" {
-		if l.stars > 0 {
-			sx := l.x - w2/2
-			drawText(dst, l.sub, sf, sx, by+18, color.NRGBA{199, 180, 141, 255}, alignLeft)
-			drawStars(dst, sx+textWidth(l.sub, sf)+6, by+25, l.stars, seaPveMaxStars, 4, false)
-		} else {
-			drawText(dst, l.sub, sf, l.x, by+18, color.NRGBA{199, 180, 141, 255}, alignCenter)
-		}
-	}
+	p := g.seaPlaqueCached(l)
+	bx, by := math.Round(l.x-p.w/2), math.Round(l.y-p.h)
+	op := &ebiten.DrawImageOptions{}
+	op.GeoM.Translate(bx-seaPlaquePad, by-seaPlaquePad)
+	dst.DrawImage(p.img, op)
 	if l.extra != nil {
-		l.extra(l.x, by+h)
+		l.extra(dst, l.x, by+p.h)
 	}
 }
 
@@ -579,11 +596,18 @@ const seaPveMaxStars = 4
 
 // drawSeaScene dessine îles, flottes (joueur, PvE, PvP), sillages, nuages et
 // étiquettes, dans l'ordre de profondeur (ce qui est plus bas passe devant).
-func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) {
+// Les étiquettes ne sont pas dessinées ici : elles sont renvoyées pour
+// drawSeaOverlay, avec des positions en pixels de l'écran réel.
+func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 	s := &g.sea
 	t := time.Since(s.t0).Seconds()
 	ez := g.camZoom * seaWS
 	W, H := float64(g.screenWidth), float64(g.screenHeight)
+	eco := seaEco()
+	rs := s.rs
+	if rs <= 0 {
+		rs = 1
+	}
 	var items []seaItem
 	var labels []seaLabel
 	labelUp := 95 * seaWS // au-dessus des mâts
@@ -627,11 +651,12 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) {
 			l.sub, l.stars, l.accent = "Épave à piller", 0, color.NRGBA{108, 196, 138, 255}
 			if !isModalOpen {
 				sx, sy := g.seaToScreen(target.RealX, target.RealY)
+				sx, sy = sx/rs, sy/rs
 				tutMark("sea.wreck", hudRect{sx - 45, sy - 40, 90, 70})
 			}
 		}
 		if hover {
-			l.extra = func(cx, top float64) { g.seaDangerRating(screen, target, cx, top+6) }
+			l.extra = func(dst *ebiten.Image, cx, top float64) { g.seaDangerRating(dst, target, cx, top+6) }
 		}
 		labels = append(labels, l)
 	}
@@ -745,8 +770,12 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) {
 			wakes = append(wakes, p)
 		}
 	}
-	if len(wakes) > 260 {
-		wakes = wakes[len(wakes)-260:]
+	maxWakes := 260
+	if eco {
+		maxWakes = 80
+	}
+	if len(wakes) > maxWakes {
+		wakes = wakes[len(wakes)-maxWakes:]
 	}
 	s.wakes = wakes
 	for _, p := range s.wakes {
@@ -761,6 +790,11 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) {
 	sort.SliceStable(items, func(i, j int) bool { return items[i].y < items[j].y })
 	for _, it := range items {
 		it.draw()
+	}
+
+	if eco {
+		// Économie : ni nuages ni vignette.
+		return g.seaOverlayFrom(labels, hoverPvp, rs)
 	}
 
 	// Ombres de nuages qui passent (elles suivent la caméra pour ne jamais manquer).
@@ -779,16 +813,31 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) {
 	vop.GeoM.Scale(W/float64(vg.Bounds().Dx()-1), H/float64(vg.Bounds().Dy()-1))
 	screen.DrawImage(vg, vop)
 
-	// Étiquettes par-dessus tout (elles sont trop chargées quand on dézoome beaucoup).
-	for _, l := range labels {
+	return g.seaOverlayFrom(labels, hoverPvp, rs)
+}
+
+// seaOverlayFrom : remet les étiquettes en pixels de l'écran réel.
+func (g *Game) seaOverlayFrom(labels []seaLabel, hoverPvp *domain.PveTarget, rs float64) seaOverlay {
+	if rs != 1 {
+		for i := range labels {
+			labels[i].x /= rs
+			labels[i].y /= rs
+		}
+	}
+	return seaOverlay{labels: labels, hoverPvp: hoverPvp}
+}
+
+// drawSeaOverlay : étiquettes et infobulle, par-dessus la mer, en taille réelle.
+func (g *Game) drawSeaOverlay(screen *ebiten.Image, ov seaOverlay) {
+	W, H := float64(g.screenWidth), float64(g.screenHeight)
+	for _, l := range ov.labels {
 		if l.y < -40 || l.y > H+60 || l.x < -150 || l.x > W+150 {
 			continue
 		}
 		g.seaPlaque(screen, l)
 	}
-
-	if hoverPvp != nil {
-		g.seaPvpTooltip(screen, *hoverPvp)
+	if ov.hoverPvp != nil {
+		g.seaPvpTooltip(screen, *ov.hoverPvp)
 	}
 }
 
