@@ -791,6 +791,7 @@ func handleReturningFromAttack(db *gorm.DB, fleet *domain.Fleet) {
 
 		// Deposit loot (From Cargo now, covering both Loot and any other stock)
 		depositedLog := ""
+		keptRum := 0.0
 		if len(fleet.Cargo) > 0 {
 			var island domain.Island
 			if err := db.Where("id = ?", fleet.IslandID).First(&island).Error; err == nil {
@@ -799,8 +800,13 @@ func handleReturningFromAttack(db *gorm.DB, fleet *domain.Fleet) {
 					island.Resources = make(map[domain.ResourceType]float64)
 				}
 
-				// Add all Cargo to island
+				// Add all Cargo to island (sauf la réserve de rhum, qui
+				// reste à bord pour la prochaine sortie)
 				for resType, amount := range fleet.Cargo {
+					if resType == domain.Rum {
+						amount = economy.RumToUnload(amount, len(fleet.Ships))
+						keptRum = fleet.Cargo[resType] - amount
+					}
 					if amount > 0 {
 						island.Resources[resType] += amount
 						depositedLog += fmt.Sprintf("%.0f %s, ", amount, resType)
@@ -844,6 +850,9 @@ func handleReturningFromAttack(db *gorm.DB, fleet *domain.Fleet) {
 		// hook BeforeSave ne réécrivait pas la colonne, la cargaison restait en
 		// base et le butin était compté deux fois (île + flotte).
 		fleet.Cargo = map[domain.ResourceType]float64{}
+		if keptRum > 0 {
+			fleet.Cargo[domain.Rum] = keptRum
+		}
 
 		db.Save(fleet)
 		logger.Info("[PVP_TRAVEL] Fleet reset to Idle", "fleet_id", fleet.ID)

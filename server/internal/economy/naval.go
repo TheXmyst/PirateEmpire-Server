@@ -152,3 +152,23 @@ func ComputeRumConsumption(shipCount int, isNPC bool) float64 {
 	}
 	return baseCons * PlayerRumConsumptionMultiplier
 }
+
+// RumReserveHours : le rhum qu'une flotte garde à bord en rentrant au port,
+// en heures de mer. Au-delà (rhum récolté sur un spot, par exemple), le
+// surplus est déchargé sur l'île comme le reste de la cargaison.
+const RumReserveHours = 4.0
+
+// RumReserveCap : quantité de rhum gardée à bord au retour pour shipCount navires.
+func RumReserveCap(shipCount int) float64 {
+	return ComputeRumConsumption(shipCount, false) * 3600 * RumReserveHours
+}
+
+// RumToUnload : part du rhum de la cale à décharger au port (ce qui dépasse
+// la réserve de RumReserveHours heures).
+func RumToUnload(inCargo float64, shipCount int) float64 {
+	extra := inCargo - RumReserveCap(shipCount)
+	if extra < 0 {
+		return 0
+	}
+	return extra
+}

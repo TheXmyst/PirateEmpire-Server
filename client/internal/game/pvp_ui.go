@@ -35,17 +35,21 @@ func (g *Game) executePvpAttack() {
 		return
 	}
 
-	g.ui.PvpAttackBusy = true
-	g.ui.PvpAttackError = ""
-
 	targetID := g.ui.PvpSelectedTarget.ID
 	fleetID := g.ui.PvpSelectedFleetID
+	load := g.ui.LoadChoice
+	g.withRum(fleetID, func() { g.sendPvpAttack(fleetID, targetID, load) })
+}
+
+func (g *Game) sendPvpAttack(fleetID, targetID string, load int) {
+	g.ui.PvpAttackBusy = true
+	g.ui.PvpAttackError = ""
 
 	go func() {
 		defer func() { g.ui.PvpAttackBusy = false }()
 
 		// Send fleet to attack (travel system)
-		travelTime, distance, err := g.api.SendPvpAttack(fleetID, targetID, g.ui.LoadChoice)
+		travelTime, distance, err := g.api.SendPvpAttack(fleetID, targetID, load)
 		if err != nil {
 			g.ui.PvpAttackError = friendlyError(err)
 			return

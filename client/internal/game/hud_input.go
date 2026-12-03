@@ -129,6 +129,7 @@ func (g *Game) IsModalOpen() bool {
 		g.quest.open ||
 		g.inv.open ||
 		g.mail.open ||
+		g.rum.open ||
 		(g.techUI != nil && g.techUI.Visible) ||
 		g.ui.ShowTavernUI ||
 		g.ui.ShowMilitiaUI ||
@@ -210,6 +211,9 @@ func (g *Game) GetActiveModalName() string {
 	}
 	// Fenêtres de la barre du bas : en mer, les clics ne doivent pas
 	// traverser jusqu'à la carte.
+	if g.rum.open {
+		return "RumGate"
+	}
 	if g.mail.open {
 		return "Messages"
 	}

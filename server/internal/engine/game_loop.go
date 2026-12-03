@@ -240,6 +240,11 @@ func arriveHome(island *domain.Island, f *domain.Fleet) {
 	}
 	depositedLog := ""
 	for res, amount := range f.Cargo {
+		if res == domain.Rum {
+			// Le rhum reste à bord pour la prochaine sortie (jusqu'à
+			// RumReserveHours heures de mer) : seul le surplus descend.
+			amount = economy.RumToUnload(amount, len(f.Ships))
+		}
 		if amount > 0 {
 			if deposited := island.Deposit(res, amount); deposited > 0 {
 				depositedLog += fmt.Sprintf("%.0f %s, ", deposited, res)
