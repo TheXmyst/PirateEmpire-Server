@@ -69,13 +69,109 @@ const (
 	maxRumReduction       = 0.30
 	maxDamageTakenBonus   = 0.40
 	maxEngagementBonusPct = 0.60
+	maxStackedReduction   = 0.80
 )
 
 func lerp(level int, base, max float64) float64 { return ScaleFloat(level, base, max) }
 func lerpInt(level int, base, max int) int      { return ScaleInt(level, base, max) }
 
 // ComputeCaptainEffects calcule les effets d'un capitaine (nil = aucun effet).
+// Si c commande une flotte (voir FleetCaptain), les capitaines seconds de
+// c.Seconds ajoutent la moitié de leurs effets (voir addSecondEffects), puis
+// les plafonds s'appliquent au total.
 func ComputeCaptainEffects(c *domain.Captain) CaptainEffects {
+	e := rawCaptainEffects(c)
+	if c != nil {
+		for i := range c.Seconds {
+			addSecondEffects(&e, rawCaptainEffects(&c.Seconds[i]))
+		}
+	}
+	if e.RumReductionPct > maxRumReduction {
+		e.RumReductionPct = maxRumReduction
+	}
+	if e.DamageTakenReduction > maxDamageTakenBonus {
+		e.DamageTakenReduction = maxDamageTakenBonus
+	}
+	// Réductions additionnées avec les seconds : jamais 100 % ou plus.
+	for _, r := range []*float64{&e.SeaDecayReduction, &e.LowMoraleDecayReduction, &e.EnemyMoraleBonusReduction, &e.UnfavorableWindReduction} {
+		if *r > maxStackedReduction {
+			*r = maxStackedReduction
+		}
+	}
+	return e
+}
+
+// SecondShare : part des effets d'un capitaine second (choix de Kevin, 04/12).
+const SecondShare = 0.5
+
+// halfPct : moitié d'un pourcentage, arrondie au point inférieur
+// (0,15 -> 0,07 ; 0,063 -> 0,03).
+func halfPct(v float64) float64 {
+	if v <= 0 {
+		return 0
+	}
+	return math.Floor(v*100*SecondShare+1e-9) / 100
+}
+
+// halfInt : moitié d'une valeur entière, arrondie à l'inférieur (5 -> 2).
+func halfInt(v int) int {
+	if v <= 0 {
+		return 0
+	}
+	return int(math.Floor(float64(v) * SecondShare))
+}
+
+// addSecondEffects ajoute à e la part d'un capitaine second. Les effets
+// « tout ou rien » (vent jamais défavorable, pas de baisse de moral en mer) et
+// le bonus réservé au navire amiral ne se partagent pas. Les seuils (moral
+// plancher, seuil de moral bas) prennent la plus haute valeur au lieu de
+// s'additionner.
+func addSecondEffects(e *CaptainEffects, s CaptainEffects) {
+	e.SpeedPct += halfPct(s.SpeedPct)
+	e.FavorableWindSpeedPct += halfPct(s.FavorableWindSpeedPct)
+	e.UnfavorableWindReduction += halfPct(s.UnfavorableWindReduction)
+	e.PursuitSpeedPct += halfPct(s.PursuitSpeedPct)
+	if v := halfPct(s.LowMoraleSpeedPct); v > 0 {
+		e.LowMoraleSpeedPct += v
+		if s.LowMoraleThreshold > e.LowMoraleThreshold {
+			e.LowMoraleThreshold = s.LowMoraleThreshold
+		}
+	}
+	e.RumReductionPct += halfPct(s.RumReductionPct)
+
+	e.CargoPct += halfPct(s.CargoPct)
+	e.HarvestPct += halfPct(s.HarvestPct)
+	e.LootPct += halfPct(s.LootPct)
+	e.TicketChance += halfPct(s.TicketChance)
+
+	e.FleetDamagePct += halfPct(s.FleetDamagePct)
+	e.DamageTakenReduction += halfPct(s.DamageTakenReduction)
+	e.VsNpcDamagePct += halfPct(s.VsNpcDamagePct)
+	e.RPSAdvantageBonus += halfPct(s.RPSAdvantageBonus)
+	for k, v := range s.CrewTypeDamagePct {
+		if h := halfPct(v); h > 0 {
+			e.CrewTypeDamagePct[k] += h
+		}
+	}
+	e.CrewSavePct += halfPct(s.CrewSavePct)
+	e.HPPct += halfPct(s.HPPct)
+
+	if v := halfInt(s.MoraleFloor); v > e.MoraleFloor {
+		e.MoraleFloor = v
+	}
+	e.EnemyMoraleDamage += halfInt(s.EnemyMoraleDamage)
+	e.MoraleBonusAmplify += halfPct(s.MoraleBonusAmplify)
+	e.EnemyMoraleBonusReduction += halfPct(s.EnemyMoraleBonusReduction)
+	e.SeaDecayReduction += halfPct(s.SeaDecayReduction)
+	e.LowMoraleDecayReduction += halfPct(s.LowMoraleDecayReduction)
+	e.PortRecoveryPct += halfPct(s.PortRecoveryPct)
+	e.DepartureMorale += halfInt(s.DepartureMorale)
+	e.VictoryMorale += halfInt(s.VictoryMorale)
+}
+
+// rawCaptainEffects : effets d'un seul capitaine, étoiles comprises, sans les
+// seconds ni les plafonds.
+func rawCaptainEffects(c *domain.Captain) CaptainEffects {
 	e := CaptainEffects{CrewTypeDamagePct: map[string]float64{}}
 	if c == nil {
 		return e
@@ -192,13 +288,6 @@ func ComputeCaptainEffects(c *domain.Captain) CaptainEffects {
 	e.SpeedPct += stars.NavalSpeedBonusPct
 	e.DamageTakenReduction += stars.NavalDamageReductionPct
 	e.RumReductionPct += stars.RumConsumptionReductionPct
-
-	if e.RumReductionPct > maxRumReduction {
-		e.RumReductionPct = maxRumReduction
-	}
-	if e.DamageTakenReduction > maxDamageTakenBonus {
-		e.DamageTakenReduction = maxDamageTakenBonus
-	}
 	return e
 }
 
@@ -207,7 +296,9 @@ func ComputeCaptainEffects(c *domain.Captain) CaptainEffects {
 // -----------------------------------------------------------------------------
 
 // FleetCaptain renvoie le capitaine du navire amiral (voir SelectFlagshipShip),
-// ou nil. captains = les capitaines du joueur.
+// ou nil. captains = les capitaines du joueur. Le résultat est une copie dont
+// Seconds contient les capitaines des autres navires de la flotte : ils
+// ajoutent la moitié de leurs effets (ComputeCaptainEffects).
 func FleetCaptain(fleet *domain.Fleet, captains []domain.Captain) *domain.Captain {
 	if fleet == nil || len(captains) == 0 {
 		return nil
@@ -216,15 +307,37 @@ func FleetCaptain(fleet *domain.Fleet, captains []domain.Captain) *domain.Captai
 	if flagship == nil {
 		return nil
 	}
+	cmd := shipCaptain(flagship, captains)
+	if cmd == nil {
+		return nil
+	}
+	out := *cmd
+	out.Seconds = nil
+	for i := range fleet.Ships {
+		s := &fleet.Ships[i]
+		if s.ID == flagship.ID || s.State == "Destroyed" {
+			continue
+		}
+		if c := shipCaptain(s, captains); c != nil && c.ID != cmd.ID {
+			sec := *c
+			sec.Seconds = nil
+			out.Seconds = append(out.Seconds, sec)
+		}
+	}
+	return &out
+}
+
+// shipCaptain : capitaine à bord d'un navire, ou nil.
+func shipCaptain(ship *domain.Ship, captains []domain.Captain) *domain.Captain {
 	for i := range captains {
 		c := &captains[i]
-		if flagship.CaptainID != nil && *flagship.CaptainID == c.ID {
+		if ship.CaptainID != nil && *ship.CaptainID == c.ID {
 			return c
 		}
 	}
 	for i := range captains {
 		c := &captains[i]
-		if c.AssignedShipID != nil && *c.AssignedShipID == flagship.ID {
+		if c.AssignedShipID != nil && *c.AssignedShipID == ship.ID {
 			return c
 		}
 	}
@@ -289,6 +402,7 @@ func CaptainEffectLines(c *domain.Captain) []string {
 	}
 	tmp := *c
 	tmp.Stars = 0
+	tmp.Seconds = nil
 	e := ComputeCaptainEffects(&tmp)
 	var out []string
 	add := func(s string) { out = append(out, s) }

@@ -171,6 +171,12 @@ func (g *Game) UpdateFleetUI() {
 		// La fenêtre Équipage gère ses propres entrées (UpdateCrewAssignmentModal).
 		return
 	}
+	if g.ui.ShowShipPicker {
+		if consumeEscape() {
+			g.closeShipPicker()
+		}
+		return // la fenêtre gère ses clics au dessin
+	}
 	if consumeEscape() {
 		if g.ui.ShowCaptainModal {
 			g.ui.ShowCaptainModal = false
@@ -295,7 +301,7 @@ func (g *Game) UpdateFleetUI() {
 				}
 				shipsStartY := contentY + headerH + 10 - g.ui.FleetDetailsScroll
 				currentY := shipsStartY + 25
-				lineH := 100.0
+				lineH := fleetShipCardH
 
 				// Re-filter active ships to match display
 				activeShips := make([]domain.Ship, 0)
@@ -323,6 +329,10 @@ func (g *Game) UpdateFleetUI() {
 				for _, ship := range activeShips {
 					// Check vertical bounds of this row
 					if fmy >= currentY && fmy <= currentY+lineH {
+						// Bande du bas : amiral, remplacer, sortir de la flotte
+						if g.handleFleetShipStrip(selectedFleet, ship, col1X, currentY, colW+3*colGap, fleetDocked, fmx, fmy) {
+							return
+						}
 
 						// Button B: GÉRER (Crew)
 						btnCrewY := currentY + 50
@@ -382,6 +392,16 @@ func (g *Game) UpdateFleetUI() {
 					}
 
 					currentY += lineH + 10
+				}
+
+				// Ajouter un navire (sous la liste)
+				if r := fleetAddShipRect(col1X, currentY); g.freeShipsAtPort(selectedFleet) > 0 && r.has(fmx, fmy) {
+					if !fleetDocked {
+						g.fleetAtSeaMessage()
+						return
+					}
+					g.openShipPicker(selectedFleet.ID, nil)
+					return
 				}
 			}
 		}
@@ -450,7 +470,7 @@ func (g *Game) DrawFleetUI(screen *ebiten.Image) {
 	// Quand une fenêtre est ouverte par-dessus, les boutons de la fiche
 	// (cargaison...) ne doivent pas recevoir le clic qui la traverse.
 	savedClick := pointer.clickForDraw
-	if g.ui.ShowCrewModal || g.ui.ShowCaptainModal {
+	if g.ui.ShowCrewModal || g.ui.ShowCaptainModal || g.ui.ShowShipPicker {
 		pointer.clickForDraw = false
 	}
 
@@ -487,6 +507,11 @@ func (g *Game) DrawFleetUI(screen *ebiten.Image) {
 	// Draw crew assignment modal if open (overlay on top)
 	if g.ui.ShowCrewModal {
 		g.DrawCrewAssignmentModal(screen)
+	}
+
+	// Choix d'un navire (ajouter / remplacer)
+	if g.ui.ShowShipPicker {
+		g.DrawShipPicker(screen)
 	}
 }
 
@@ -621,7 +646,7 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 	drawText(screen, "Actions", hdr, subCol4X, shipsStartY, themeMuted, alignLeft)
 
 	currentY := shipsStartY + 25
-	lineH := 100.0 // Taller cards for better detail
+	lineH := fleetShipCardH // carte navire + bande amiral / remplacer / sortir
 
 	for _, ship := range activeShips {
 		// Card BG
@@ -675,8 +700,16 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 			drawLabel(screen, ellipsize(captain.Name, bodyFace(14, true), subCol3W-10), subCol3X, currentY+8, 14, true, rarityColor(captain.Rarity))
 			uiPrint(screen, fmt.Sprintf("Niveau %d", captain.Level), int(subCol3X), int(currentY)+30)
 			drawStars(screen, subCol3X, currentY+60, captain.Stars, maxStars, 6, false)
+			role, roleClr := "Commandant · 100 %", color.Color(themeGold)
+			if !isFlagship(&fleet, ship.ID) {
+				role, roleClr = "Second · 50 %", themeMuted
+			}
+			drawText(screen, ellipsize(role, bodyFace(11.5, true), subCol3W-10), bodyFace(11.5, true), subCol3X, currentY+74, roleClr, alignLeft)
 		} else {
 			uiPrint(screen, "Aucun capitaine", int(subCol3X), int(currentY)+8)
+			if isFlagship(&fleet, ship.ID) {
+				drawText(screen, "La flotte n'a pas de chef", bodyFace(11.5, true), subCol3X, currentY+30, themeOrange, alignLeft)
+			}
 		}
 
 		// 4. Actions (Captain buttons)
@@ -695,7 +728,17 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 			}
 		}
 
+		// 5. Bande du bas : navire amiral, remplacer, sortir de la flotte
+		g.drawFleetShipStrip(screen, &fleet, ship, captain != nil, col1X, currentY, colW+3*colGap, docked)
+
 		currentY += lineH + 10
+	}
+
+	// Ajouter un navire libre du port
+	if n := g.freeShipsAtPort(&fleet); n > 0 {
+		r := fleetAddShipRect(col1X, currentY)
+		drawButton(screen, r.x, r.y, r.w, r.h, fmt.Sprintf("+ Ajouter un navire (%d au port)", n), dockedKind(docked, btnSecondary))
+		currentY += r.h + 10
 	}
 
 	// CARGO SECTION
