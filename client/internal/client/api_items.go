@@ -113,3 +113,34 @@ func (c *APIClient) SpeedupTimer(kind, id string, free bool) (*SpeedupResponse, 
 	}
 	return &out, nil
 }
+
+// AdminItem : un objet que l'admin peut donner (menu F1).
+type AdminItem struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+}
+
+// AdminItems : catalogue des objets (admin seulement).
+func (c *APIClient) AdminItems() ([]AdminItem, int, error) {
+	var out struct {
+		Items  []AdminItem `json:"items"`
+		MaxQty int         `json:"max_qty"`
+	}
+	if err := c.getJSON("/admin/items", &out); err != nil {
+		return nil, 0, err
+	}
+	return out.Items, out.MaxQty, nil
+}
+
+// AdminGiveItems donne qty exemplaires d'un objet à un joueur (vide = soi).
+func (c *APIClient) AdminGiveItems(username, itemID string, qty int) (string, error) {
+	var out struct {
+		Message string `json:"message"`
+	}
+	body := map[string]interface{}{"username": username, "item_id": itemID, "qty": qty}
+	if err := c.postJSON("/admin/give-items", body, &out); err != nil {
+		return "", err
+	}
+	return out.Message, nil
+}

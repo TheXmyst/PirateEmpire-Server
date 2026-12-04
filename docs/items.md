@@ -88,3 +88,12 @@ dans l'onglet Ressources de la boutique (voir `boutique.md`).
 - Table `player_items` (joueur, objet, quantité).
 - Client : `client/internal/game/inventory_ui.go` (Sac, boutons des chronos),
   `client/internal/client/api_items.go`.
+
+## Donner des objets (admin)
+
+Menu F1 → « Donner des objets » (admins seulement, marche aussi sur le
+serveur en ligne sans `DEV_ROUTES_ENABLED`). Pseudo vide = pour soi.
+`GET /admin/items` renvoie le catalogue (avec `tickets` pour les tickets de
+recrutement), `POST /admin/give-items` `{"username", "item_id", "qty"}`
+(1 à 999) livre dans le Sac. Un autre joueur reçoit un message dans ses
+Annonces.
