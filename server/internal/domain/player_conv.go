@@ -42,5 +42,7 @@ func (p *Player) ToDTO() *dto.PlayerDTO {
 		LastResetAt:                  p.LastResetAt,
 		DailyShardExchangeCount:      p.DailyShardExchangeCount,
 		DailyShardExchangeDay:        p.DailyShardExchangeDay,
+		VipUntil:                     p.VipUntil,
+		PassPremiumUntil:             p.PassPremiumUntil,
 	}
 }

@@ -230,38 +230,70 @@ func NextParisMidnight(t time.Time) time.Time {
 	return time.Date(lt.Year(), lt.Month(), lt.Day()+1, 0, 0, 0, 0, loc)
 }
 
-// DailyRewardState : où en est un joueur dans le calendrier.
+// DailyRewardState : où en est un joueur dans le calendrier de la semaine.
+//   - Taken : cases déjà prises cette semaine ;
 //   - Next : numéro (à partir de 1) de la prochaine case à prendre ;
-//   - CanClaim : il n'a pas encore pris de case aujourd'hui.
+//   - CanClaim : il n'a pas encore pris de case aujourd'hui et il reste une case ;
+//   - DaysLeft : jours restants dans la semaine, aujourd'hui compris ;
+//   - LastReachable : la dernière case (ticket légendaire) est encore atteignable.
 //
-// Un jour manqué ne fait rien perdre : on reprend à la case suivante. Après
-// la dernière case, le cycle recommence à la case 1.
+// Le calendrier va du lundi au dimanche (heure de Paris) et repart à zéro
+// chaque lundi. Chaque connexion donne la prochaine case pas encore prise :
+// un jour manqué fait prendre un jour de retard, et seul un joueur venu les
+// 7 jours d'affilée atteint la dernière case avant la remise à zéro.
 type DailyRewardState struct {
-	Next     int
-	CanClaim bool
+	Taken         int
+	Next          int
+	CanClaim      bool
+	DaysLeft      int
+	LastReachable bool
 }
 
-// ComputeDailyRewardState : état du calendrier à partir des colonnes du joueur.
+// weekStart : le lundi (AAAA-MM-JJ) de la semaine d'un jour AAAA-MM-JJ.
+func weekStart(day string) string {
+	t, err := time.Parse("2006-01-02", day)
+	if err != nil {
+		return ""
+	}
+	back := (int(t.Weekday()) + 6) % 7 // lundi = 0 ... dimanche = 6
+	return t.AddDate(0, 0, -back).Format("2006-01-02")
+}
+
+// daysLeftInWeek : jours restants jusqu'à dimanche, aujourd'hui compris.
+func daysLeftInWeek(day string) int {
+	t, err := time.Parse("2006-01-02", day)
+	if err != nil {
+		return 1
+	}
+	return 7 - (int(t.Weekday())+6)%7
+}
+
+// ComputeDailyRewardState : état du calendrier à partir des colonnes du joueur
+// (cases prises, dernier jour réclamé) et du jour à Paris.
 func ComputeDailyRewardState(taken int, lastDay, today string, nDays int) DailyRewardState {
 	if nDays <= 0 {
 		return DailyRewardState{}
 	}
-	if taken < 0 || taken >= nDays {
-		taken = 0
+	if lastDay == "" || weekStart(lastDay) != weekStart(today) || taken < 0 {
+		taken = 0 // nouvelle semaine
 	}
-	return DailyRewardState{Next: taken + 1, CanClaim: lastDay != today}
+	if taken > nDays {
+		taken = nDays
+	}
+	st := DailyRewardState{Taken: taken, Next: taken + 1, DaysLeft: daysLeftInWeek(today)}
+	st.CanClaim = lastDay != today && taken < nDays
+	claims := st.DaysLeft
+	if !st.CanClaim {
+		claims-- // plus rien aujourd'hui
+	}
+	st.LastReachable = taken >= nDays || taken+claims >= nDays
+	return st
 }
 
 // AdvanceDailyReward : nouvelle valeur de la colonne « cases prises » après
-// avoir pris la case du jour.
-func AdvanceDailyReward(taken, nDays int) int {
-	if nDays <= 0 {
-		return 0
-	}
-	if taken < 0 || taken >= nDays {
-		taken = 0
-	}
-	return (taken + 1) % nDays
+// avoir pris la case du jour (st vient de ComputeDailyRewardState).
+func AdvanceDailyReward(st DailyRewardState) int {
+	return st.Taken + 1
 }
 
 // ExtendUntil : prolonge un abonnement de days jours, à partir de maintenant

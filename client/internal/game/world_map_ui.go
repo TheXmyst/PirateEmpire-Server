@@ -151,6 +151,7 @@ func (g *Game) drawWorldMapTop(screen *ebiten.Image, ov seaOverlay) {
 	// s'afficher).
 	g.drawInventoryUI(screen)
 	g.drawMailUI(screen)
+	g.drawShopUI(screen)
 
 	// Draw Station Menu Overlay
 	if g.ui.ShowStationMenu {

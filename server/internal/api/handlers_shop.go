@@ -126,7 +126,12 @@ type DailyRewardsResponse struct {
 	Days     []DailyRewardDayDTO `json:"days"`
 	CanClaim bool                `json:"can_claim"`
 	// NextInSeconds : temps avant la prochaine case (minuit à Paris).
-	NextInSeconds int         `json:"next_in_seconds"`
+	NextInSeconds int `json:"next_in_seconds"`
+	// DaysLeftInWeek : jours avant la remise à zéro du lundi, aujourd'hui compris.
+	DaysLeftInWeek int `json:"days_left_in_week"`
+	// LastReachable : la dernière case (ticket légendaire) est encore possible
+	// cette semaine.
+	LastReachable bool        `json:"last_reachable"`
 	Vip           bool        `json:"vip"`
 	VipUntil      *time.Time  `json:"vip_until,omitempty"`
 	VipBonus      []GrantLine `json:"vip_bonus,omitempty"`
@@ -137,28 +142,26 @@ func buildDailyRewards(p *domain.Player, now time.Time) DailyRewardsResponse {
 	today := economy.ParisDay(now)
 	st := economy.ComputeDailyRewardState(p.DailyRewardDay, p.DailyRewardLastDay, today, len(days))
 	resp := DailyRewardsResponse{
-		Days:          make([]DailyRewardDayDTO, 0, len(days)),
-		CanClaim:      st.CanClaim,
-		NextInSeconds: int(economy.NextParisMidnight(now).Sub(now).Seconds()),
-		Vip:           vipActive(p, now),
-		VipBonus:      grantLines(economy.DailyVipBonus()),
+		Days:           make([]DailyRewardDayDTO, 0, len(days)),
+		CanClaim:       st.CanClaim,
+		NextInSeconds:  int(economy.NextParisMidnight(now).Sub(now).Seconds()),
+		Vip:            vipActive(p, now),
+		VipBonus:       grantLines(economy.DailyVipBonus()),
+		DaysLeftInWeek: st.DaysLeft,
+		LastReachable:  st.LastReachable,
 	}
 	if resp.Vip {
 		resp.VipUntil = p.VipUntil
 	}
 	// Case « du jour » : la prochaine à prendre, ou celle prise aujourd'hui.
 	todayIdx := st.Next
-	claimedUpTo := st.Next - 1 // cases déjà prises dans ce cycle
 	if !st.CanClaim {
-		todayIdx = st.Next - 1
-		if todayIdx == 0 { // la dernière case vient d'être prise : cycle complet
-			todayIdx, claimedUpTo = len(days), len(days)
-		}
+		todayIdx = st.Taken
 	}
 	for _, d := range days {
 		resp.Days = append(resp.Days, DailyRewardDayDTO{
 			Day: d.Day, Grants: grantLines(d.Grants),
-			Claimed: d.Day <= claimedUpTo, Today: d.Day == todayIdx,
+			Claimed: d.Day <= st.Taken, Today: d.Day == todayIdx,
 		})
 	}
 	return resp
@@ -174,7 +177,7 @@ func GetDailyRewards(c echo.Context) error {
 	if err := repository.GetDB().First(&p, "id = ?", player.ID).Error; err != nil {
 		return c.JSON(http.StatusNotFound, map[string]string{"error": "Joueur introuvable"})
 	}
-	return c.JSON(http.StatusOK, buildDailyRewards(&p, time.Now()))
+	return c.JSON(http.StatusOK, buildDailyRewards(&p, shopNow()))
 }
 
 // ClaimDailyRewardResponse : ce que la case a donné, et le calendrier à jour.
@@ -186,6 +189,9 @@ type ClaimDailyRewardResponse struct {
 
 var errDailyAlreadyClaimed = errors.New("already claimed")
 
+// shopNow : l'heure utilisée par le calendrier (remplaçable dans les tests).
+var shopNow = time.Now
+
 // ClaimDailyReward : POST /daily-rewards/claim
 func ClaimDailyReward(c echo.Context) error {
 	player := auth.GetAuthenticatedPlayer(c)
@@ -193,7 +199,7 @@ func ClaimDailyReward(c echo.Context) error {
 		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Authentification requise"})
 	}
 	days := economy.DailyRewardDays()
-	now := time.Now()
+	now := shopNow()
 	today := economy.ParisDay(now)
 	var resp ClaimDailyRewardResponse
 	err := repository.GetDB().Transaction(func(tx *gorm.DB) error {
@@ -206,7 +212,7 @@ func ClaimDailyReward(c echo.Context) error {
 			return errDailyAlreadyClaimed
 		}
 		// La condition sur le jour empêche un double clic de prendre deux cases.
-		next := economy.AdvanceDailyReward(p.DailyRewardDay, len(days))
+		next := economy.AdvanceDailyReward(st)
 		res := tx.Model(&domain.Player{}).
 			Where("id = ? AND daily_reward_last_day = ?", p.ID, p.DailyRewardLastDay).
 			UpdateColumns(map[string]interface{}{"daily_reward_day": next, "daily_reward_last_day": today})

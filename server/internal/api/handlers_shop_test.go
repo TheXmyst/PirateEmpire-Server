@@ -43,8 +43,28 @@ func reloadPlayer(t *testing.T, id uuid.UUID) domain.Player {
 	return p
 }
 
+// atParis : fixe l'heure du calendrier (midi à Paris, le jour donné).
+func atParis(t *testing.T, day string) {
+	t.Helper()
+	d, err := time.Parse("2006-01-02", day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := shopNow
+	shopNow = func() time.Time { return d.Add(11 * time.Hour) } // 12 h à Paris en hiver
+	t.Cleanup(func() { shopNow = old })
+}
+
+func setDaily(t *testing.T, p *domain.Player, taken int, last string) {
+	t.Helper()
+	repository.DB.Model(&domain.Player{}).Where("id = ?", p.ID).UpdateColumns(map[string]interface{}{
+		"daily_reward_day": taken, "daily_reward_last_day": last,
+	})
+}
+
 func TestDailyRewardOncePerDay(t *testing.T) {
 	p, _ := setupShopDB(t)
+	atParis(t, "2026-12-07") // lundi
 	code, out := questCall(t, GetDailyRewards, p, "")
 	if code != 200 || out["can_claim"] != true {
 		t.Fatalf("GET /daily-rewards : %d %v", code, out)
@@ -67,37 +87,61 @@ func TestDailyRewardOncePerDay(t *testing.T) {
 	}
 }
 
-func TestDailyRewardDaySevenAndLoop(t *testing.T) {
+func TestDailyRewardSevenDaysInARow(t *testing.T) {
 	p, _ := setupShopDB(t)
-	// 6 cases prises, dernière il y a 3 jours (un jour manqué ne fait rien perdre).
-	repository.DB.Model(&domain.Player{}).Where("id = ?", p.ID).UpdateColumns(map[string]interface{}{
-		"daily_reward_day": 6, "daily_reward_last_day": economy.ParisDay(time.Now().Add(-72 * time.Hour)),
-	})
-	code, out := questCall(t, ClaimDailyReward, p, `{}`)
-	if code != 200 {
-		t.Fatalf("%d %v", code, out)
+	// Lundi 07/12 -> dimanche 13/12, une connexion par jour.
+	for i := 0; i < 7; i++ {
+		atParis(t, time.Date(2026, 12, 7+i, 0, 0, 0, 0, time.UTC).Format("2006-01-02"))
+		if code, out := questCall(t, ClaimDailyReward, p, `{}`); code != 200 {
+			t.Fatalf("jour %d : %d %v", i+1, code, out)
+		}
 	}
 	if itemQty(t, p, "ticket_legendary") != 1 || itemQty(t, p, "ticket_ultra") != 0 {
-		t.Errorf("jour 7 : il faut un ticket légendaire et pas d'UL")
+		t.Errorf("7 jours d'affilée : il faut un ticket légendaire et pas d'UL")
 	}
-	if got := reloadPlayer(t, p.ID); got.DailyRewardDay != 0 {
-		t.Errorf("après le jour 7 la case doit revenir à 0, got %d", got.DailyRewardDay)
-	}
-	// Le calendrier montre le cycle complet jusqu'à minuit.
-	daily := out["daily"].(map[string]interface{})
-	days := daily["days"].([]interface{})
-	last := days[6].(map[string]interface{})
-	if last["claimed"] != true || last["today"] != true {
+	_, out := questCall(t, GetDailyRewards, p, "")
+	days := out["days"].([]interface{})
+	if last := days[6].(map[string]interface{}); last["claimed"] != true {
 		t.Errorf("case 7 : %v", last)
+	}
+	// Lundi suivant : le calendrier repart à la case 1.
+	atParis(t, "2026-12-14")
+	if code, _ := questCall(t, ClaimDailyReward, p, `{}`); code != 200 {
+		t.Fatalf("lundi suivant refusé")
+	}
+	if got := reloadPlayer(t, p.ID); got.DailyRewardDay != 1 {
+		t.Errorf("après la remise à zéro : case %d, attendu 1", got.DailyRewardDay)
+	}
+}
+
+func TestDailyRewardMissedDayLosesLegendary(t *testing.T) {
+	p, _ := setupShopDB(t)
+	// Lundi et mardi, puis mercredi sauté, puis jeudi -> dimanche.
+	for _, d := range []int{7, 8, 10, 11, 12, 13} {
+		atParis(t, time.Date(2026, 12, d, 0, 0, 0, 0, time.UTC).Format("2006-01-02"))
+		if code, out := questCall(t, ClaimDailyReward, p, `{}`); code != 200 {
+			t.Fatalf("%d/12 : %d %v", d, code, out)
+		}
+		if d == 10 {
+			_, out := questCall(t, GetDailyRewards, p, "")
+			if out["last_reachable"] != false {
+				t.Errorf("après un jour sauté, le jour 7 ne doit plus être atteignable : %v", out["last_reachable"])
+			}
+		}
+	}
+	if got := reloadPlayer(t, p.ID); got.DailyRewardDay != 6 {
+		t.Errorf("dimanche : case %d, attendu 6", got.DailyRewardDay)
+	}
+	if itemQty(t, p, "ticket_legendary") != 0 {
+		t.Errorf("ticket légendaire donné malgré un jour sauté")
 	}
 }
 
 func TestDailyRewardVipBonusAndTickets(t *testing.T) {
 	p, island := setupShopDB(t)
-	until := time.Now().Add(48 * time.Hour)
-	repository.DB.Model(&domain.Player{}).Where("id = ?", p.ID).UpdateColumns(map[string]interface{}{
-		"daily_reward_day": 2, "vip_until": until,
-	})
+	atParis(t, "2026-12-09") // mercredi, cases 1 et 2 prises lundi et mardi
+	setDaily(t, p, 2, "2026-12-08")
+	repository.DB.Model(&domain.Player{}).Where("id = ?", p.ID).Update("vip_until", shopNow().Add(48*time.Hour))
 	if code, out := questCall(t, ClaimDailyReward, p, `{}`); code != 200 {
 		t.Fatalf("%d %v", code, out)
 	}
@@ -106,6 +150,24 @@ func TestDailyRewardVipBonusAndTickets(t *testing.T) {
 	}
 	if itemQty(t, p, "speed_1h") != 1 || itemQty(t, p, "crate_rum_500") != 1 {
 		t.Errorf("bonus VIP pas livré")
+	}
+}
+
+func TestDailyRewardStatePure(t *testing.T) {
+	// Semaine précédente : remise à zéro.
+	st := economy.ComputeDailyRewardState(5, "2026-12-06", "2026-12-07", 7)
+	if st.Taken != 0 || st.Next != 1 || !st.CanClaim || st.DaysLeft != 7 || !st.LastReachable {
+		t.Errorf("lundi après une semaine : %+v", st)
+	}
+	// Jeudi, rien de pris : 4 jours restants, jour 7 impossible.
+	st = economy.ComputeDailyRewardState(0, "", "2026-12-10", 7)
+	if st.DaysLeft != 4 || st.LastReachable {
+		t.Errorf("jeudi sans case : %+v", st)
+	}
+	// Dimanche, 6 cases prises jusqu'à samedi : le jour 7 est possible.
+	st = economy.ComputeDailyRewardState(6, "2026-12-12", "2026-12-13", 7)
+	if !st.CanClaim || st.Next != 7 || !st.LastReachable {
+		t.Errorf("dimanche avec 6 cases : %+v", st)
 	}
 }
 

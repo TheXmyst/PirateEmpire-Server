@@ -68,7 +68,7 @@ func (g *Game) updateChatInput() {
 	}
 
 	// C ouvre / ferme le chat (sauf pendant qu'on écrit dedans).
-	if !g.ui.ChatInputFocus && !g.mailTyping() && !g.ui.DevTechFocus && !g.socialTyping() &&
+	if !g.ui.ChatInputFocus && !g.mailTyping() && !g.ui.DevTechFocus && !g.socialTyping() && !g.shopTyping() &&
 		isKeyJustPressed(ebiten.KeyC) {
 		if g.ui.ShowChat {
 			g.closeChat()
@@ -303,6 +303,10 @@ func (g *Game) DrawChat(screen *ebiten.Image) {
 			authorClr = themeOrange
 		}
 		author = ellipsize(author, fAuthor, 110)
+		if msg.Vip {
+			drawIcon(screen, "crown", x+7, lineY+8, 14, themeGold)
+			x += 17
+		}
 		drawText(screen, author, fAuthor, x, lineY, authorClr, alignLeft)
 		x += textWidth(author, fAuthor) + 6
 		drawText(screen, ellipsize(body, fMsg, maxX-x), fMsg, x, lineY, themeText, alignLeft)

@@ -429,6 +429,7 @@ func (g *Game) drawInventoryUI(screen *ebiten.Image) {
 
 var categoryLabelFR = map[string]string{
 	"speedup": "Accélérateur", "resource": "Caisse", "chest": "Coffre", "shield": "Bouclier",
+	"summon_ticket": "Ticket garanti",
 }
 
 func (g *Game) drawInvRow(screen *ebiten.Image, row invRow, busy bool) {
@@ -442,8 +443,12 @@ func (g *Game) drawInvRow(screen *ebiten.Image, row invRow, busy bool) {
 	if icon != nil {
 		drawImgScaled(screen, icon, r.x+14, r.y+20, 34, 34)
 	} else {
-		drawIcon(screen, map[string]string{"speedup": "clock", "chest": "bag", "shield": "shield"}[it.Category],
-			r.x+31, r.y+37, 32, themeGold)
+		clr := color.Color(themeGold)
+		if it.Category == "summon_ticket" {
+			clr = rarityColor(it.Rarity)
+		}
+		drawIcon(screen, map[string]string{"speedup": "clock", "chest": "bag", "shield": "shield", "summon_ticket": "ticket"}[it.Category],
+			r.x+31, r.y+37, 32, clr)
 	}
 
 	textW := r.w - 70 - 140
@@ -473,6 +478,9 @@ func (g *Game) drawInvRow(screen *ebiten.Image, row invRow, busy bool) {
 		label := "Utiliser"
 		if it.Category == "chest" {
 			label = "Ouvrir"
+		}
+		if it.Category == "summon_ticket" {
+			label = "À la Taverne"
 		}
 		drawButton(screen, row.use.x, row.use.y, row.use.w, row.use.h, label, kind)
 		if it.ID == "chest_welcome" {
@@ -529,6 +537,10 @@ func (g *Game) UpdateInventoryUI() bool {
 	for _, row := range L.rows {
 		switch {
 		case row.hasUse && row.use.has(mx, my):
+			if row.item.Category == "summon_ticket" {
+				g.openTavernFromBag()
+				return true
+			}
 			g.useItem(row.item.ID, 1)
 			return true
 		case row.hasAll && row.useAll.has(mx, my):
@@ -617,4 +629,25 @@ func (g *Game) buildingDurationFromServer(bType string, level int) time.Duration
 		}
 	}
 	return time.Duration(secs * float64(time.Second))
+}
+
+// openTavernFromBag : « À la Taverne » sur un ticket garanti du Sac.
+func (g *Game) openTavernFromBag() {
+	hasTavern := false
+	if g.player != nil && len(g.player.Islands) > 0 {
+		for _, b := range g.player.Islands[0].Buildings {
+			if b.Type == "Tavern" && b.Level >= 1 {
+				hasTavern = true
+			}
+		}
+	}
+	if !hasTavern {
+		g.inv.err = "Construis la Taverne pour utiliser ce ticket."
+		return
+	}
+	g.closeMainPanels()
+	if g.state == StateWorldMap {
+		g.enterIslandView() // la Taverne s'ouvre sur l'île
+	}
+	g.ui.ShowTavernUI = true
 }

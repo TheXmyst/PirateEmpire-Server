@@ -1,5 +1,5 @@
 {
-    "_comment": "Récompenses de connexion (onglet Récompenses de la boutique). Une case par jour (minuit heure de Paris). Un jour manqué ne fait rien perdre : on reprend à la case suivante ; après la dernière case on recommence à la 1. Contenu : objets du Sac et tickets seulement. vip_bonus : case en plus pour les joueurs VIP. Voir docs/boutique.md.",
+    "_comment": "Récompenses de connexion (onglet Récompenses de la boutique). Le calendrier va du lundi au dimanche (heure de Paris) et repart à zéro chaque lundi. Une case par jour : chaque connexion donne la prochaine case pas encore prise, donc un jour manqué fait prendre un jour de retard et seul un joueur venu les 7 jours d'affilée atteint la dernière case. Contenu : objets du Sac et tickets seulement. vip_bonus : case en plus pour les joueurs VIP. Voir docs/boutique.md.",
     "days": [
         {
             "day": 1,

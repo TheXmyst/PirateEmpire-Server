@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/TheXmyst/Sea-Dogs/client/internal/domain"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -159,6 +160,9 @@ func (g *Game) hudHit(x, y float64) bool {
 	if g.captainCardRect().has(x, y) {
 		return true
 	}
+	if g.shopButtonHit(x, y) {
+		return true
+	}
 	if g.questTrackerVisible() && g.questTrackerRect().has(x, y) {
 		return true
 	}
@@ -178,6 +182,7 @@ func (g *Game) DrawHUD(screen *ebiten.Image) {
 	}
 	g.drawCaptainCard(screen)
 	g.drawResourceBar(screen)
+	g.drawShopButton(screen)
 	g.drawDock(screen)
 }
 
@@ -193,6 +198,13 @@ func (g *Game) drawCaptainCard(screen *ebiten.Image) {
 		initial = strings.ToUpper(string(n[0]))
 	}
 	drawText(screen, initial, titleFace(26), cx, cy-16, themeGold, alignCenter)
+	if g.isVip() {
+		// Couronne VIP posée sur le médaillon.
+		kx, ky := cx+float64(rad)*0.75, cy-float64(rad)*0.75
+		vector.DrawFilledCircle(screen, float32(kx), float32(ky), 11, themeInk, vecAA)
+		vector.StrokeCircle(screen, float32(kx), float32(ky), 11, 1.5, themeGold, vecAA)
+		drawIcon(screen, "crown", kx, ky, 15, themeGold)
+	}
 	tx := r.x + r.h + 8
 	drawText(screen, ellipsize(g.player.Username, titleFace(22), 200), titleFace(22), tx, r.y+6, themeGold, alignLeft)
 	drawText(screen, g.captainCardSubtitle(), bodyFace(12, false), tx, r.y+34, themeText, alignLeft)
@@ -321,3 +333,8 @@ func (g *Game) drawDock(screen *ebiten.Image) {
 
 // DrawBuildButton : Construire fait maintenant partie de la barre du bas.
 func (g *Game) DrawBuildButton(screen *ebiten.Image) {}
+
+// isVip : le joueur a un abonnement VIP en cours.
+func (g *Game) isVip() bool {
+	return g.player != nil && g.player.VipUntil != nil && g.player.VipUntil.After(time.Now())
+}
