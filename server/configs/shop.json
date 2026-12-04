@@ -159,6 +159,34 @@
             "sort": 4
         },
         {
+            "id": "boost_prod_24h_1",
+            "tab": "resources",
+            "name": "Boost de production 24 h",
+            "icon": "boost",
+            "description": "+50 % de production pour un bâtiment au choix (bois, pierre, or ou rhum) pendant 24 h.",
+            "grants": [
+                {
+                    "item": "boost_prod_24h",
+                    "qty": 1
+                }
+            ],
+            "sort": 5
+        },
+        {
+            "id": "boost_prod_48h_1",
+            "tab": "resources",
+            "name": "Boost de production 48 h",
+            "icon": "boost",
+            "description": "+50 % de production pour un bâtiment au choix (bois, pierre, or ou rhum) pendant 48 h.",
+            "grants": [
+                {
+                    "item": "boost_prod_48h",
+                    "qty": 1
+                }
+            ],
+            "sort": 6
+        },
+        {
             "id": "tickets_10",
             "tab": "tickets",
             "name": "10 tickets de recrutement",
@@ -170,7 +198,7 @@
                     "qty": 10
                 }
             ],
-            "sort": 5
+            "sort": 7
         },
         {
             "id": "ticket_legendary_1",
@@ -184,7 +212,7 @@
                     "qty": 1
                 }
             ],
-            "sort": 6
+            "sort": 8
         },
         {
             "id": "ticket_ultra_1",
@@ -198,7 +226,7 @@
                     "qty": 1
                 }
             ],
-            "sort": 7
+            "sort": 9
         }
     ]
 }

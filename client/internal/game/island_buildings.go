@@ -226,8 +226,13 @@ func (g *Game) drawBuildingNamePlates(screen *ebiten.Image, list []domain.Buildi
 		if b.Constructing {
 			lvl, lvlClr = fmt.Sprintf("Niv. %d → %d", b.Level, b.Level+1), themeOrange
 		}
+		boost := boostLabel(b)
 		nw, lw := textWidth(name, fName), textWidth(lvl, fLvl)
-		w, h := nw+lw+30, 24.0
+		bw := 0.0
+		if boost != "" {
+			bw = textWidth(boost, fLvl) + 10
+		}
+		w, h := nw+lw+30+bw, 24.0
 		x := cx - w/2
 		if x+w < 0 || x > sw || top > sh || top+h < 0 {
 			continue
@@ -237,6 +242,9 @@ func (g *Game) drawBuildingNamePlates(screen *ebiten.Image, list []domain.Buildi
 		strokeRoundRect(screen, x, top, w, h, 12, 1.5, themeGold)
 		drawText(screen, name, fName, x+12, top+4, themeGold, alignLeft)
 		drawText(screen, lvl, fLvl, x+12+nw+6, top+6, lvlClr, alignLeft)
+		if boost != "" {
+			drawText(screen, boost, fLvl, x+12+nw+6+lw+10, top+6, themeGreen, alignLeft)
+		}
 	}
 }
 

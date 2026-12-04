@@ -160,7 +160,8 @@ type Game struct {
 	// Journal de quêtes (quest_ui.go)
 	quest     questUI
 	inv       invUI
-	shop      shopUI // Boutique et récompenses de connexion
+	shop      shopUI      // Boutique et récompenses de connexion
+	boost     boostUI     // choix du bâtiment / du boost de production
 	mail      mailUI      // messagerie (mail_ui.go)
 	mailAdmin mailAdminUI // annonce admin du menu dev (mail_admin_ui.go)
 	rum       rumGateUI   // fenêtre « Rhum à bord » avant un départ (rum_gate_ui.go)

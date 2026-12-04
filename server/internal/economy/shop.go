@@ -219,6 +219,15 @@ func ParisDay(t time.Time) string {
 	return t.In(parisLoc).Format("2006-01-02")
 }
 
+// InParis : t à l'heure de Paris (pour les dates affichées aux joueurs).
+func InParis(t time.Time) time.Time {
+	parisOnce.Do(func() { parisLoc, parisLocErr = time.LoadLocation("Europe/Paris") })
+	if parisLocErr != nil || parisLoc == nil {
+		return t.In(time.FixedZone("CET", 3600))
+	}
+	return t.In(parisLoc)
+}
+
 // NextParisMidnight : le prochain minuit à Paris (pour le compte à rebours).
 func NextParisMidnight(t time.Time) time.Time {
 	parisOnce.Do(func() { parisLoc, parisLocErr = time.LoadLocation("Europe/Paris") })

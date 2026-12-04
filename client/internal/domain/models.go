@@ -240,6 +240,9 @@ type Building struct {
 	NextLevelTime float64 `json:"next_level_time,omitempty"`
 	// ConstructionTotalDuration : durée totale (secondes) du chantier en cours.
 	ConstructionTotalDuration float64 `json:"construction_total_duration,omitempty"`
+	// Boost de production (objet du Sac) : +BoostPercent % jusqu'à BoostUntil.
+	BoostUntil   *time.Time `json:"boost_until,omitempty"`
+	BoostPercent float64    `json:"boost_percent,omitempty"`
 }
 
 // --- Naval & Combat Models ---

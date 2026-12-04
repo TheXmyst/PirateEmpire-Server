@@ -323,3 +323,44 @@ func TestShopAndDailyConfigsValid(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestProductionBoostItem(t *testing.T) {
+	p, island := setupShopDB(t)
+	var saw domain.Building
+	repository.DB.Where("island_id = ? AND type = ?", island.ID, "Scierie").First(&saw)
+	var th domain.Building
+	repository.DB.Where("island_id = ? AND type = ?", island.ID, "Hôtel de Ville").First(&th)
+	giveItems(t, p, map[string]int{"boost_prod_24h": 2, "boost_prod_48h": 1})
+
+	if code, _ := questCall(t, UseItem, p, `{"item_id":"boost_prod_24h"}`); code != 400 {
+		t.Errorf("boost sans bâtiment accepté : %d", code)
+	}
+	if code, _ := questCall(t, UseItem, p, `{"item_id":"boost_prod_24h","building_id":"`+th.ID.String()+`"}`); code != 400 {
+		t.Errorf("boost sur l'Hôtel de Ville accepté : %d", code)
+	}
+	if itemQty(t, p, "boost_prod_24h") != 2 {
+		t.Fatalf("boost consommé malgré un refus")
+	}
+	code, out := questCall(t, UseItem, p, `{"item_id":"boost_prod_24h","building_id":"`+saw.ID.String()+`"}`)
+	if code != 200 {
+		t.Fatalf("%d %v", code, out)
+	}
+	var got domain.Building
+	repository.DB.First(&got, "id = ?", saw.ID)
+	if got.BoostUntil == nil || got.BoostPercent != 50 {
+		t.Fatalf("boost pas posé : %+v", got)
+	}
+	left := time.Until(*got.BoostUntil)
+	if left < 23*time.Hour || left > 25*time.Hour {
+		t.Errorf("boost de %v, attendu 24 h", left)
+	}
+	// Un 48 h en plus : le temps s'ajoute, le bonus reste à 50 %.
+	questCall(t, UseItem, p, `{"item_id":"boost_prod_48h","building_id":"`+saw.ID.String()+`"}`)
+	repository.DB.First(&got, "id = ?", saw.ID)
+	if left := time.Until(*got.BoostUntil); left < 71*time.Hour || left > 73*time.Hour || got.BoostPercent != 50 {
+		t.Errorf("après 24 h + 48 h : %v à %v %%", left, got.BoostPercent)
+	}
+	if itemQty(t, p, "boost_prod_24h") != 1 || itemQty(t, p, "boost_prod_48h") != 0 {
+		t.Errorf("objets mal retirés")
+	}
+}

@@ -119,6 +119,7 @@ type InventoryItem struct {
 	Resource    string  `json:"resource,omitempty"` // caisses
 	Amount      float64 `json:"amount,omitempty"`   // caisses
 	Rarity      string  `json:"rarity,omitempty"`   // tickets garantis
+	Percent     float64 `json:"percent,omitempty"`  // boosts de production
 }
 
 // InventoryResponse : contenu du Sac.
@@ -153,6 +154,9 @@ func buildInventory(tx *gorm.DB, playerID uuid.UUID, island *domain.Island) (Inv
 			it.Usable, it.Seconds = true, d.Shield.Seconds
 		case economy.ItemCategoryChest:
 			it.Usable = true
+		case economy.ItemCategoryProductionBoost:
+			// « Utiliser » demande le bâtiment côté client.
+			it.Usable, it.Seconds, it.Percent = true, d.Boost.Seconds, d.Boost.Percent
 		case economy.ItemCategorySummonTicket:
 			// « Utiliser » ouvre la Taverne côté client (/tavern/summon-guaranteed).
 			it.Usable, it.Rarity = true, d.Summon.Rarity
@@ -191,6 +195,8 @@ func GetInventory(c echo.Context) error {
 type UseItemRequest struct {
 	ItemID string `json:"item_id"`
 	Qty    int    `json:"qty"`
+	// BuildingID : bâtiment visé (boosts de production).
+	BuildingID string `json:"building_id,omitempty"`
 }
 
 // UseItemResponse : ce que l'objet a donné, et le Sac à jour.
@@ -251,6 +257,12 @@ func UseItem(c echo.Context) error {
 				grants = append(grants, gs...)
 			}
 			grants = economy.MergeGrants(grants)
+		case economy.ItemCategoryProductionBoost:
+			msg, err := applyProductionBoost(tx, island, def, req.Qty, req.BuildingID)
+			if err != nil {
+				return err
+			}
+			resp.Message = msg
 		case economy.ItemCategoryShield:
 			now := time.Now()
 			start := now
@@ -261,7 +273,7 @@ func UseItem(c echo.Context) error {
 			if err := tx.Model(&domain.Island{}).Where("id = ?", island.ID).Update("protected_until", until).Error; err != nil {
 				return err
 			}
-			resp.Message = fmt.Sprintf("Bouclier actif jusqu'au %s", until.Format("02/01 à 15:04"))
+			resp.Message = fmt.Sprintf("Bouclier actif jusqu'au %s", economy.InParis(until).Format("02/01 à 15:04"))
 		}
 
 		if res := grantsResources(grants); len(res) > 0 {
@@ -508,4 +520,48 @@ func GiveSpeedupPack(db *gorm.DB, username string) error {
 		return fmt.Errorf("joueur %q introuvable : %w", username, err)
 	}
 	return addItems(db, p.ID, DevSpeedupPack)
+}
+
+// applyProductionBoost : un boost de production sur un bâtiment producteur de
+// l'île. Un bâtiment déjà boosté garde son bonus et gagne du temps.
+func applyProductionBoost(tx *gorm.DB, island *domain.Island, def economy.ItemDef, qty int, buildingID string) (string, error) {
+	id, err := uuid.Parse(buildingID)
+	if err != nil {
+		return "", userErr("Choisis le bâtiment à booster.")
+	}
+	var b *domain.Building
+	for i := range island.Buildings {
+		if island.Buildings[i].ID == id {
+			b = &island.Buildings[i]
+		}
+	}
+	if b == nil {
+		return "", userErr("Ce bâtiment n'est pas sur ton île.")
+	}
+	if _, ok := economy.ProductionBuildings[b.Type]; !ok {
+		return "", userErr("Un boost de production s'utilise sur la Scierie, la Carrière, la Mine d'Or ou la Distillerie.")
+	}
+	if b.Level < 1 {
+		return "", userErr("Ce bâtiment ne produit pas encore : attends la fin de sa construction.")
+	}
+	now := time.Now()
+	until := economy.ExtendUntil(b.BoostUntil, 0, now)
+	until = until.Add(time.Duration(def.Boost.Seconds*qty) * time.Second)
+	percent := def.Boost.Percent
+	if economy.BoostMultiplier(b.BoostUntil, b.BoostPercent, now) > 0 && b.BoostPercent > percent {
+		percent = b.BoostPercent // on ne baisse jamais un bonus en cours
+	}
+	if err := tx.Model(&domain.Building{}).Where("id = ?", b.ID).
+		UpdateColumns(map[string]interface{}{"boost_until": until, "boost_percent": percent}).Error; err != nil {
+		return "", err
+	}
+	b.BoostUntil, b.BoostPercent = &until, percent
+	return fmt.Sprintf("%s : +%.0f %% de production jusqu'au %s", buildingNameFR(b.Type), percent, economy.InParis(until).Format("02/01 à 15:04")), nil
+}
+
+func buildingNameFR(t string) string {
+	if t == "Tavern" {
+		return "Taverne"
+	}
+	return t
 }

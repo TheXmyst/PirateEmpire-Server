@@ -44,6 +44,7 @@ func (g *Game) closeMainPanels() {
 	g.inv.open = false
 	g.mail.open = false
 	g.shop.open = false
+	g.boost.open = false
 }
 
 func (g *Game) onDockButton(id string) {
@@ -119,7 +120,7 @@ func (g *Game) enterIslandView() {
 // IsHoveringUI checks if the cursor is over any UI overlay.
 // Used to block world interactions (e.g. camera zoom) when UIs are open.
 func (g *Game) IsHoveringUI() bool {
-	return g.ui.ShowConstruction || g.ui.ShowShipyard || g.ui.ShowTechUI || g.ui.ShowFleetUI || g.ui.ShowSocialUI || g.quest.open || g.inv.open || g.shop.open
+	return g.ui.ShowConstruction || g.ui.ShowShipyard || g.ui.ShowTechUI || g.ui.ShowFleetUI || g.ui.ShowSocialUI || g.quest.open || g.inv.open || g.shop.open || g.boost.open
 }
 
 // IsModalOpen checks if any modal UI is currently open.
@@ -135,6 +136,7 @@ func (g *Game) IsModalOpen() bool {
 		g.quest.open ||
 		g.inv.open ||
 		g.shop.open ||
+		g.boost.open ||
 		g.mail.open ||
 		g.rum.open ||
 		(g.techUI != nil && g.techUI.Visible) ||
@@ -223,6 +225,9 @@ func (g *Game) GetActiveModalName() string {
 	}
 	if g.mail.open {
 		return "Messages"
+	}
+	if g.boost.open {
+		return "Boost"
 	}
 	if g.inv.open {
 		return "Inventory"

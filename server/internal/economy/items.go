@@ -7,6 +7,7 @@ import (
 	"os"
 	"sort"
 	"sync"
+	"time"
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/logger"
 )
@@ -24,7 +25,24 @@ const (
 	ItemCategoryShield   = "shield"
 	// Ticket d'invocation garanti : un tirage à la Taverne d'une rareté fixée.
 	ItemCategorySummonTicket = "summon_ticket"
+	// Boost de production : +percent % de production pour un bâtiment
+	// producteur pendant seconds secondes.
+	ItemCategoryProductionBoost = "production_boost"
 )
+
+// ProductionBuildings : bâtiments qui produisent, et leur ressource.
+var ProductionBuildings = map[string]string{
+	"Scierie": "wood", "Carrière": "stone", "Mine d'Or": "gold", "Distillerie": "rum",
+}
+
+// BoostMultiplier : bonus de production (0.5 = +50 %) d'un bâtiment boosté
+// à l'instant now, 0 si aucun boost en cours.
+func BoostMultiplier(until *time.Time, percent float64, now time.Time) float64 {
+	if until == nil || !until.After(now) || percent <= 0 {
+		return 0
+	}
+	return percent / 100
+}
 
 // Portée d'un accélérateur : sur quel chrono il peut servir.
 const (
@@ -65,6 +83,10 @@ type ItemDef struct {
 	Summon *struct {
 		Rarity string `json:"rarity"` // legendary ou ultra
 	} `json:"summon,omitempty"`
+	Boost *struct {
+		Percent float64 `json:"percent"`
+		Seconds int     `json:"seconds"`
+	} `json:"boost,omitempty"`
 }
 
 // Grant : une ligne de récompense, objet ou ressource.
@@ -153,6 +175,10 @@ func LoadItemsConfigData(data []byte) error {
 		case ItemCategoryShield:
 			if it.Shield == nil || it.Shield.Seconds <= 0 {
 				return fmt.Errorf("item %q: shield without seconds", it.ID)
+			}
+		case ItemCategoryProductionBoost:
+			if it.Boost == nil || it.Boost.Percent <= 0 || it.Boost.Seconds <= 0 {
+				return fmt.Errorf("item %q: production boost without percent or seconds", it.ID)
 			}
 		case ItemCategorySummonTicket:
 			if it.Summon == nil {

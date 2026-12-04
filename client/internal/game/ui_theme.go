@@ -751,6 +751,13 @@ func drawIcon(screen *ebiten.Image, name string, cx, cy, size float64, clr color
 		l(4, 19)
 		m(4, 12.5)
 		l(20, 12.5)
+	case "boost": // boost de production : flèche qui monte dans un cercle
+		circle(12, 12, 9)
+		m(12, 17)
+		l(12, 7)
+		m(8, 11)
+		l(12, 7)
+		l(16, 11)
 	case "send":
 		m(4, 12)
 		l(20, 4)
