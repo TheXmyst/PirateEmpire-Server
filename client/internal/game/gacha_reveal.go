@@ -27,11 +27,12 @@ import (
 
 // gachaCard : un capitaine à révéler.
 type gachaCard struct {
-	Name      string
-	Rarity    string
-	Duplicate bool
-	Shards    int
-	Effects   []string
+	Name       string
+	TemplateID string // pour le portrait
+	Rarity     string
+	Duplicate  bool
+	Shards     int
+	Effects    []string
 }
 
 // gachaReveal : l'animation en cours.
@@ -331,18 +332,23 @@ func (g *Game) drawGachaCard(screen *ebiten.Image, r *gachaReveal, i int, c gach
 	fs := math.Max(10, w*0.075)
 	drawText(screen, strings.ToUpper(label), bodyFace(fs, true), cx, y+h*0.05, rc, alignCenter)
 
-	// Médaillon avec l'initiale
+	// Portrait (ou, en attendant, médaillon avec l'initiale)
 	mr := w * 0.2
 	my := y + h*0.3
-	vector.DrawFilledCircle(screen, float32(cx), float32(my), float32(mr), color.RGBA{60, 38, 20, 255}, true)
-	vector.StrokeCircle(screen, float32(cx), float32(my), float32(mr), 3, rc, true)
-	if rs := []rune(nameInitialSource(c.Name)); len(rs) > 0 {
-		drawText(screen, strings.ToUpper(string(rs[0])), titleFace(mr*1.1), cx, my-mr*0.62, rc, alignCenter)
+	ps := math.Min(cw-20, h*0.46)
+	ny := y + h*0.53 // nom sous le médaillon
+	if drawPortrait(screen, c.TemplateID, cx-ps/2, y+h*0.13, ps, rc, alpha) {
+		ny = y + h*0.13 + ps + 6
+	} else {
+		vector.DrawFilledCircle(screen, float32(cx), float32(my), float32(mr), color.RGBA{60, 38, 20, 255}, true)
+		vector.StrokeCircle(screen, float32(cx), float32(my), float32(mr), 3, rc, true)
+		if rs := []rune(nameInitialSource(c.Name)); len(rs) > 0 {
+			drawText(screen, strings.ToUpper(string(rs[0])), titleFace(mr*1.1), cx, my-mr*0.62, rc, alignCenter)
+		}
 	}
 
 	// Nom (2 lignes max)
 	nf := bodyFace(math.Max(11, w*0.085), true)
-	ny := y + h*0.53
 	lines := wrapText(c.Name, nf, cw-16)
 	if len(lines) > 2 {
 		lines = append(lines[:1], ellipsize(strings.Join(lines[1:], " "), nf, cw-16))
@@ -420,7 +426,8 @@ func (g *Game) drawGachaULSpotlight(screen *ebiten.Image, c gachaCard, t float64
 			lines = append(lines, l)
 		}
 	}
-	h := 200 + float64(len(lines))*22
+	ps := math.Min(190, sh*0.3) // portrait
+	h := 200 + ps + 12 + float64(len(lines))*22
 	x, y := sw/2-w/2, sh/2-h/2
 	drawGachaRays(screen, sw/2, sh/2, w*0.7, t, ul, true)
 	fillRoundRect(screen, x, y, w, h, 18, color.RGBA{30, 16, 40, 245})
@@ -438,6 +445,11 @@ func (g *Game) drawGachaULSpotlight(screen *ebiten.Image, c gachaCard, t float64
 	}
 	drawText(screen, status, bodyFace(14, true), sw/2, y+108, themeGold, alignCenter)
 	ly := y + 142
+	if drawPortrait(screen, c.TemplateID, sw/2-ps/2, ly, ps, ul, 1) {
+		ly += ps + 12
+	} else {
+		ly += (ps + 12) / 2
+	}
 	for _, l := range lines {
 		drawText(screen, l, lf, x+36, ly, themeText, alignLeft)
 		ly += 22

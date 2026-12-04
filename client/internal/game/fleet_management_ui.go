@@ -698,8 +698,13 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 		if captain != nil {
 			maxStars := captainMaxStars(captain.Rarity)
 			drawLabel(screen, ellipsize(captain.Name, bodyFace(14, true), subCol3W-10), subCol3X, currentY+8, 14, true, rarityColor(captain.Rarity))
-			uiPrint(screen, fmt.Sprintf("Niveau %d", captain.Level), int(subCol3X), int(currentY)+30)
-			drawStars(screen, subCol3X, currentY+60, captain.Stars, maxStars, 6, false)
+			// Portrait sous le nom, niveau et étoiles à sa droite.
+			tx := subCol3X
+			if ps := 42.0; drawPortrait(screen, captain.TemplateID, subCol3X, currentY+29, ps, rarityColor(captain.Rarity), 1) {
+				tx = subCol3X + ps + 8
+			}
+			uiPrint(screen, fmt.Sprintf("Niveau %d", captain.Level), int(tx), int(currentY)+30)
+			drawStars(screen, tx, currentY+60, captain.Stars, maxStars, 6, false)
 			role, roleClr := "Commandant · 100 %", color.Color(themeGold)
 			if !isFlagship(&fleet, ship.ID) {
 				role, roleClr = "Second · 50 %", themeMuted
@@ -1353,8 +1358,12 @@ func (g *Game) DrawCaptainSelectionModal(screen *ebiten.Image) {
 					starsText += "☆"
 				}
 			}
-			uiPrint(screen, capt.Name, int(contentX)+10, int(captY)+5)
-			uiPrint(screen, fmt.Sprintf("Niveau %d | %s | %s", capt.Level, capt.Rarity, starsText), int(contentX)+10, int(captY)+20)
+			textX := int(contentX) + 10
+			if drawPortrait(screen, capt.TemplateID, contentX+5, captY+5, cardH-10, rarityColor(capt.Rarity), 1) {
+				textX = int(contentX+cardH) + 4
+			}
+			uiPrint(screen, capt.Name, textX, int(captY)+5)
+			uiPrint(screen, fmt.Sprintf("Niveau %d | %s | %s", capt.Level, capt.Rarity, starsText), textX, int(captY)+20)
 
 			// Buttons: Select and Upgrade
 			btnX := modalX + modalW - 200

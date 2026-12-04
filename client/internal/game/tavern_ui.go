@@ -281,7 +281,7 @@ func (g *Game) summonCaptains(count int) {
 				Name: name, Rarity: res.Rarity, Duplicate: res.IsDuplicate, Shards: res.ShardsGranted,
 			})
 			cards = append(cards, gachaCard{
-				Name: name, Rarity: res.Rarity, Duplicate: res.IsDuplicate, Shards: res.ShardsGranted, Effects: res.EffectLines,
+				Name: name, TemplateID: res.TemplateID, Rarity: res.Rarity, Duplicate: res.IsDuplicate, Shards: res.ShardsGranted, Effects: res.EffectLines,
 			})
 		}
 		if len(cards) > 0 {
@@ -432,7 +432,7 @@ func (g *Game) summonGuaranteed(itemID string) {
 				Name: name, Rarity: res.Rarity, Duplicate: res.IsDuplicate, Shards: res.ShardsGranted,
 			})
 			cards = append(cards, gachaCard{
-				Name: name, Rarity: res.Rarity, Duplicate: res.IsDuplicate, Shards: res.ShardsGranted, Effects: res.EffectLines,
+				Name: name, TemplateID: res.TemplateID, Rarity: res.Rarity, Duplicate: res.IsDuplicate, Shards: res.ShardsGranted, Effects: res.EffectLines,
 			})
 		}
 		if len(cards) > 0 {
