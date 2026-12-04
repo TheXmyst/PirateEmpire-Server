@@ -16,6 +16,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/engine"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/events"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/logger"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/social"
@@ -109,6 +110,13 @@ func main() {
 	} else if n > 0 {
 		fmt.Printf("[QUESTS] rattrapage : %d caisses données à %d joueurs\n", crates, n)
 	}
+
+	// Événements PvE (boss quotidien, configs/events.json).
+	if err := events.LoadConfig("configs/events.json"); err != nil {
+		panic(err)
+	}
+	events.Deliver = api.DeliverGrants
+	events.Init(db)
 
 	// Charger le monde en mémoire (une seule grosse lecture, au démarrage).
 	world, err := engine.LoadWorld(db)
@@ -300,6 +308,10 @@ func main() {
 		protected.POST("/admin/mail/announce", api.AdminAnnounce)
 		protected.POST("/admin/guild-ticket", api.AdminGuildTicket)
 		protected.GET("/admin/items", api.AdminItems)
+		protected.GET("/admin/event/boss", api.AdminBossStatus)
+		protected.POST("/admin/event/boss", api.AdminBoss)
+		// Boss quotidien : dégâts attendus d'une flotte
+		protected.GET("/events/boss/estimate", api.BossEstimate)
 		protected.POST("/admin/give-items", api.AdminGiveItems)
 	}
 

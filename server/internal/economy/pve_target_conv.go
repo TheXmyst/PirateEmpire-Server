@@ -26,6 +26,7 @@ func (pt *PveTarget) ToDTO() *dto.PveTargetDTO {
 		NextChangeAt: pt.NextChangeAt,
 		Wreck:        pt.Wreck,
 		Ships:        pt.Ships,
+		IsBoss:       pt.Boss,
 	}
 
 	// Convert captain if present

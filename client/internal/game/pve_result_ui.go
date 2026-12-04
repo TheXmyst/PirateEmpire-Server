@@ -53,6 +53,13 @@ func (g *Game) DrawPveResultUI(screen *ebiten.Image) {
 
 	result := g.ui.PveCombatResult
 
+	// Attaque contre le boss de l'événement : rapport dédié.
+	if g.ui.PveBossReport != nil {
+		g.drawBossReport(screen, g.ui.PveBossReport, x+padding, currentY, w-padding*2)
+		drawLabel(screen, "Échap ou X pour fermer", x+padding, y+h-35, 12, false, themeMuted)
+		return
+	}
+
 	// Winner - Big colored title
 	winnerText := "Égalité"
 	var winnerColor color.Color = themeMuted

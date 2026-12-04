@@ -351,6 +351,11 @@ func handleChasingPvE(db *gorm.DB, fleet *domain.Fleet) {
 	if distance < 5.0 {
 		fmt.Printf("[PVE_TRACK] engage fleet=%s target=%s dist=%.2f\n", fleet.Name, target.Name, distance)
 
+		if target.Boss {
+			handleBossArrival(db, fleet, playerID, target)
+			return
+		}
+
 		// Trigger Combat
 		combatResult, loot, err := executePveCombat(db, fleet, target)
 		if err != nil {

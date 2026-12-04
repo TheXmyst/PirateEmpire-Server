@@ -332,6 +332,7 @@ func (g *Game) showMailReport() {
 		res.ReasonMessage = combatReportText(rep)
 	}
 	g.ui.PveCombatResult = &res
+	g.ui.PveBossReport = rep.Boss
 	g.ui.PveResultScroll = 0
 	g.ui.ShowPveResultUI = true
 	m.covered = true

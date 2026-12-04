@@ -49,6 +49,7 @@ func (g *Game) checkCombatReports(p *domain.Player) {
 	}
 	res := *newest.Result
 	res.ReasonMessage = combatReportText(newest)
+	g.ui.PveBossReport = newest.Boss
 	g.ui.PveCombatResult = &res
 	g.ui.PveResultScroll = 0
 	g.ui.ShowPveResultUI = true

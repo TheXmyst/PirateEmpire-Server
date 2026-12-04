@@ -1,0 +1,77 @@
+{
+    "_doc": "Événements PvE (04/12/2026). world_boss = le Capitaine des brumes : un boss commun à tous, qui apparaît chaque jour sur la carte de la mer et ne rend pas les coups. Les flottes naviguent jusqu'à lui et l'attaquent à l'arrivée (attempts_per_player attaques par joueur). Récompense selon le palier de PV retirés atteint. Relancer le serveur après modification. Voir docs/evenements.md.",
+    "world_boss": {
+        "enabled": true,
+        "name": "Capitaine des brumes",
+        "ship": "manowar",
+        "start_at": "12:00",
+        "timezone": "Europe/Paris",
+        "announce_minutes_before": 15,
+        "duration_minutes": 60,
+        "attempts_per_player": 3,
+        "spawn_radius": 600,
+        "morale": 50,
+        "damage_reduction": 0,
+        "crew_rotation": ["gunner", "archer", "warrior"],
+        "hp": {
+            "factor_start": 0.6,
+            "factor_min": 0.4,
+            "factor_max": 1.0,
+            "step": 0.10,
+            "fast_kill_minutes": 30,
+            "fail_below_pct": 70,
+            "active_days": 3,
+            "floor": 20000
+        },
+        "leaderboard_size": 10,
+        "tiers": [
+            {
+                "pct": 25,
+                "grants": [
+                    {"item": "crate_wood_1k", "qty": 1},
+                    {"item": "crate_stone_1k", "qty": 1},
+                    {"item": "crate_gold_1k", "qty": 1},
+                    {"item": "crate_rum_500", "qty": 1},
+                    {"item": "speed_15min", "qty": 1}
+                ]
+            },
+            {
+                "pct": 50,
+                "grants": [
+                    {"item": "crate_wood_1k", "qty": 2},
+                    {"item": "crate_wood_500", "qty": 1},
+                    {"item": "crate_stone_1k", "qty": 2},
+                    {"item": "crate_stone_500", "qty": 1},
+                    {"item": "crate_gold_1k", "qty": 2},
+                    {"item": "crate_gold_500", "qty": 1},
+                    {"item": "crate_rum_500", "qty": 2},
+                    {"item": "speed_15min", "qty": 2}
+                ]
+            },
+            {
+                "pct": 75,
+                "grants": [
+                    {"item": "crate_wood_1k", "qty": 3},
+                    {"item": "crate_wood_500", "qty": 1},
+                    {"item": "crate_stone_1k", "qty": 3},
+                    {"item": "crate_stone_500", "qty": 1},
+                    {"item": "crate_gold_1k", "qty": 3},
+                    {"item": "crate_gold_500", "qty": 1},
+                    {"item": "crate_rum_500", "qty": 3},
+                    {"item": "speed_15min", "qty": 3}
+                ]
+            },
+            {
+                "pct": 100,
+                "grants": [
+                    {"res": "tickets", "qty": 1},
+                    {"item": "crate_wood_5k", "qty": 1},
+                    {"item": "crate_stone_5k", "qty": 1},
+                    {"item": "crate_gold_5k", "qty": 1},
+                    {"item": "crate_rum_2500", "qty": 1},
+                    {"item": "speed_1h", "qty": 1}
+                ]
+            }
+        ]
+    }
+}

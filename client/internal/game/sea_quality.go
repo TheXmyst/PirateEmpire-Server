@@ -166,12 +166,15 @@ type seaPlaqueImg struct {
 const seaPlaquePad = 4 // marge pour l'ombre portée
 
 func (g *Game) seaPlaqueCached(l seaLabel) seaPlaqueImg {
-	var ar, ag, ab, aa uint32
+	var ar, ag, ab, aa, tr, tg, tb uint32
 	if l.accent != nil {
 		ar, ag, ab, aa = l.accent.RGBA()
 	}
-	key := fmt.Sprintf("%s\x00%s\x00%d\x00%d,%d,%d,%d\x00%.2f\x00%s\x00%v",
-		l.title, l.sub, l.stars, ar, ag, ab, aa, settings.TextScale, settings.Font, settings.PirateTitles)
+	if l.titleColor != nil {
+		tr, tg, tb, _ = l.titleColor.RGBA()
+	}
+	key := fmt.Sprintf("%s\x00%s\x00%d\x00%d,%d,%d,%d\x00%d,%d,%d\x00%.2f\x00%s\x00%v",
+		l.title, l.sub, l.stars, ar, ag, ab, aa, tr, tg, tb, settings.TextScale, settings.Font, settings.PirateTitles)
 	if p, ok := g.sea.plaques[key]; ok {
 		return p
 	}
@@ -218,7 +221,11 @@ func drawSeaPlaqueAt(dst *ebiten.Image, l seaLabel, bx, by, w, h float64) {
 	fillRoundRect(dst, bx+2, by+3, w, h, 5, color.NRGBA{0, 0, 0, 90})
 	fillRoundRect(dst, bx, by, w, h, 5, color.NRGBA{59, 39, 22, 255})
 	strokeRoundRect(dst, bx, by, w, h, 5, 1.2, accent)
-	drawText(dst, l.title, tf, cx, by+3, color.NRGBA{243, 220, 160, 255}, alignCenter)
+	var titleClr color.Color = color.NRGBA{243, 220, 160, 255}
+	if l.titleColor != nil {
+		titleClr = l.titleColor
+	}
+	drawText(dst, l.title, tf, cx, by+3, titleClr, alignCenter)
 	if l.sub != "" {
 		if l.stars > 0 {
 			w2 := textWidth(l.sub, sf) + 6 + seaPveMaxStars*10

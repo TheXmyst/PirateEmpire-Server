@@ -99,6 +99,10 @@ type World struct {
 	// writes compte les écritures SQL (via des callbacks GORM). Ça permet de
 	// savoir si un handler a écrit en base, et donc s'il faut recharger.
 	writes atomic.Int64
+
+	// lastEventCheck : dernière vérification du planning des événements
+	// (boss quotidien, voir internal/events), une fois par seconde.
+	lastEventCheck time.Time
 }
 
 // LoadWorld charge l'état complet du jeu en mémoire. On ne l'appelle qu'une
@@ -131,6 +135,11 @@ var worldIgnoredTables = map[string]bool{
 	"guild_members":   true,
 	"guild_invites":   true,
 	"shop_gifts":      true,
+	// Événements (boss quotidien) : leur état vit dans internal/events.
+	"event_instances":   true,
+	"event_attempts":    true,
+	"player_activities": true,
+	"chat_messages":     true,
 }
 
 // registerWriteCounter branche un petit compteur sur GORM : à chaque INSERT,

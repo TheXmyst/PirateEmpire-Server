@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"github.com/TheXmyst/Sea-Dogs/server/internal/activity"
 	"net/http"
 	"strings"
 
@@ -62,6 +63,7 @@ func RequireAuth(next echo.HandlerFunc) echo.HandlerFunc {
 		}
 		c.Set(AuthContextKey, player)
 		c.Set(TokenPlayerIDKey, player.ID)
+		activity.Touch(player.ID)
 		return next(c)
 	}
 }
@@ -76,6 +78,7 @@ func RequireToken(next echo.HandlerFunc) echo.HandlerFunc {
 			return unauthorized(c)
 		}
 		c.Set(TokenPlayerIDKey, claims.PlayerID)
+		activity.Touch(claims.PlayerID)
 		return next(c)
 	}
 }

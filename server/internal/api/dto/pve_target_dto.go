@@ -19,4 +19,24 @@ type PveTargetDTO struct {
 	Wreck        bool        `json:"wreck,omitempty"` // Navire perdu du tutoriel
 	Ships        []string    `json:"ships,omitempty"` // composition (types de navires)
 	Captain      *CaptainDTO `json:"captain,omitempty"`
+
+	// Boss de l'événement quotidien (internal/events) : IsBoss + son état.
+	IsBoss bool         `json:"is_boss,omitempty"`
+	Boss   *BossInfoDTO `json:"boss,omitempty"`
+}
+
+// BossInfoDTO : l'état du boss vu par un joueur (barre de PV, essais).
+type BossInfoDTO struct {
+	HP           float64   `json:"hp"`
+	HPMax        float64   `json:"hp_max"`
+	EndsAt       time.Time `json:"ends_at"`
+	AttemptsUsed int       `json:"attempts_used"` // attaques déjà portées
+	InFlight     int       `json:"in_flight"`     // flottes en route vers le boss
+	AttemptsMax  int       `json:"attempts_max"`
+	Crew         string    `json:"crew"`      // équipage du boss aujourd'hui
+	WeakTo       string    `json:"weak_to"`   // type d'équipage avantagé (x1,15)
+	Tiers        []int     `json:"tiers"`     // paliers en % (25, 50, 75, 100)
+	MyDamage     float64   `json:"my_damage"` // mes dégâts de la journée
+	Rank         int       `json:"rank"`      // ma place au classement (0 = pas encore)
+	Players      int       `json:"players"`   // joueurs qui ont attaqué
 }

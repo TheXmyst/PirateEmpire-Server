@@ -21,7 +21,7 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 
 	w := float64(g.screenWidth)
 
-	panelW, panelH := 600.0, 610.0
+	panelW, panelH := 600.0, 650.0
 	panelX, panelY := w-panelW-20, 86.0
 	drawThemePanel(screen, panelX, panelY, panelW, panelH, 18)
 	drawText(screen, "Outils dev", titleFace(26), panelX+20, panelY+10, themeGold, alignLeft)
@@ -105,6 +105,20 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 		if btn(x0, y, wideW, btnH, "Donner des objets", btnPrimary) {
 			g.openGiveAdmin()
 		}
+		// Boss de l'événement (Capitaine des brumes) : à volonté.
+		if g.currentBoss() == nil {
+			if btn(x0+wideW+gap, y, wideW, btnH, "Faire apparaître le boss", btnDanger) {
+				g.devBoss("spawn", 0)
+			}
+		} else {
+			if btn(x0+wideW+gap, y, wideW, btnH, "Terminer le boss", btnDanger) {
+				g.devBoss("end", 0)
+			}
+			y += btnH + gap
+			if btn(x0+wideW+gap, y, wideW, btnH, "Boss : PV à 1 000", btnSecondary) {
+				g.devBoss("set_hp", 1000)
+			}
+		}
 	}
 
 	// Journal : juste sous les boutons, pour voir tout de suite le résultat.
@@ -154,6 +168,21 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 }
 
 // Dev Tool API Calls
+
+// devBoss : commande admin sur le boss de l'événement (spawn, end, set_hp).
+func (g *Game) devBoss(action string, hp float64) {
+	g.ui.DevActionBusy = true
+	go func() {
+		defer func() { g.ui.DevActionBusy = false }()
+		msg, err := g.api.AdminBoss(action, 0, hp)
+		if err != nil {
+			g.addDevLog("Échec boss : " + friendlyError(err))
+			return
+		}
+		g.addDevLog(msg)
+		g.loadPveTargets()
+	}()
+}
 func (g *Game) devAddResources(amount float64) {
 	if g.ui.DevActionBusy {
 		return
@@ -330,6 +359,7 @@ func (g *Game) devSimulateEngagement() {
 
 		// Show result in PvE result UI
 		g.ui.PveCombatResult = result
+		g.ui.PveBossReport = nil
 		g.ui.ShowPveResultUI = true
 	}()
 }

@@ -574,6 +574,12 @@ func (g *Game) UpdateWorldMapInteraction() {
 		}
 	}
 
+	// Bandeau du boss de l'événement : la caméra va au boss.
+	if isMouseJustPressed(ebiten.MouseButtonLeft) && g.bossBannerClick(fmx, fmy) {
+		g.ui.SeaPressOnMap = false
+		return
+	}
+
 	// Bouton « Naviguer ici » du repère : réagit comme un bouton.
 	if isMouseJustPressed(ebiten.MouseButtonLeft) && g.seaNavButtonHit(fmx, fmy) {
 		g.confirmNavFree()
@@ -860,10 +866,12 @@ func (g *Game) engagePveTarget(targetID string) {
 	// Find target to get tier for logging
 	var targetName string
 	var targetTier int
+	isBoss := false
 	for _, t := range g.ui.PveTargets {
 		if t.ID == targetID {
 			targetName = t.Name
 			targetTier = t.Tier
+			isBoss = t.IsBoss
 			break
 		}
 	}
@@ -905,13 +913,22 @@ func (g *Game) engagePveTarget(targetID string) {
 	g.ui.PveConfirmFleetID = fleet.ID.String()
 	g.ui.PveConfirmFleetName = fleet.Name
 	g.ui.LoadChoice = normalizeLoad(fleet.LoadPct)
-	g.pveOdds(targetID, fleet.ID.String(), true) // chances à jour (milice, capitaine…)
+	g.ui.PveConfirmBoss = isBoss
+	if isBoss {
+		g.bossEstimate(fleet.ID.String(), true) // dégâts attendus à jour
+	} else {
+		g.pveOdds(targetID, fleet.ID.String(), true) // chances à jour (milice, capitaine…)
+	}
 
 	g.Log("[UI_PVE] click target_name=%s target_id=%s", targetName, targetID)
 }
 
 // DrawPveConfirmModal renders the PvE chase confirmation dialog
 func (g *Game) DrawPveConfirmModal(screen *ebiten.Image) {
+	if g.ui.PveConfirmBoss {
+		g.DrawBossConfirmModal(screen)
+		return
+	}
 	panelW, panelH := 480.0, 460.0
 	panelX, panelY := g.seaWindow(screen, panelW, panelH, "Confirmer l'attaque")
 
@@ -1309,6 +1326,8 @@ func (g *Game) loadPlayerData() {
 			g.ui.PlayerMutex.Lock()
 			g.player = p
 			g.ui.PlayerMutex.Unlock()
+			// En mer aussi : « Résultat du combat » dès qu'une flotte s'est battue.
+			g.checkCombatReports(p)
 		}
 	}()
 }
