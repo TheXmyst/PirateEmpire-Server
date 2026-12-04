@@ -30,6 +30,10 @@ type shopUI struct {
 	daily         *client.DailyRewards
 	dailyAt       time.Time
 	dailyFetching bool
+	// Ouverture automatique du calendrier : au plus une fois par jour, et
+	// seulement tant que la case du jour n'est pas prise.
+	autoPending bool
+	autoShownOn string // jour (AAAA-MM-JJ) de la dernière ouverture automatique
 
 	open    bool
 	tab     string
@@ -58,6 +62,12 @@ func (g *Game) updateShop() {
 	if s.playerID != g.player.ID {
 		*s = shopUI{playerID: g.player.ID}
 	}
+	// La case du jour attend : on ouvre le calendrier tout seul, dès que
+	// l'île est affichée sans fenêtre ni tutoriel par-dessus.
+	if s.autoPending && !s.open && g.state == StatePlaying && !g.IsModalOpen() && !g.tutorialActive() {
+		s.autoPending, s.autoShownOn = false, time.Now().Format("2006-01-02")
+		g.openShopUI("daily")
+	}
 	if s.dailyFetching {
 		return
 	}
@@ -83,6 +93,7 @@ func (g *Game) fetchDailyRewards() {
 		}
 		s.daily = d
 		s.dailyAt = time.Now()
+		s.autoPending = d.CanClaim && s.autoShownOn != time.Now().Format("2006-01-02")
 	}()
 }
 
