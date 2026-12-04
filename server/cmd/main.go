@@ -96,6 +96,13 @@ func main() {
 	if err := economy.LoadPveConfig("configs/pve.json"); err != nil {
 		panic(err)
 	}
+	// Boutique et récompenses de connexion (après les objets : contenus vérifiés)
+	if err := economy.LoadShopConfig("configs/shop.json"); err != nil {
+		panic(err)
+	}
+	if err := economy.LoadDailyRewardsConfig("configs/daily_rewards.json"); err != nil {
+		panic(err)
+	}
 	// Caisses de ressources des quêtes : rattrapage des quêtes déjà réclamées.
 	if n, crates, err := api.BackfillQuestCrates(db); err != nil {
 		fmt.Printf("[QUESTS] rattrapage des caisses échoué : %v\n", err)
@@ -217,6 +224,7 @@ func main() {
 		// Tavern endpoints
 		protected.POST("/tavern/summon-captain", api.SummonCaptain)
 		protected.POST("/tavern/exchange-shards", api.ExchangeShards)
+		protected.POST("/tavern/summon-guaranteed", api.SummonGuaranteed) // ticket garanti du Sac
 		// PVE endpoints
 		protected.GET("/pve/targets", api.GetPveTargets)
 		protected.GET("/pve/odds", api.GetPveOdds)                                                            // chances avant d'attaquer
@@ -274,6 +282,13 @@ func main() {
 		protected.GET("/inventory", api.GetInventory)
 		protected.POST("/items/use", api.UseItem)
 		protected.POST("/timers/speedup", api.SpeedupTimer)
+
+		// Boutique (aucun paiement réel : admin seulement) et récompenses de connexion
+		protected.GET("/shop", api.GetShop)
+		protected.POST("/shop/buy", api.ShopBuy)
+		protected.POST("/shop/gift", api.ShopGift)
+		protected.GET("/daily-rewards", api.GetDailyRewards)
+		protected.POST("/daily-rewards/claim", api.ClaimDailyReward)
 
 		// Tutoriel d'introduction
 		protected.GET("/tutorial", api.GetTutorial)

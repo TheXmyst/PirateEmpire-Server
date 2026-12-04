@@ -1,0 +1,106 @@
+{
+    "_comment": "Récompenses de connexion (onglet Récompenses de la boutique). Une case par jour (minuit heure de Paris). Un jour manqué ne fait rien perdre : on reprend à la case suivante ; après la dernière case on recommence à la 1. Contenu : objets du Sac et tickets seulement. vip_bonus : case en plus pour les joueurs VIP. Voir docs/boutique.md.",
+    "days": [
+        {
+            "day": 1,
+            "grants": [
+                {
+                    "item": "crate_wood_1k",
+                    "qty": 1
+                },
+                {
+                    "item": "crate_stone_1k",
+                    "qty": 1
+                },
+                {
+                    "item": "crate_gold_1k",
+                    "qty": 1
+                }
+            ]
+        },
+        {
+            "day": 2,
+            "grants": [
+                {
+                    "item": "speed_15min",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "day": 3,
+            "grants": [
+                {
+                    "res": "tickets",
+                    "qty": 1
+                }
+            ]
+        },
+        {
+            "day": 4,
+            "grants": [
+                {
+                    "item": "crate_rum_500",
+                    "qty": 1
+                },
+                {
+                    "item": "speed_1h",
+                    "qty": 1
+                }
+            ]
+        },
+        {
+            "day": 5,
+            "grants": [
+                {
+                    "res": "tickets",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "day": 6,
+            "grants": [
+                {
+                    "item": "speed_build_1h",
+                    "qty": 2
+                },
+                {
+                    "item": "crate_gold_1k",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "day": 7,
+            "grants": [
+                {
+                    "item": "ticket_legendary",
+                    "qty": 1
+                }
+            ]
+        }
+    ],
+    "vip_bonus": [
+        {
+            "item": "speed_1h",
+            "qty": 1
+        },
+        {
+            "item": "crate_wood_500",
+            "qty": 1
+        },
+        {
+            "item": "crate_stone_500",
+            "qty": 1
+        },
+        {
+            "item": "crate_gold_500",
+            "qty": 1
+        },
+        {
+            "item": "crate_rum_500",
+            "qty": 1
+        }
+    ]
+}
