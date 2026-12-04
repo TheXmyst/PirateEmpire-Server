@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image/color"
+	"math"
 	"strings"
 	"time"
 
@@ -236,12 +237,17 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 
 			// Background for selected item
 			drawCard(screen, leftX+6, itemY, leftW-12, lineHeight-5, isSelected)
-			vector.DrawFilledCircle(screen, float32(leftX+22), float32(itemY+lineHeight/2-2), 6, rarityColor(captain.Rarity), false)
+			textX := leftX + 36
+			if drawPortrait(screen, captain.TemplateID, leftX+11, itemY+4, lineHeight-13, rarityColor(captain.Rarity), 1) {
+				textX = leftX + 11 + lineHeight - 13 + 10
+			} else {
+				vector.DrawFilledCircle(screen, float32(leftX+22), float32(itemY+lineHeight/2-2), 6, rarityColor(captain.Rarity), false)
+			}
 
 			// Nom, rareté, étoiles
 			nameY := int(itemY + 5)
-			drawLabel(screen, ellipsize(captain.Name, bodyFace(14, true), leftW-36-112), leftX+36, float64(nameY), 14, true, themeText)
-			drawLabel(screen, rarityLabel(captain.Rarity), leftX+36, float64(nameY)+20, 12, false, rarityColor(captain.Rarity))
+			drawLabel(screen, ellipsize(captain.Name, bodyFace(14, true), leftX+leftW-112-textX), textX, float64(nameY), 14, true, themeText)
+			drawLabel(screen, rarityLabel(captain.Rarity), textX, float64(nameY)+20, 12, false, rarityColor(captain.Rarity))
 
 			// Stars
 			maxStars := captainMaxStars(captain.Rarity)
@@ -263,14 +269,24 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 			detailY := y + padding
 			lineSpacing := 20.0
 
+			// Portrait à gauche, nom / rareté / étoiles / niveau à sa droite
+			portraitSize := math.Min(170, rightW*0.32)
+			headX := rightX + padding
+			portraitBottom := detailY
+			if drawPortrait(screen, selectedCaptain.TemplateID, rightX+padding, detailY, portraitSize, rarityColor(selectedCaptain.Rarity), 1) {
+				headX = rightX + padding + portraitSize + 18
+				portraitBottom = detailY + portraitSize + 14
+			}
+			headW := rightX + rightW - padding - headX
+
 			// Nom et rareté
-			drawText(screen, selectedCaptain.Name, titleFace(30), rightX+padding, detailY-4, themeGold, alignLeft)
-			drawLabel(screen, rarityLabel(selectedCaptain.Rarity), rightX+padding, detailY+34, 14, true, rarityColor(selectedCaptain.Rarity))
+			drawText(screen, ellipsize(selectedCaptain.Name, titleFace(30), headW), titleFace(30), headX, detailY-4, themeGold, alignLeft)
+			drawLabel(screen, rarityLabel(selectedCaptain.Rarity), headX, detailY+34, 14, true, rarityColor(selectedCaptain.Rarity))
 			detailY += lineSpacing * 3
 
 			// Stars
 			maxStars := captainMaxStars(selectedCaptain.Rarity)
-			drawStars(screen, rightX+padding, detailY+8, selectedCaptain.Stars, maxStars, 9, false)
+			drawStars(screen, headX, detailY+8, selectedCaptain.Stars, maxStars, 9, false)
 			detailY += lineSpacing * 2
 
 			// Niveau et XP
@@ -280,12 +296,13 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 			} else {
 				lvlText += "  ·  niveau maximum"
 			}
-			drawLabel(screen, lvlText, rightX+padding, detailY, 13, true, themeText)
+			drawLabel(screen, lvlText, headX, detailY, 13, true, themeText)
 			if selectedCaptain.NextLevelXP > 0 {
-				drawProgressBar(screen, rightX+padding, detailY+22, rightW-padding*2, 7,
+				drawProgressBar(screen, headX, detailY+22, headW, 7,
 					float64(selectedCaptain.XP)/float64(selectedCaptain.NextLevelXP), themeGold)
 			}
 			detailY += lineSpacing * 2
+			detailY = math.Max(detailY, portraitBottom)
 
 			// Talent (texte calculé par le serveur pour le niveau actuel)
 			drawLabel(screen, "Talent", rightX+padding, detailY, 14, true, themeGold)
@@ -366,9 +383,11 @@ func (g *Game) drawCaptainUpgradeContent(screen *ebiten.Image, x, y, w, h float6
 		drawCard(screen, listX+6, itemY+4, listW-12, lineHeight-8, false)
 		// Médaillon de rareté
 		vector.DrawFilledCircle(screen, float32(listX+44), float32(itemY+40), 28, color.RGBA{60, 38, 20, 255}, false)
-		vector.StrokeCircle(screen, float32(listX+44), float32(itemY+40), 28, 3, rarityColor(captain.Rarity), false)
-		if r := []rune(captain.Name); len(r) > 0 {
-			drawText(screen, strings.ToUpper(string(r[0])), titleFace(28), listX+44, itemY+22, rarityColor(captain.Rarity), alignCenter)
+		if !drawPortrait(screen, captain.TemplateID, listX+16, itemY+12, 56, rarityColor(captain.Rarity), 1) {
+			vector.StrokeCircle(screen, float32(listX+44), float32(itemY+40), 28, 3, rarityColor(captain.Rarity), false)
+			if r := []rune(captain.Name); len(r) > 0 {
+				drawText(screen, strings.ToUpper(string(r[0])), titleFace(28), listX+44, itemY+22, rarityColor(captain.Rarity), alignCenter)
+			}
 		}
 
 		// Nom et rareté
