@@ -9,6 +9,7 @@ import (
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/events"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/logger"
 	"github.com/google/uuid"
 )
@@ -104,6 +105,9 @@ func (e *Engine) Tick() {
 	// Le déplacement se fait en mémoire ; les événements rares (arrivée,
 	// combat, pillage, dépôt du butin) passent par la base en transaction.
 	w.processTravelFleets()
+
+	// Événements (boss quotidien) : apparition, annonce, fin.
+	w.processWorldEvents(now)
 
 	for i := range w.islands {
 		tickIsland(w, &w.islands[i], now)
@@ -725,5 +729,22 @@ func updateFleetMoraleAndXP(w *World, island *domain.Island, deltaSeconds float6
 				w.markDirty(island.ID, DirtyCaptains)
 			}
 		}
+	}
+}
+
+// processWorldEvents : une fois par seconde, regarde si un événement doit
+// apparaître, être annoncé ou se terminer (internal/events). Le verrou du
+// monde doit être pris. Les écritures passent par la base (runWithDBLocked).
+func (w *World) processWorldEvents(now time.Time) {
+	if now.Sub(w.lastEventCheck) < time.Second {
+		return
+	}
+	w.lastEventCheck = now
+	act := events.Due(now)
+	if act == events.ActNone || w.db == nil {
+		return
+	}
+	if err := w.runWithDBLocked(func() error { return events.Run(w.db, act, now) }); err != nil {
+		logger.Error("[EVENTS] action failed", "action", int(act), "error", err)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/auth"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/events"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -15,7 +16,7 @@ import (
 // SendPveAttackRequest payload for sending fleet to attack NPC
 type SendPveAttackRequest struct {
 	FleetID     string `json:"fleet_id"`
-	TargetPveID string `json:"target_pve_id"` // UUID of the NPC target
+	TargetPveID string `json:"target_pve_id"`      // UUID of the NPC target
 	LoadPct     int    `json:"load_pct,omitempty"` // 100, 125 ou 150 (0 = garder le réglage)
 }
 
@@ -87,6 +88,14 @@ func SendPveAttack(c echo.Context) error {
 		return c.JSON(http.StatusNotFound, map[string]string{"error": "Cible PvE introuvable ou expirée"})
 	}
 
+	// Boss de l'événement : nombre d'attaques limité (en comptant les
+	// flottes déjà en route).
+	if pveTarget.Boss {
+		if err := events.CanLaunch(db, player.ID, island.ID); err != nil {
+			return c.JSON(http.StatusConflict, map[string]string{"error": err.Error()})
+		}
+	}
+
 	// Initial Position Update
 	tx := int(pveTarget.RealX)
 	ty := int(pveTarget.RealY)
@@ -144,6 +153,9 @@ func GetPveOdds(c echo.Context) error {
 	target := economy.GetPveTargetByUUID(player.ID, targetID)
 	if target == nil {
 		return c.JSON(http.StatusNotFound, map[string]string{"error": "Cible PvE introuvable ou expirée"})
+	}
+	if target.Boss {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Le boss ne rend pas les coups : voir /events/boss/estimate"})
 	}
 
 	var captains []domain.Captain

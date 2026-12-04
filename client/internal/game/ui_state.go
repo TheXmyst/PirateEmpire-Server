@@ -224,12 +224,14 @@ type UIState struct {
 	ChatSlideTarget   float64 // Target slide value controlled by toggle
 
 	// PvE Chase Confirm Modal
-	ShowPveConfirmModal  bool   // Show confirmations before chase
-	PveConfirmTargetID   string // Target to chase
-	PveConfirmTargetName string // Name of target
-	PveConfirmTier       int    // Tier of target
-	PveConfirmFleetID    string // Fleet to use
-	PveConfirmFleetName  string // Name of fleet
+	ShowPveConfirmModal  bool               // Show confirmations before chase
+	PveConfirmTargetID   string             // Target to chase
+	PveConfirmTargetName string             // Name of target
+	PveConfirmTier       int                // Tier of target
+	PveConfirmFleetID    string             // Fleet to use
+	PveConfirmFleetName  string             // Name of fleet
+	PveConfirmBoss       bool               // la cible est le boss de l'événement (boss_ui.go)
+	PveBossReport        *domain.BossReport // rapport d'attaque du boss dans « Résultat du combat »
 
 	// Déplacement libre : repère posé sur l'eau + bouton « Naviguer ici »
 	ShowSeaNavMarker      bool

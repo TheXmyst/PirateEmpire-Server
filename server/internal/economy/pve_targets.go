@@ -43,7 +43,16 @@ type PveTarget struct {
 	// Wreck : le « Navire perdu » du tutoriel (immobile, sans équipage,
 	// toujours battu). Voir EnsureTutorialWreck.
 	Wreck bool `json:"wreck,omitempty"`
+
+	// Boss : le boss de l'événement quotidien (commun à tous, immobile, ne
+	// rend pas les coups). Voir internal/events.
+	Boss bool `json:"boss,omitempty"`
 }
+
+// BossTargetLookup : renvoie le boss de l'événement en cours s'il a cet id
+// (branché par le paquet events). Les cibles PvE classiques sont propres à
+// chaque joueur ; le boss, lui, est le même pour tout le monde.
+var BossTargetLookup func(id uuid.UUID) *PveTarget
 
 var (
 	pveTargetCache = make(map[uuid.UUID]*PveTargetCacheEntry)
@@ -105,16 +114,17 @@ func GetPveTargetByUUID(playerID uuid.UUID, targetUUID uuid.UUID) *PveTarget {
 	defer pveCacheMutex.RUnlock()
 
 	entry, exists := pveTargetCache[playerID]
-	if !exists {
-		return nil
-	}
-
-	for i := range entry.Targets {
-		if entry.Targets[i].ID == targetUUID {
-			return &entry.Targets[i]
+	if exists {
+		for i := range entry.Targets {
+			if entry.Targets[i].ID == targetUUID {
+				return &entry.Targets[i]
+			}
 		}
 	}
 
+	if BossTargetLookup != nil {
+		return BossTargetLookup(targetUUID)
+	}
 	return nil
 }
 

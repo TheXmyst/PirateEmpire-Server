@@ -8,6 +8,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/auth"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/events"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/labstack/echo/v4"
 )
@@ -53,6 +54,16 @@ func GetPveTargets(c echo.Context) error {
 		}
 	}
 
+	// Boss de l'événement quotidien : le même pour tout le monde.
+	if bt := events.Target(); bt != nil {
+		if d := bt.ToDTO(); d != nil {
+			d.Boss = events.InfoFor(db, playerID, island.ID)
+			if d.Boss != nil {
+				targetDTOs = append(targetDTOs, *d)
+			}
+		}
+	}
+
 	// Log Sample (SSOT Validation)
 	if len(targetDTOs) > 0 {
 		fmt.Printf("[PVE_TARGETS] count=%d sample_id=%s\n", len(targetDTOs), targetDTOs[0].ID)
@@ -62,4 +73,3 @@ func GetPveTargets(c echo.Context) error {
 		Targets: targetDTOs,
 	})
 }
-

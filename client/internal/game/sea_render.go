@@ -405,6 +405,7 @@ type seaLabel struct {
 	x, y       float64
 	title, sub string
 	accent     color.Color
+	titleColor color.Color // couleur du nom (nil = crème) : rouge pour le boss
 	stars      int
 	extra      func(dst *ebiten.Image, x, top float64)
 }
@@ -642,6 +643,12 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 		g.seaFleet(screen, &items, "pve:"+target.ID, types, target.RealX, target.RealY, head, moving, hover, t)
 
 		lx, ly := g.seaToScreen(target.RealX, target.RealY-labelUp)
+		if target.IsBoss {
+			// Boss de l'événement : nom rouge, barre de PV, étoile rouge sous la coque.
+			shipDY := (labelUp + 8 + 44*seaWS) * g.camZoom / rs
+			labels = append(labels, g.bossLabel(target, lx, ly-8, shipDY, hover))
+			continue
+		}
 		var accent color.Color
 		if target.Tier >= 3 {
 			accent = color.NRGBA{227, 181, 83, 255}
@@ -839,6 +846,7 @@ func (g *Game) drawSeaOverlay(screen *ebiten.Image, ov seaOverlay) {
 	if ov.hoverPvp != nil {
 		g.seaPvpTooltip(screen, *ov.hoverPvp)
 	}
+	g.drawBossBanner(screen)
 }
 
 // seaPvpTooltip : infos d'un joueur survolé (même contenu qu'avant).

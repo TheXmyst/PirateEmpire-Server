@@ -380,6 +380,39 @@ type PveTarget struct {
 	Wreck bool `json:"wreck,omitempty"`
 	// Ships : composition d'une flotte PvE (types de navires).
 	Ships []string `json:"ships,omitempty"`
+	// IsBoss : le boss de l'événement quotidien (Capitaine des brumes),
+	// commun à tous les joueurs. Boss = son état (PV, attaques).
+	IsBoss bool      `json:"is_boss,omitempty"`
+	Boss   *BossInfo `json:"boss,omitempty"`
+}
+
+// BossInfo : l'état du boss de l'événement vu par le joueur.
+type BossInfo struct {
+	HP           float64   `json:"hp"`
+	HPMax        float64   `json:"hp_max"`
+	EndsAt       time.Time `json:"ends_at"`
+	AttemptsUsed int       `json:"attempts_used"`
+	InFlight     int       `json:"in_flight"`
+	AttemptsMax  int       `json:"attempts_max"`
+	Crew         string    `json:"crew"`
+	WeakTo       string    `json:"weak_to"`
+	Tiers        []int     `json:"tiers"`
+	MyDamage     float64   `json:"my_damage"`
+	Rank         int       `json:"rank"`
+	Players      int       `json:"players"`
+}
+
+// BossReport : résultat d'une attaque contre le boss.
+type BossReport struct {
+	Damage       float64 `json:"damage"`
+	HP           float64 `json:"hp"`
+	HPMax        float64 `json:"hp_max"`
+	MyDamage     float64 `json:"my_damage"`
+	AttemptsUsed int     `json:"attempts_used"`
+	AttemptsMax  int     `json:"attempts_max"`
+	Killed       bool    `json:"killed"`
+	Crew         string  `json:"crew"`
+	WeakTo       string  `json:"weak_to"`
 }
 
 // CombatResult represents the final result of a naval combat
@@ -440,4 +473,7 @@ type FleetCombatReport struct {
 	Overload            string     `json:"-"` // rempli par le client
 	CaptainName         string     `json:"captain_name,omitempty"`
 	CaptainInjuredUntil *time.Time `json:"captain_injured_until,omitempty"`
+
+	// Boss : attaque contre le boss de l'événement (Kind "boss").
+	Boss *BossReport `json:"boss,omitempty"`
 }
