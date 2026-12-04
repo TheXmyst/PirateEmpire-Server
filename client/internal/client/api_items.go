@@ -27,6 +27,7 @@ type InventoryItem struct {
 	Scope       string  `json:"scope,omitempty"` // any, building, research
 	Resource    string  `json:"resource,omitempty"`
 	Amount      float64 `json:"amount,omitempty"`
+	Rarity      string  `json:"rarity,omitempty"` // tickets garantis (legendary, ultra)
 }
 
 // Inventory : contenu du Sac.

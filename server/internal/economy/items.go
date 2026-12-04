@@ -22,6 +22,8 @@ const (
 	ItemCategoryResource = "resource"
 	ItemCategoryChest    = "chest"
 	ItemCategoryShield   = "shield"
+	// Ticket d'invocation garanti : un tirage à la Taverne d'une rareté fixée.
+	ItemCategorySummonTicket = "summon_ticket"
 )
 
 // Portée d'un accélérateur : sur quel chrono il peut servir.
@@ -60,6 +62,9 @@ type ItemDef struct {
 	Shield *struct {
 		Seconds int `json:"seconds"`
 	} `json:"shield,omitempty"`
+	Summon *struct {
+		Rarity string `json:"rarity"` // legendary ou ultra
+	} `json:"summon,omitempty"`
 }
 
 // Grant : une ligne de récompense, objet ou ressource.
@@ -148,6 +153,15 @@ func LoadItemsConfigData(data []byte) error {
 		case ItemCategoryShield:
 			if it.Shield == nil || it.Shield.Seconds <= 0 {
 				return fmt.Errorf("item %q: shield without seconds", it.ID)
+			}
+		case ItemCategorySummonTicket:
+			if it.Summon == nil {
+				return fmt.Errorf("item %q: summon ticket without rarity", it.ID)
+			}
+			switch it.Summon.Rarity {
+			case "common", "rare", "legendary", "ultra":
+			default:
+				return fmt.Errorf("item %q: unknown summon rarity %q", it.ID, it.Summon.Rarity)
 			}
 		default:
 			return fmt.Errorf("item %q: unknown category %q", it.ID, it.Category)

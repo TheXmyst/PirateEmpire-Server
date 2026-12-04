@@ -16,7 +16,7 @@ func (g *Game) DrawTavernUI(screen *ebiten.Image) {
 	}
 
 	cx, cy := float64(g.screenWidth)/2, float64(g.screenHeight)/2
-	w, h := 600.0, 500.0 // Increased size for x10 results
+	w, h := 600.0, tavernH // Increased size for x10 results
 	x, y := cx-w/2, cy-h/2
 
 	drawDimBackground(screen, 180)
@@ -56,7 +56,7 @@ func (g *Game) DrawTavernUI(screen *ebiten.Image) {
 	drawText(screen, "Garantis : rare en 10, légendaire en 50, UL en 120", bodyFace(11.5, false), x+w-24, y+56, themeMuted, alignRight)
 
 	// Zone des résultats
-	area := hudRect{x + 20, y + 92, w - 40, h - 92 - 120}
+	area := hudRect{x + 20, y + 92, w - 40, h - 92 - 180}
 	drawInset(screen, area.x, area.y, area.w, area.h)
 	ty := area.y + 14
 	lineF := bodyFace(13, false)
@@ -118,7 +118,7 @@ func (g *Game) DrawTavernUI(screen *ebiten.Image) {
 	btnSpacing := 10.0
 	totalBtnWidth := btnW*2 + btnSpacing
 	btnStartX := x + w/2 - totalBtnWidth/2
-	btnY := y + h - 100
+	btnY := y + h - 160
 
 	k1, k10 := btnPrimary, btnSecondary
 	if g.ui.TavernBusy || ticketBalance < 1 {
@@ -132,6 +132,9 @@ func (g *Game) DrawTavernUI(screen *ebiten.Image) {
 	drawButton(screen, btnStartX+btnW+btnSpacing, btnY, btnW, btnH, "Recruter x10", k10)
 	drawLabel(screen, "1 ticket", btnStartX+btnW/2-22, btnY+btnH+8, 12, false, themeMuted)
 	drawLabel(screen, "10 tickets", btnStartX+btnW+btnSpacing+btnW/2-28, btnY+btnH+8, 12, false, themeMuted)
+
+	// Tickets garantis (objets du Sac).
+	g.drawTavernGuaranteed(screen, x, y, w, h)
 
 	// Animation de révélation par-dessus la taverne
 	g.drawGachaReveal(screen)
@@ -147,7 +150,7 @@ func (g *Game) UpdateTavernUI() bool {
 	}
 
 	cx, cy := float64(g.screenWidth)/2, float64(g.screenHeight)/2
-	w, h := 600.0, 500.0
+	w, h := 600.0, tavernH
 	x, y := cx-w/2, cy-h/2
 
 	// Close on ESC
@@ -193,7 +196,7 @@ func (g *Game) UpdateTavernUI() bool {
 		btnSpacing := 10.0
 		totalBtnWidth := btnW*2 + btnSpacing
 		btnStartX := x + w/2 - totalBtnWidth/2
-		btnY := y + h - 100
+		btnY := y + h - 160
 
 		// x1 button
 		btn1X := btnStartX
@@ -217,6 +220,16 @@ func (g *Game) UpdateTavernUI() bool {
 				g.ui.TavernLastResult = ""
 			}
 			return true
+		}
+
+		// Tickets garantis
+		for _, b := range g.tavernGuaranteedButtons(x, y, w, h) {
+			if b.r.has(fmx, fmy) {
+				if b.qty > 0 {
+					g.summonGuaranteed(b.id)
+				}
+				return true
+			}
 		}
 
 		// Click outside modal (close)
@@ -335,5 +348,97 @@ func (g *Game) summonCaptains(count int) {
 		// Refresh status to update ticket balance
 		g.api.GetStatus()
 		g.Log("Tavern summon: count=%d tickets_after=%d", count, result.TicketsAfter)
+	}()
+}
+
+// tavernH : hauteur de la fenêtre de la Taverne.
+const tavernH = 560.0
+
+type tavernTicketBtn struct {
+	id, label, rarity string
+	qty               int
+	r                 hudRect
+}
+
+// tavernGuaranteedButtons : les deux boutons des tickets garantis.
+func (g *Game) tavernGuaranteedButtons(x, y, w, h float64) []tavernTicketBtn {
+	have := map[string]int{}
+	if g.inv.data != nil {
+		for _, it := range g.inv.data.Items {
+			if it.Category == "summon_ticket" {
+				have[it.ID] = it.Qty
+			}
+		}
+	}
+	bw, bh, gap := 250.0, 40.0, 12.0
+	bx := x + w/2 - bw - gap/2
+	by := y + h - 62
+	return []tavernTicketBtn{
+		{id: "ticket_legendary", label: "Légendaire garanti", rarity: "legendary", qty: have["ticket_legendary"], r: hudRect{bx, by, bw, bh}},
+		{id: "ticket_ultra", label: "UL garanti", rarity: "ultra", qty: have["ticket_ultra"], r: hudRect{bx + bw + gap, by, bw, bh}},
+	}
+}
+
+func (g *Game) drawTavernGuaranteed(screen *ebiten.Image, x, y, w, h float64) {
+	btns := g.tavernGuaranteedButtons(x, y, w, h)
+	total := 0
+	for _, b := range btns {
+		total += b.qty
+	}
+	sep := y + h - 82
+	fillRoundRect(screen, x+24, sep, w-48, 1, 0, themeGoldDim)
+	if total == 0 {
+		drawText(screen, "Tickets garantis : le 7e jour des récompenses et la Boutique en donnent.", bodyFace(12.5, false),
+			x+w/2, y+h-50, themeMuted, alignCenter)
+		return
+	}
+	for _, b := range btns {
+		kind := btnSecondary
+		if b.qty == 0 || g.ui.TavernBusy {
+			kind = btnDisabled
+		}
+		drawButton(screen, b.r.x, b.r.y, b.r.w, b.r.h, fmt.Sprintf("     %s (x%d)", b.label, b.qty), kind)
+		clr := rarityColor(b.rarity)
+		if b.qty == 0 {
+			clr = themeMuted
+		}
+		drawIcon(screen, "ticket", b.r.x+26, b.r.y+18, 22, clr)
+	}
+}
+
+// summonGuaranteed : recrutement avec un ticket garanti du Sac.
+func (g *Game) summonGuaranteed(itemID string) {
+	if g.ui.TavernBusy {
+		return
+	}
+	g.ui.TavernBusy = true
+	g.ui.TavernError = ""
+	g.ui.TavernLastResult = ""
+	g.ui.TavernResults = nil
+	go func() {
+		defer func() { g.ui.TavernBusy = false }()
+		result, err := g.api.SummonGuaranteed(itemID)
+		if err != nil {
+			g.ui.TavernError = friendlyError(err)
+			return
+		}
+		cards := make([]gachaCard, 0, len(result.Results))
+		for _, res := range result.Results {
+			name := res.Name
+			if res.Captain != nil && res.Captain.Name != "" {
+				name = res.Captain.Name
+			}
+			g.ui.TavernResults = append(g.ui.TavernResults, TavernResultLine{
+				Name: name, Rarity: res.Rarity, Duplicate: res.IsDuplicate, Shards: res.ShardsGranted,
+			})
+			cards = append(cards, gachaCard{
+				Name: name, Rarity: res.Rarity, Duplicate: res.IsDuplicate, Shards: res.ShardsGranted, Effects: res.EffectLines,
+			})
+		}
+		if len(cards) > 0 {
+			g.ui.TavernReveal = newGachaReveal(cards)
+		}
+		g.fetchInventory()
+		g.api.GetStatus()
 	}()
 }

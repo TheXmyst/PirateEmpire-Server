@@ -1,0 +1,117 @@
+package client
+
+import (
+	"time"
+)
+
+// Boutique, récompenses de connexion et tickets garantis
+// (voir server/internal/api/handlers_shop.go).
+
+// GrantLine : une ligne de récompense prête à afficher.
+type GrantLine struct {
+	Item     string  `json:"item,omitempty"`
+	Resource string  `json:"res,omitempty"`
+	Qty      float64 `json:"qty"`
+	Label    string  `json:"label"`
+	Category string  `json:"category,omitempty"`
+	Rarity   string  `json:"rarity,omitempty"`
+}
+
+// DailyRewardDay : une case du calendrier.
+type DailyRewardDay struct {
+	Day     int         `json:"day"`
+	Grants  []GrantLine `json:"grants"`
+	Claimed bool        `json:"claimed"`
+	Today   bool        `json:"today"`
+}
+
+// DailyRewards : le calendrier de connexion.
+type DailyRewards struct {
+	Days           []DailyRewardDay `json:"days"`
+	CanClaim       bool             `json:"can_claim"`
+	NextInSeconds  int              `json:"next_in_seconds"`
+	DaysLeftInWeek int              `json:"days_left_in_week"` // avant la remise à zéro du lundi
+	LastReachable  bool             `json:"last_reachable"`    // le jour 7 est encore possible
+	Vip            bool             `json:"vip"`
+	VipUntil       *time.Time       `json:"vip_until,omitempty"`
+	VipBonus       []GrantLine      `json:"vip_bonus,omitempty"`
+}
+
+// ClaimDailyResponse : la case prise.
+type ClaimDailyResponse struct {
+	Message string       `json:"message"`
+	Granted []GrantLine  `json:"granted"`
+	Daily   DailyRewards `json:"daily"`
+}
+
+// ShopTab : un onglet.
+type ShopTab struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// ShopPack : une offre.
+type ShopPack struct {
+	ID          string      `json:"id"`
+	Tab         string      `json:"tab"`
+	Name        string      `json:"name"`
+	Description string      `json:"description"`
+	Icon        string      `json:"icon,omitempty"`
+	Grants      []GrantLine `json:"grants"`
+	VipDays     int         `json:"vip_days,omitempty"`
+	PassDays    int         `json:"pass_days,omitempty"`
+	Preview     []string    `json:"preview,omitempty"`
+}
+
+// Shop : la boutique.
+type Shop struct {
+	PriceLabel       string     `json:"price_label"`
+	PaymentAvailable bool       `json:"payment_available"`
+	IsAdmin          bool       `json:"is_admin"`
+	Tabs             []ShopTab  `json:"tabs"`
+	Packs            []ShopPack `json:"packs"`
+	VipUntil         *time.Time `json:"vip_until,omitempty"`
+	PassPremiumUntil *time.Time `json:"pass_premium_until,omitempty"`
+}
+
+// ShopResult : achat ou cadeau réussi.
+type ShopResult struct {
+	Message string      `json:"message"`
+	Granted []GrantLine `json:"granted"`
+}
+
+// GetDailyRewards : le calendrier.
+func (c *APIClient) GetDailyRewards() (*DailyRewards, error) {
+	var out DailyRewards
+	return &out, c.getJSON("/daily-rewards", &out)
+}
+
+// ClaimDailyReward : prendre la case du jour.
+func (c *APIClient) ClaimDailyReward() (*ClaimDailyResponse, error) {
+	var out ClaimDailyResponse
+	return &out, c.postJSON("/daily-rewards/claim", map[string]string{}, &out)
+}
+
+// GetShop : la boutique.
+func (c *APIClient) GetShop() (*Shop, error) {
+	var out Shop
+	return &out, c.getJSON("/shop", &out)
+}
+
+// ShopBuy : acheter une offre (refusé tant que le paiement n'existe pas, sauf admin).
+func (c *APIClient) ShopBuy(packID string) (*ShopResult, error) {
+	var out ShopResult
+	return &out, c.postJSON("/shop/buy", map[string]string{"pack_id": packID}, &out)
+}
+
+// ShopGift : offrir une offre à un joueur.
+func (c *APIClient) ShopGift(packID, to string) (*ShopResult, error) {
+	var out ShopResult
+	return &out, c.postJSON("/shop/gift", map[string]string{"pack_id": packID, "to": to}, &out)
+}
+
+// SummonGuaranteed : recrutement avec un ticket garanti du Sac.
+func (c *APIClient) SummonGuaranteed(itemID string) (*SummonCaptainResponse, error) {
+	var out SummonCaptainResponse
+	return &out, c.postJSON("/tavern/summon-guaranteed", map[string]string{"item_id": itemID}, &out)
+}

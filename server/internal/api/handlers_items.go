@@ -118,6 +118,7 @@ type InventoryItem struct {
 	Scope       string  `json:"scope,omitempty"`    // accélérateurs
 	Resource    string  `json:"resource,omitempty"` // caisses
 	Amount      float64 `json:"amount,omitempty"`   // caisses
+	Rarity      string  `json:"rarity,omitempty"`   // tickets garantis
 }
 
 // InventoryResponse : contenu du Sac.
@@ -152,6 +153,9 @@ func buildInventory(tx *gorm.DB, playerID uuid.UUID, island *domain.Island) (Inv
 			it.Usable, it.Seconds = true, d.Shield.Seconds
 		case economy.ItemCategoryChest:
 			it.Usable = true
+		case economy.ItemCategorySummonTicket:
+			// « Utiliser » ouvre la Taverne côté client (/tavern/summon-guaranteed).
+			it.Usable, it.Rarity = true, d.Summon.Rarity
 		}
 		resp.Items = append(resp.Items, it)
 	}
@@ -233,6 +237,8 @@ func UseItem(c echo.Context) error {
 		switch def.Category {
 		case economy.ItemCategorySpeedup:
 			return userErr("Un accélérateur s'utilise sur un chrono : touche « Accélérer » à côté d'une construction, d'une recherche ou d'un navire.")
+		case economy.ItemCategorySummonTicket:
+			return userErr("Un ticket garanti s'utilise à la Taverne.")
 		case economy.ItemCategoryResource:
 			grants = []economy.Grant{{Resource: def.Resource.Resource, Qty: def.Resource.Amount * float64(req.Qty)}}
 		case economy.ItemCategoryChest:

@@ -130,6 +130,7 @@ var worldIgnoredTables = map[string]bool{
 	"guilds":          true,
 	"guild_members":   true,
 	"guild_invites":   true,
+	"shop_gifts":      true,
 }
 
 // registerWriteCounter branche un petit compteur sur GORM : à chaque INSERT,

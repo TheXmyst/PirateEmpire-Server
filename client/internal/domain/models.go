@@ -48,6 +48,7 @@ type ChatMessage struct {
 	Author    string    `json:"author"`
 	Text      string    `json:"text"`
 	Timestamp time.Time `json:"created_at"`
+	Vip       bool      `json:"vip,omitempty"` // l'auteur est VIP (couronne)
 }
 
 // ResourceNode represents a resource gathering point
@@ -89,6 +90,9 @@ type Player struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	Role      string    `json:"role"`
 	IsAdmin   bool      `json:"is_admin"`
+	// Boutique : abonnement VIP (couronne) et passe de combat premium.
+	VipUntil         *time.Time `json:"vip_until,omitempty"`
+	PassPremiumUntil *time.Time `json:"pass_premium_until,omitempty"`
 
 	UnlockedTechs []string `json:"unlocked_techs"`
 

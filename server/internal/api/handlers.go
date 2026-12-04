@@ -519,6 +519,23 @@ func GetChat(c echo.Context) error {
 		msgs[i], msgs[j] = msgs[j], msgs[i]
 	}
 
+	// Couronne VIP à côté des auteurs abonnés.
+	if len(msgs) > 0 {
+		ids := make([]uuid.UUID, 0, len(msgs))
+		for _, m := range msgs {
+			ids = append(ids, m.PlayerID)
+		}
+		var vips []uuid.UUID
+		db.Model(&domain.Player{}).Where("id IN ? AND vip_until > ?", ids, time.Now()).Pluck("id", &vips)
+		isVip := make(map[uuid.UUID]bool, len(vips))
+		for _, id := range vips {
+			isVip[id] = true
+		}
+		for i := range msgs {
+			msgs[i].Vip = isVip[msgs[i].PlayerID]
+		}
+	}
+
 	nextCursor := ""
 	if hasMore && len(msgs) > 0 {
 		nextCursor = msgs[0].CreatedAt.Format(time.RFC3339)
@@ -2598,104 +2615,21 @@ func SummonCaptain(c echo.Context) error {
 			legendaryForced = true
 		}
 
-		// Pick template
-		template, err := economy.PickCaptainTemplateByRarity(rarity)
+		res, err := summonRoll(tx, playerID, rarity)
 		if err != nil {
 			tx.Rollback()
-			fmt.Printf("[TAVERN] SummonCaptain: Failed to pick template: %v\n", err)
+			fmt.Printf("[TAVERN] SummonCaptain: %v\n", err)
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur du serveur, réessaie"})
 		}
-
-		// Check for duplicate
-		var existingCaptains []domain.Captain
-		if err := tx.Where("player_id = ? AND template_id = ?", playerID, template.TemplateID).Find(&existingCaptains).Error; err != nil {
-			tx.Rollback()
-			fmt.Printf("[TAVERN] SummonCaptain: Failed to check duplicates: %v\n", err)
-			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur du serveur, réessaie"})
-		}
-
-		isDuplicate := len(existingCaptains) > 0
-		shardsGranted := 0
-
-		var captain *domain.Captain
-		if isDuplicate {
-			// Grant shards instead of refunding tickets
+		if res.IsDuplicate {
 			duplicateCount++
-			shardsGranted = economy.ShardsPerDuplicate(rarity)
-
-			// Get or create shard wallet
-			var wallet domain.CaptainShardWallet
-			err := tx.Where("player_id = ? AND template_id = ?", playerID, template.TemplateID).First(&wallet).Error
-			if err != nil {
-				// Create new wallet
-				wallet = domain.CaptainShardWallet{
-					ID:         uuid.New(),
-					PlayerID:   playerID,
-					TemplateID: template.TemplateID,
-					Shards:     shardsGranted,
-					UpdatedAt:  time.Now(),
-				}
-				if err := tx.Create(&wallet).Error; err != nil {
-					tx.Rollback()
-					fmt.Printf("[TAVERN] SummonCaptain: Failed to create shard wallet: %v\n", err)
-					return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur du serveur, réessaie"})
-				}
-			} else {
-				// Update existing wallet
-				wallet.Shards += shardsGranted
-				wallet.UpdatedAt = time.Now()
-				if err := tx.Save(&wallet).Error; err != nil {
-					tx.Rollback()
-					fmt.Printf("[TAVERN] SummonCaptain: Failed to update shard wallet: %v\n", err)
-					return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur du serveur, réessaie"})
-				}
-			}
-			totalShardsGranted += shardsGranted
-		} else {
-			// Create new captain
-			newCaptain := domain.Captain{
-				ID:             uuid.New(),
-				PlayerID:       playerID,
-				TemplateID:     template.TemplateID,
-				Name:           template.Name,
-				Rarity:         template.Rarity,
-				Level:          1,
-				XP:             0,
-				Stars:          0, // Start at 0 stars
-				SkillID:        template.SkillID,
-				AssignedShipID: nil,
-				CreatedAt:      time.Now(),
-				UpdatedAt:      time.Now(),
-			}
-
-			if err := tx.Create(&newCaptain).Error; err != nil {
-				tx.Rollback()
-				fmt.Printf("[TAVERN] SummonCaptain: Failed to create captain: %v\n", err)
-				return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur du serveur, réessaie"})
-			}
-
-			captain = &newCaptain
+			totalShardsGranted += res.ShardsGranted
 		}
 
 		// Update pity counters
 		economy.UpdatePityCounters(rarity, &playerWithPity.PityUltraCount, &playerWithPity.PityLegendaryCount, &playerWithPity.PityRareCount)
 
-		// Convert captain to DTO if not nil (i.e., not a duplicate)
-		var captainDTO *dto.CaptainDTO
-		if captain != nil {
-			capDTO := captain.ToDTO()
-			captainDTO = &capDTO
-		}
-
-		results = append(results, dto.SummonResultDTO{
-			Rarity:        string(rarity),
-			TemplateID:    template.TemplateID,
-			Name:          template.Name,
-			IsDuplicate:   isDuplicate,
-			ShardsGranted: shardsGranted,
-			Captain:       captainDTO,
-			EffectLines:   economy.CaptainEffectLines(&domain.Captain{Level: 1, SkillID: template.SkillID, Rarity: rarity}),
-		})
+		results = append(results, res)
 	}
 
 	// Save player (with updated pity)
@@ -3536,4 +3470,54 @@ func prerequisitesError(c echo.Context, err error, subtitle string, reqs []econo
 		"subtitle":     subtitle,
 		"requirements": reqs,
 	})
+}
+
+// summonRoll : un capitaine de la rareté donnée pour le joueur (nouveau
+// capitaine, ou fragments si c'est un doublon). Ne touche ni aux tickets ni
+// aux compteurs de pitié : c'est à l'appelant de le faire.
+func summonRoll(tx *gorm.DB, playerID uuid.UUID, rarity domain.CaptainRarity) (dto.SummonResultDTO, error) {
+	template, err := economy.PickCaptainTemplateByRarity(rarity)
+	if err != nil {
+		return dto.SummonResultDTO{}, fmt.Errorf("pick template: %w", err)
+	}
+	var existing []domain.Captain
+	if err := tx.Where("player_id = ? AND template_id = ?", playerID, template.TemplateID).Find(&existing).Error; err != nil {
+		return dto.SummonResultDTO{}, fmt.Errorf("check duplicates: %w", err)
+	}
+	res := dto.SummonResultDTO{
+		Rarity:      string(rarity),
+		TemplateID:  template.TemplateID,
+		Name:        template.Name,
+		IsDuplicate: len(existing) > 0,
+		EffectLines: economy.CaptainEffectLines(&domain.Captain{Level: 1, SkillID: template.SkillID, Rarity: rarity}),
+	}
+	if res.IsDuplicate {
+		// Doublon : des fragments plutôt qu'un remboursement.
+		res.ShardsGranted = economy.ShardsPerDuplicate(rarity)
+		var wallet domain.CaptainShardWallet
+		if err := tx.Where("player_id = ? AND template_id = ?", playerID, template.TemplateID).First(&wallet).Error; err != nil {
+			wallet = domain.CaptainShardWallet{ID: uuid.New(), PlayerID: playerID, TemplateID: template.TemplateID, Shards: res.ShardsGranted, UpdatedAt: time.Now()}
+			if err := tx.Create(&wallet).Error; err != nil {
+				return dto.SummonResultDTO{}, fmt.Errorf("create shard wallet: %w", err)
+			}
+		} else {
+			wallet.Shards += res.ShardsGranted
+			wallet.UpdatedAt = time.Now()
+			if err := tx.Save(&wallet).Error; err != nil {
+				return dto.SummonResultDTO{}, fmt.Errorf("update shard wallet: %w", err)
+			}
+		}
+		return res, nil
+	}
+	captain := domain.Captain{
+		ID: uuid.New(), PlayerID: playerID, TemplateID: template.TemplateID, Name: template.Name,
+		Rarity: template.Rarity, Level: 1, Stars: 0, SkillID: template.SkillID,
+		CreatedAt: time.Now(), UpdatedAt: time.Now(),
+	}
+	if err := tx.Create(&captain).Error; err != nil {
+		return dto.SummonResultDTO{}, fmt.Errorf("create captain: %w", err)
+	}
+	capDTO := captain.ToDTO()
+	res.Captain = &capDTO
+	return res, nil
 }

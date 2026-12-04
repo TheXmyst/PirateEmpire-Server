@@ -50,6 +50,19 @@ type ChatMessage struct {
 	Author    string    `json:"author"`
 	Text      string    `json:"text"`
 	CreatedAt time.Time `json:"created_at"`
+	// Vip : l'auteur est VIP (calculé à la lecture, pas en base).
+	Vip bool `json:"vip,omitempty" gorm:"-"`
+}
+
+// ShopGift : journal des packs de la boutique livrés (cadeaux et achats admin).
+type ShopGift struct {
+	ID        uuid.UUID `json:"id" gorm:"type:uuid;primaryKey"`
+	FromID    uuid.UUID `json:"from_id" gorm:"type:uuid;index"`
+	FromName  string    `json:"from_name"`
+	ToID      uuid.UUID `json:"to_id" gorm:"type:uuid;index"`
+	ToName    string    `json:"to_name"`
+	PackID    string    `json:"pack_id" gorm:"size:64"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // Mail : un message de la messagerie en jeu (bouton « Messages » de la barre
@@ -142,6 +155,16 @@ type Player struct {
 	// correspond à son île), sinon numéro de l'étape en cours (à partir de 1).
 	TutorialStep int  `json:"tutorial_step" gorm:"default:0"`
 	TutorialDone bool `json:"tutorial_done" gorm:"default:false"`
+
+	// Récompenses de connexion (calendrier de 7 jours, configs/daily_rewards.json).
+	// DailyRewardDay : cases déjà prises dans le cycle en cours (0 à 6) ;
+	// DailyRewardLastDay : dernier jour (AAAA-MM-JJ, heure de Paris) réclamé.
+	DailyRewardDay     int    `json:"daily_reward_day" gorm:"default:0"`
+	DailyRewardLastDay string `json:"daily_reward_last_day" gorm:"default:''"`
+
+	// Boutique (configs/shop.json) : abonnement VIP et passe de combat premium.
+	VipUntil         *time.Time `json:"vip_until,omitempty"`
+	PassPremiumUntil *time.Time `json:"pass_premium_until,omitempty"`
 
 	Islands  []Island  `json:"islands,omitempty" gorm:"foreignKey:PlayerID"`
 	Captains []Captain `json:"captains,omitempty" gorm:"foreignKey:PlayerID"`

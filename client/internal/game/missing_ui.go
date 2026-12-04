@@ -30,7 +30,7 @@ func (g *Game) anyWindowOpen() bool {
 	return u.ShowConstruction || u.ShowShipyard || u.ShowTechUI || u.ShowFleetUI ||
 		u.ShowCaptainUI || u.ShowSocialUI || u.ShowTavernUI || u.ShowMilitiaUI ||
 		u.ShowInfirmaryUI || u.ShowPrereqModal || u.ShowCrewModal || u.ShowCaptainModal ||
-		g.selectedBuilding != nil || (g.techUI != nil && g.techUI.Visible) || g.quest.open || g.inv.open
+		g.selectedBuilding != nil || (g.techUI != nil && g.techUI.Visible) || g.quest.open || g.inv.open || g.shop.open
 }
 
 // buildingDisplayName : nom français d'un type de bâtiment.

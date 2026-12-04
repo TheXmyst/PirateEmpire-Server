@@ -1,5 +1,5 @@
 {
-    "_comment": "Catalogue des objets (Sac). Catégories : speedup (scope any/building/research), resource, chest (loot = table de butin), shield. Les tables de butin ont des tranches par niveau d'Hôtel de Ville (max_townhall) : la première tranche qui convient est utilisée. Une récompense s'écrit {\"item\": id, \"qty\": n} ou {\"res\": wood|stone|gold|rum|tickets, \"qty\": n}. Ne change jamais l'id d'un objet déjà distribué.",
+    "_comment": "Catalogue des objets (Sac). Catégories : speedup (scope any/building/research), resource, chest (loot = table de butin), shield, summon_ticket (summon.rarity = legendary/ultra : un recrutement garanti à la Taverne). Les tables de butin ont des tranches par niveau d'Hôtel de Ville (max_townhall) : la première tranche qui convient est utilisée. Une récompense s'écrit {\"item\": id, \"qty\": n} ou {\"res\": wood|stone|gold|rum|tickets, \"qty\": n}. Ne change jamais l'id d'un objet déjà distribué.",
     "free_finish_seconds": 300,
     "items": [
         {
@@ -439,6 +439,26 @@
                 "seconds": 86400
             },
             "description": "Personne ne peut attaquer ton île pendant 24 h. Attaquer un autre joueur annule le bouclier."
+        },
+        {
+            "id": "ticket_legendary",
+            "name": "Ticket légendaire garanti",
+            "category": "summon_ticket",
+            "sort": 450,
+            "summon": {
+                "rarity": "legendary"
+            },
+            "description": "Un recrutement à la Taverne qui donne forcément un capitaine légendaire."
+        },
+        {
+            "id": "ticket_ultra",
+            "name": "Ticket ultra-légendaire garanti",
+            "category": "summon_ticket",
+            "sort": 451,
+            "summon": {
+                "rarity": "ultra"
+            },
+            "description": "Un recrutement à la Taverne qui donne forcément un capitaine ultra-légendaire (UL)."
         },
         {
             "id": "chest_welcome",

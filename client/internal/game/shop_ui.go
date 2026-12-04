@@ -1,0 +1,874 @@
+package game
+
+import (
+	"fmt"
+	"image/color"
+	"math"
+	"strings"
+	"time"
+
+	"github.com/TheXmyst/Sea-Dogs/client/internal/client"
+	"github.com/google/uuid"
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
+)
+
+// shop_ui.go : la Boutique (bouton rond avec un coffre, en haut de l'écran).
+//   - onglet Récompenses : le calendrier de connexion de 7 jours (une case
+//     par jour, le 7e jour donne un ticket légendaire garanti) ;
+//   - onglets Passe de combat, VIP, Ressources, Tickets : les offres, toutes
+//     au même prix affiché, avec « Offrir » pour faire un cadeau à un joueur.
+// Aucun paiement réel pour l'instant : le serveur répond que le paiement
+// n'est pas disponible, sauf pour un admin, pour qui tout est gratuit.
+// La pastille rouge du bouton dit que la case du jour attend.
+
+const shopDailyPollEvery = 5 * time.Minute
+
+type shopUI struct {
+	playerID uuid.UUID
+
+	daily         *client.DailyRewards
+	dailyAt       time.Time
+	dailyFetching bool
+
+	open    bool
+	tab     string
+	data    *client.Shop
+	busy    bool
+	scrollY float64
+
+	// Offrir : le pack choisi et le pseudo tapé.
+	gift      *client.ShopPack
+	giftTo    string
+	giftFocus bool
+	giftErr   string
+
+	// Petite fenêtre d'information (paiement indisponible, cadeau envoyé...).
+	noticeTitle, notice string
+}
+
+// ---------------------------------------------------------------------------
+// Données
+
+func (g *Game) updateShop() {
+	if g.player == nil || g.state == StateLogin {
+		return
+	}
+	s := &g.shop
+	if s.playerID != g.player.ID {
+		*s = shopUI{playerID: g.player.ID}
+	}
+	if s.dailyFetching {
+		return
+	}
+	due := s.daily == nil || time.Since(s.dailyAt) >= shopDailyPollEvery
+	if s.daily != nil && !s.daily.CanClaim && time.Since(s.dailyAt) > time.Duration(s.daily.NextInSeconds+5)*time.Second {
+		due = true // minuit est passé : nouvelle case
+	}
+	if due && time.Since(s.dailyAt) >= 20*time.Second {
+		g.fetchDailyRewards()
+	}
+}
+
+func (g *Game) fetchDailyRewards() {
+	s := &g.shop
+	s.dailyFetching = true
+	s.dailyAt = time.Now()
+	go func() {
+		defer func() { s.dailyFetching = false }()
+		d, err := g.api.GetDailyRewards()
+		if err != nil {
+			g.Log("[SHOP] calendrier indisponible : %v", err)
+			return
+		}
+		s.daily = d
+		s.dailyAt = time.Now()
+	}()
+}
+
+func (g *Game) fetchShop() {
+	s := &g.shop
+	go func() {
+		d, err := g.api.GetShop()
+		if err != nil {
+			g.Log("[SHOP] boutique indisponible : %v", err)
+			return
+		}
+		s.data = d
+	}()
+}
+
+// shopBadge : la récompense du jour attend.
+func (g *Game) shopBadge() bool {
+	return g.shop.daily != nil && g.shop.daily.CanClaim
+}
+
+func (g *Game) openShopUI(tab string) {
+	g.closeMainPanels()
+	s := &g.shop
+	s.open = true
+	s.tab = tab
+	if s.tab == "" {
+		s.tab = "daily"
+	}
+	s.scrollY = 0
+	s.gift = nil
+	s.notice = ""
+	g.fetchShop()
+	if !s.dailyFetching {
+		g.fetchDailyRewards()
+	}
+}
+
+func (g *Game) shopNotice(title, msg string) {
+	g.shop.noticeTitle, g.shop.notice = title, msg
+}
+
+func (g *Game) afterShopDelivery() {
+	g.fetchInventory()
+	g.fetchShop()
+	g.refreshStatusSoon()
+}
+
+func (g *Game) claimDailyReward() {
+	s := &g.shop
+	if s.busy {
+		return
+	}
+	s.busy = true
+	go func() {
+		defer func() { s.busy = false }()
+		res, err := g.api.ClaimDailyReward()
+		if err != nil {
+			g.shopNotice("Récompense du jour", friendlyError(err))
+			g.fetchDailyRewards()
+			return
+		}
+		s.daily = &res.Daily
+		s.dailyAt = time.Now()
+		g.showToast("Reçu : " + grantLinesText(res.Granted))
+		g.afterShopDelivery()
+	}()
+}
+
+func (g *Game) shopBuy(p client.ShopPack) {
+	s := &g.shop
+	if s.busy {
+		return
+	}
+	s.busy = true
+	go func() {
+		defer func() { s.busy = false }()
+		res, err := g.api.ShopBuy(p.ID)
+		if err != nil {
+			g.shopNotice(p.Name, friendlyError(err))
+			return
+		}
+		g.shopNotice("C'est dans ton Sac !", res.Message+"\n\nContenu : "+grantLinesText(res.Granted)+".")
+		g.afterShopDelivery()
+	}()
+}
+
+func (g *Game) shopSendGift() {
+	s := &g.shop
+	if s.busy || s.gift == nil {
+		return
+	}
+	to := strings.TrimSpace(s.giftTo)
+	if to == "" {
+		s.giftErr = "Tape le pseudo du joueur."
+		return
+	}
+	p := *s.gift
+	s.busy = true
+	s.giftErr = ""
+	go func() {
+		defer func() { s.busy = false }()
+		res, err := g.api.ShopGift(p.ID, to)
+		if err != nil {
+			msg := friendlyError(err)
+			if strings.Contains(msg, "paiement") {
+				s.gift, s.giftFocus = nil, false
+				g.shopNotice("Offrir « "+p.Name+" »", msg)
+				return
+			}
+			s.giftErr = msg
+			return
+		}
+		s.gift, s.giftFocus = nil, false
+		g.shopNotice("Cadeau envoyé !", res.Message+"\n\n"+to+" le trouvera dans son Sac, avec un message dans ses Annonces.")
+	}()
+}
+
+// grantLinesText : « 2 x Accélérateur 15 min, 1 x Ticket de recrutement ».
+func grantLinesText(gs []client.GrantLine) string {
+	parts := make([]string, 0, len(gs))
+	for _, l := range gs {
+		parts = append(parts, fmt.Sprintf("%s x %s", formatThousands(l.Qty), l.Label))
+	}
+	return strings.Join(parts, ", ")
+}
+
+// shopTyping : le champ « Offrir à » reçoit le clavier.
+func (g *Game) shopTyping() bool {
+	return g.shop.open && g.shop.gift != nil && g.shop.giftFocus
+}
+
+// ---------------------------------------------------------------------------
+// Bouton rond de la Boutique (barre du haut, à droite des ressources)
+
+func (g *Game) shopButtonCircle() (cx, cy, r float64) {
+	bar, _ := g.resourceRects()
+	r = 27
+	return bar.x + bar.w + 14 + r, bar.y + bar.h/2, r
+}
+
+func (g *Game) shopButtonHit(x, y float64) bool {
+	cx, cy, r := g.shopButtonCircle()
+	return math.Hypot(x-cx, y-cy) <= r+2
+}
+
+func (g *Game) drawShopButton(screen *ebiten.Image) {
+	cx, cy, r := g.shopButtonCircle()
+	mx, my := cursorPositionF()
+	hover := g.shopButtonHit(mx, my)
+	badge := g.shopBadge()
+	// Halo doré qui respire quand un cadeau attend.
+	if badge {
+		a := 0.25 + 0.2*math.Sin(float64(time.Now().UnixMilli())/300)
+		vector.DrawFilledCircle(screen, float32(cx), float32(cy), float32(r+7), withAlpha(themeGold, a), vecAA)
+	}
+	vector.DrawFilledCircle(screen, float32(cx+1), float32(cy+3), float32(r), color.RGBA{0, 0, 0, 70}, vecAA)
+	vector.DrawFilledCircle(screen, float32(cx), float32(cy), float32(r), color.RGBA{70, 40, 16, 235}, vecAA)
+	if hover || g.shop.open {
+		vector.DrawFilledCircle(screen, float32(cx), float32(cy), float32(r), themePanelHi, vecAA)
+	}
+	vector.StrokeCircle(screen, float32(cx), float32(cy), float32(r), 2.5, themeGold, vecAA)
+	vector.StrokeCircle(screen, float32(cx), float32(cy), float32(r-4), 1, themeGoldDim, vecAA)
+	drawIcon(screen, "chest", cx, cy+1, r*1.05, themeGold)
+	if badge {
+		bx, by := cx+r*0.72, cy-r*0.72
+		vector.DrawFilledCircle(screen, float32(bx), float32(by), 9, themeRed, vecAA)
+		vector.StrokeCircle(screen, float32(bx), float32(by), 9, 1.5, themeText, vecAA)
+		drawText(screen, "!", bodyFace(12, true), bx, by-8, color.White, alignCenter)
+	}
+	if hover && !pointer.usingTouch {
+		label := "Boutique"
+		if badge {
+			label = "Boutique · récompense du jour !"
+		}
+		f := bodyFace(12, false)
+		tw := textWidth(label, f)
+		fillRoundRect(screen, cx-tw/2-8, cy+r+8, tw+16, 22, 8, themePanel)
+		drawText(screen, label, f, cx, cy+r+11, themeText, alignCenter)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Géométrie de la fenêtre (partagée par l'affichage et les clics)
+
+type shopCard struct {
+	pack       client.ShopPack
+	r          hudRect
+	buy, gift  hudRect
+	descLines  []string
+	grantLines []string
+}
+
+type shopLayout struct {
+	win, close, area, list hudRect
+	tabs                   []hudRect
+	// onglet Récompenses
+	cells []hudRect
+	claim hudRect
+	// autres onglets
+	cards    []shopCard
+	contentH float64
+}
+
+const shopCardGap = 12.0
+
+func (g *Game) shopLayout() shopLayout {
+	s := &g.shop
+	w := math.Min(880, float64(g.screenWidth)-40)
+	h := math.Min(620, float64(g.screenHeight)-40)
+	L := shopLayout{win: hudRect{float64(g.screenWidth)/2 - w/2, float64(g.screenHeight)/2 - h/2, w, h}}
+	x, y := L.win.x, L.win.y
+	L.close = hudRect{x + w - 46, y + 11, 32, 32}
+	tabs := g.shopTabs()
+	tx := x + 20
+	tw := (w - 40 - float64(len(tabs)-1)*6) / float64(len(tabs))
+	for range tabs {
+		L.tabs = append(L.tabs, hudRect{tx, y + 58, tw, 36})
+		tx += tw + 6
+	}
+	L.area = hudRect{x + 20, y + 104, w - 40, h - 104 - 46}
+
+	if s.tab == "daily" {
+		n := 7
+		if s.daily != nil && len(s.daily.Days) > 0 {
+			n = len(s.daily.Days)
+		}
+		gap := 10.0
+		cw := (L.area.w - 32 - float64(n-1)*gap) / float64(n)
+		cy := L.area.y + 54
+		for i := 0; i < n; i++ {
+			L.cells = append(L.cells, hudRect{L.area.x + 16 + float64(i)*(cw+gap), cy, cw, 200})
+		}
+		L.claim = hudRect{L.area.x + L.area.w/2 - 140, cy + 200 + 24, 280, 50}
+		return L
+	}
+
+	// Offres de l'onglet : 2 colonnes (1 si l'onglet n'a qu'une offre).
+	L.list = hudRect{L.area.x, L.area.y + 40, L.area.w, L.area.h - 40}
+	var packs []client.ShopPack
+	if s.data != nil {
+		for _, p := range s.data.Packs {
+			if p.Tab == s.tab {
+				packs = append(packs, p)
+			}
+		}
+	}
+	cols := 2
+	if len(packs) <= 1 {
+		cols = 1
+	}
+	colW := (L.list.w - 24 - float64(cols-1)*shopCardGap) / float64(cols)
+	desc, small := bodyFace(12.5, false), bodyFace(12, false)
+	cy := L.list.y + 12 - s.scrollY
+	rowH := 0.0
+	for i, p := range packs {
+		col := i % cols
+		if col == 0 && i > 0 {
+			cy += rowH + shopCardGap
+			rowH = 0
+		}
+		textW := colW - 92
+		c := shopCard{pack: p}
+		c.descLines = wrapText(p.Description, desc, textW)
+		content := "Contenu : " + grantLinesText(p.Grants)
+		c.grantLines = wrapText(content, small, textW)
+		for _, pv := range p.Preview {
+			c.grantLines = append(c.grantLines, wrapText("• "+pv, small, textW)...)
+		}
+		ch := 44 + float64(len(c.descLines))*lineH(17) + 8 + float64(len(c.grantLines))*lineH(16) + 62
+		ch = math.Max(ch, 170)
+		c.r = hudRect{L.list.x + 12 + float64(col)*(colW+shopCardGap), cy, colW, ch}
+		rowH = math.Max(rowH, ch)
+		L.cards = append(L.cards, c)
+	}
+	// Même hauteur pour les cartes d'une rangée, boutons en bas.
+	for i := range L.cards {
+		row := i / cols
+		hMax := 0.0
+		for j := row * cols; j < len(L.cards) && j < (row+1)*cols; j++ {
+			hMax = math.Max(hMax, L.cards[j].r.h)
+		}
+		c := &L.cards[i]
+		c.r.h = hMax
+		by := c.r.y + c.r.h - 46
+		c.buy = hudRect{c.r.x + c.r.w - 16 - 120 - 10 - 110, by, 120, 34}
+		c.gift = hudRect{c.r.x + c.r.w - 16 - 110, by, 110, 34}
+	}
+	if len(L.cards) > 0 {
+		cy += rowH
+	}
+	L.contentH = cy + 12 + s.scrollY - L.list.y
+	return L
+}
+
+func (g *Game) shopTabs() []client.ShopTab {
+	if g.shop.data != nil && len(g.shop.data.Tabs) > 0 {
+		return g.shop.data.Tabs
+	}
+	return []client.ShopTab{{ID: "daily", Name: "Récompenses"}, {ID: "pass", Name: "Passe de combat"},
+		{ID: "vip", Name: "VIP"}, {ID: "resources", Name: "Ressources"}, {ID: "tickets", Name: "Tickets"}}
+}
+
+// ---------------------------------------------------------------------------
+// Affichage
+
+func (g *Game) drawShopUI(screen *ebiten.Image) {
+	s := &g.shop
+	if !s.open {
+		return
+	}
+	L := g.shopLayout()
+	drawDimBackground(screen, 160)
+	scrollBlocker(L.win.x, L.win.y, L.win.w, L.win.h)
+	drawWindowFrame(screen, L.win.x, L.win.y, L.win.w, L.win.h, "Boutique")
+	drawCloseButton(screen, L.close.x+16, L.close.y+16, 16)
+	for i, t := range g.shopTabs() {
+		r := L.tabs[i]
+		drawTab(screen, r.x, r.y, r.w, r.h, t.Name, s.tab == t.ID)
+		if t.ID == "daily" && g.shopBadge() {
+			vector.DrawFilledCircle(screen, float32(r.x+r.w-12), float32(r.y+10), 5, themeRed, vecAA)
+		}
+	}
+	drawInset(screen, L.area.x, L.area.y, L.area.w, L.area.h)
+	if s.tab == "daily" {
+		g.drawShopDaily(screen, L)
+	} else {
+		g.drawShopPacks(screen, L)
+	}
+
+	// Pied de fenêtre : rappel « pas de paiement ».
+	foot, clr := "Boutique en test : aucun paiement réel pour l'instant.", color.Color(themeMuted)
+	if s.data != nil && s.data.IsAdmin {
+		foot, clr = "Mode admin : acheter et offrir sont gratuits pour toi.", themeGold
+	}
+	f := bodyFace(12.5, true)
+	drawText(screen, ellipsize(foot, f, L.area.w), f, L.win.x+L.win.w/2, L.win.y+L.win.h-32, clr, alignCenter)
+
+	if s.gift != nil {
+		g.drawShopGift(screen)
+	}
+	if s.notice != "" {
+		g.drawShopNotice(screen)
+	}
+}
+
+func (g *Game) drawShopDaily(screen *ebiten.Image, L shopLayout) {
+	s := &g.shop
+	a := L.area
+	drawText(screen, "Récompenses de connexion", titleFace(20), a.x+16, a.y+12, themeGold, alignLeft)
+	drawText(screen, "Du lundi au dimanche : viens 7 jours d'affilée pour le ticket légendaire !", bodyFace(12.5, false), a.x+a.w-16, a.y+18, themeMuted, alignRight)
+	d := s.daily
+	if d == nil {
+		drawText(screen, "Ouverture du coffre…", bodyFace(15, false), a.x+a.w/2, a.y+a.h/2, themeMuted, alignCenter)
+		return
+	}
+	taken := 0
+	for _, day := range d.Days {
+		if day.Claimed {
+			taken++
+		}
+	}
+	for i, day := range d.Days {
+		if i >= len(L.cells) {
+			break
+		}
+		tomorrow := !d.CanClaim && day.Day == taken+1 && d.DaysLeftInWeek > 1
+		g.drawDailyCell(screen, L.cells[i], day, i == len(d.Days)-1, d.CanClaim, tomorrow)
+	}
+	label, kind := "Récupérer", btnPrimary
+	if !d.CanClaim {
+		left := d.NextInSeconds - int(time.Since(s.dailyAt).Seconds())
+		label, kind = "Prochaine case dans "+humanDuration(left), btnDisabled
+		if taken >= len(d.Days) || d.DaysLeftInWeek <= 1 {
+			label = "Nouvelle semaine dans " + humanDuration(left)
+		}
+	}
+	if s.busy {
+		kind = btnDisabled
+	}
+	drawButton(screen, L.claim.x, L.claim.y, L.claim.w, L.claim.h, label, kind)
+
+	// Règle de la semaine.
+	vy := L.claim.y + L.claim.h + 14
+	if taken < len(d.Days) {
+		info, clr := fmt.Sprintf("Encore %d jour(s) avant la remise à zéro de lundi.", d.DaysLeftInWeek), color.Color(themeMuted)
+		if !d.LastReachable {
+			info, clr = "Un jour a été manqué cette semaine : le jour 7 n'est plus atteignable. Nouveau départ lundi !", themeOrange
+		}
+		drawText(screen, info, bodyFace(12.5, !d.LastReachable), a.x+a.w/2, vy, clr, alignCenter)
+	} else {
+		drawText(screen, "Semaine parfaite, bravo ! Le calendrier repart lundi.", bodyFace(12.5, true), a.x+a.w/2, vy, themeGreen, alignCenter)
+	}
+	vy += 30
+
+	// Bonus VIP.
+	bonus := grantLinesText(d.VipBonus)
+	if d.Vip {
+		txt := "Bonus VIP chaque jour : " + bonus
+		if d.VipUntil != nil {
+			txt += " (VIP jusqu'au " + d.VipUntil.Local().Format("02/01") + ")"
+		}
+		drawIcon(screen, "crown", a.x+30, vy+9, 20, themeGold)
+		for i, line := range wrapText(txt, bodyFace(13, true), a.w-80) {
+			drawText(screen, line, bodyFace(13, true), a.x+48, vy+float64(i)*lineH(18), themeGold, alignLeft)
+		}
+	} else if bonus != "" {
+		drawIcon(screen, "crown", a.x+30, vy+9, 20, themeMuted)
+		for i, line := range wrapText("Les VIP reçoivent en plus chaque jour : "+bonus+".", bodyFace(12.5, false), a.w-80) {
+			drawText(screen, line, bodyFace(12.5, false), a.x+48, vy+float64(i)*lineH(17), themeMuted, alignLeft)
+		}
+	}
+}
+
+func (g *Game) drawDailyCell(screen *ebiten.Image, r hudRect, day client.DailyRewardDay, big, canClaim, tomorrow bool) {
+	ready := day.Today && canClaim
+	fill := color.Color(color.NRGBA{60, 38, 20, 200})
+	border := color.Color(themeGoldDim)
+	if big {
+		fill = color.NRGBA{90, 50, 110, 200}
+		border = rarityColor("legendary")
+	}
+	if ready {
+		a := 0.55 + 0.45*math.Sin(float64(time.Now().UnixMilli())/250)
+		fillRoundRect(screen, r.x-4, r.y-4, r.w+8, r.h+8, 14, withAlpha(themeGold, 0.25*a+0.1))
+		border = themeGold
+	}
+	fillRoundRect(screen, r.x, r.y, r.w, r.h, 10, fill)
+	strokeRoundRect(screen, r.x, r.y, r.w, r.h, 10, 2, border)
+
+	drawText(screen, fmt.Sprintf("Jour %d", day.Day), titleFace(17), r.x+r.w/2, r.y+10, themeText, alignCenter)
+	// Icône de la récompense principale.
+	icon, iconClr := "chest", color.Color(themeGold)
+	if len(day.Grants) > 0 {
+		icon, iconClr = grantIcon(day.Grants[0])
+	}
+	drawIcon(screen, icon, r.x+r.w/2, r.y+64, 40, iconClr)
+	f := bodyFace(11, false)
+	ty := r.y + 96
+	for _, gl := range day.Grants {
+		for _, line := range wrapText(shortGrant(gl), f, r.w-12) {
+			if ty > r.y+r.h-44 {
+				break
+			}
+			drawText(screen, line, f, r.x+r.w/2, ty, themeText, alignCenter)
+			ty += lineH(14)
+		}
+	}
+	state, clr := "", color.Color(themeMuted)
+	switch {
+	case day.Claimed:
+		state, clr = "Pris ✓", themeGreen
+		fillRoundRect(screen, r.x, r.y, r.w, r.h, 10, color.NRGBA{0, 0, 0, 90})
+	case ready:
+		state, clr = "Aujourd'hui !", themeGold
+	case tomorrow:
+		state = "Demain"
+	}
+	if state != "" {
+		drawText(screen, state, bodyFace(12.5, true), r.x+r.w/2, r.y+r.h-26, clr, alignCenter)
+	}
+}
+
+// grantIcon : icône et couleur d'une ligne de récompense.
+func grantIcon(l client.GrantLine) (string, color.Color) {
+	switch {
+	case l.Category == "summon_ticket":
+		return "ticket", rarityColor(l.Rarity)
+	case l.Category == "tickets":
+		return "ticket", themeGold
+	case l.Category == "speedup":
+		return "clock", themeText
+	case l.Category == "resource":
+		return "crate", themeGold
+	case l.Category == "shield":
+		return "shield", themeText
+	}
+	return "chest", themeGold
+}
+
+// shortGrant : « 2 x Accél. 15 min » pour une case du calendrier.
+func shortGrant(l client.GrantLine) string {
+	label := l.Label
+	label = strings.Replace(label, "Accélérateur", "Accél.", 1)
+	label = strings.Replace(label, "construction", "constr.", 1)
+	if l.Qty == 1 {
+		return label
+	}
+	return formatThousands(l.Qty) + " x " + label
+}
+
+func (g *Game) drawShopPacks(screen *ebiten.Image, L shopLayout) {
+	s := &g.shop
+	a := L.area
+	// En-tête de l'onglet.
+	head, clr := "", color.Color(themeMuted)
+	now := time.Now()
+	switch s.tab {
+	case "vip":
+		head = "Pas encore VIP. Un VIP a une couronne à côté de son nom et une case bonus chaque jour."
+		if s.data != nil && s.data.VipUntil != nil && s.data.VipUntil.After(now) {
+			head, clr = "Tu es VIP jusqu'au "+s.data.VipUntil.Local().Format("02/01/2006 à 15:04")+".", themeGold
+		}
+	case "pass":
+		head = "Les paliers à gagner en jouant arrivent bientôt. Le passe premium donne déjà un gros lot de départ."
+		if s.data != nil && s.data.PassPremiumUntil != nil && s.data.PassPremiumUntil.After(now) {
+			head, clr = "Passe premium actif jusqu'au "+s.data.PassPremiumUntil.Local().Format("02/01/2006")+".", themeGold
+		}
+	default:
+		head = "Tout arrive directement dans ton Sac."
+	}
+	f := bodyFace(13, clr == color.Color(themeGold))
+	drawText(screen, ellipsize(head, f, a.w-32), f, a.x+16, a.y+14, clr, alignLeft)
+
+	if s.data == nil {
+		drawText(screen, "Ouverture de la boutique…", bodyFace(15, false), a.x+a.w/2, a.y+a.h/2, themeMuted, alignCenter)
+		return
+	}
+	clip := clipTo(screen, L.list.x, L.list.y+2, L.list.w, L.list.h-4)
+	for _, c := range L.cards {
+		if c.r.y+c.r.h < L.list.y || c.r.y > L.list.y+L.list.h {
+			continue
+		}
+		g.drawShopCard(clip, c)
+	}
+	scrollRegion(screen, &s.scrollY, L.list.x, L.list.y, L.list.w, L.list.h, L.contentH)
+}
+
+func (g *Game) drawShopCard(screen *ebiten.Image, c shopCard) {
+	s := &g.shop
+	r := c.r
+	drawCard(screen, r.x, r.y, r.w, r.h, false)
+	// Médaillon.
+	iconClr := color.Color(themeGold)
+	switch c.pack.Icon {
+	case "ticket_legendary":
+		iconClr = rarityColor("legendary")
+	case "ticket_ultra":
+		iconClr = rarityColor("ultra")
+	}
+	icon := strings.TrimSuffix(strings.TrimSuffix(c.pack.Icon, "_legendary"), "_ultra")
+	if icon == "" {
+		icon = "chest"
+	}
+	vector.DrawFilledCircle(screen, float32(r.x+44), float32(r.y+50), 30, color.NRGBA{20, 12, 6, 200}, vecAA)
+	vector.StrokeCircle(screen, float32(r.x+44), float32(r.y+50), 30, 2, iconClr, vecAA)
+	drawIcon(screen, icon, r.x+44, r.y+50, 34, iconClr)
+
+	tx := r.x + 84
+	drawText(screen, c.pack.Name, bodyFace(16, true), tx, r.y+14, themeText, alignLeft)
+	ty := r.y + 44
+	for _, l := range c.descLines {
+		drawText(screen, l, bodyFace(12.5, false), tx, ty, themeMuted, alignLeft)
+		ty += lineH(17)
+	}
+	ty += 8
+	for _, l := range c.grantLines {
+		drawText(screen, l, bodyFace(12, false), tx, ty, themeGold, alignLeft)
+		ty += lineH(16)
+	}
+	kind, gk := btnPrimary, btnSecondary
+	if s.busy || s.data == nil {
+		kind, gk = btnDisabled, btnDisabled
+	}
+	price := "1000 €"
+	if s.data != nil && s.data.PriceLabel != "" {
+		price = s.data.PriceLabel
+	}
+	drawButton(screen, c.buy.x, c.buy.y, c.buy.w, c.buy.h, price, kind)
+	drawButton(screen, c.gift.x, c.gift.y, c.gift.w, c.gift.h, "   Offrir", gk)
+	drawIcon(screen, "gift", c.gift.x+24, c.gift.y+15, 18, themeText)
+}
+
+// shopModalRect : la petite fenêtre « Offrir » / information.
+func (g *Game) shopModalRect(h float64) hudRect {
+	w := math.Min(500, float64(g.screenWidth)-40)
+	return hudRect{float64(g.screenWidth)/2 - w/2, float64(g.screenHeight)/2 - h/2, w, h}
+}
+
+type shopGiftLayout struct {
+	win, field, cancel, send hudRect
+	friends                  []hudRect
+	names                    []string
+}
+
+func (g *Game) shopGiftLayout() shopGiftLayout {
+	var names []string
+	if g.soc.ov != nil {
+		for _, f := range g.soc.ov.Friends {
+			names = append(names, f.Username)
+			if len(names) == 8 {
+				break
+			}
+		}
+	}
+	h := 250.0
+	if len(names) > 0 {
+		h += 30 + 36*math.Ceil(float64(len(names))/4)
+	}
+	L := shopGiftLayout{win: g.shopModalRect(h), names: names}
+	x, y, w := L.win.x, L.win.y, L.win.w
+	L.field = hudRect{x + 24, y + 104, w - 48, 40}
+	cy := y + 160
+	if len(names) > 0 {
+		cy += 26
+		cw := (w - 48 - 3*8) / 4
+		for i := range names {
+			L.friends = append(L.friends, hudRect{x + 24 + float64(i%4)*(cw+8), cy + float64(i/4)*36, cw, 30})
+		}
+		cy += 36 * math.Ceil(float64(len(names))/4)
+	}
+	L.cancel = hudRect{x + w/2 - 8 - 150, y + h - 64, 150, 42}
+	L.send = hudRect{x + w/2 + 8, y + h - 64, 170, 42}
+	return L
+}
+
+func (g *Game) drawShopGift(screen *ebiten.Image) {
+	s := &g.shop
+	L := g.shopGiftLayout()
+	drawDimBackground(screen, 120)
+	fillRoundRect(screen, L.win.x, L.win.y, L.win.w, L.win.h, 14, color.RGBA{30, 20, 12, 255}) // fond plein
+	drawWindowFrame(screen, L.win.x, L.win.y, L.win.w, L.win.h, "Offrir")
+	x, y, w := L.win.x, L.win.y, L.win.w
+	drawText(screen, ellipsize("« "+s.gift.Name+" »", bodyFace(15, true), w-48), bodyFace(15, true), x+w/2, y+56, themeGold, alignCenter)
+	drawText(screen, "À quel joueur veux-tu l'offrir ?", bodyFace(13, false), x+24, y+82, themeMuted, alignLeft)
+	registerTextField(textField{id: "shop-gift", x: L.field.x, y: L.field.y, w: L.field.w, h: L.field.h, value: &s.giftTo, focused: s.giftFocus, label: "Pseudo du joueur"})
+	drawInputField(screen, L.field.x, L.field.y, L.field.w, L.field.h, s.giftTo, "Pseudo du joueur", s.giftFocus)
+	if len(L.names) > 0 {
+		drawText(screen, "Tes amis :", bodyFace(12.5, true), x+24, L.friends[0].y-24, themeMuted, alignLeft)
+		for i, n := range L.names {
+			r := L.friends[i]
+			k := btnSecondary
+			if strings.EqualFold(n, s.giftTo) {
+				k = btnPrimary
+			}
+			drawButton(screen, r.x, r.y, r.w, r.h, n, k)
+		}
+	}
+	if s.giftErr != "" {
+		drawText(screen, ellipsize(s.giftErr, bodyFace(12.5, true), w-48), bodyFace(12.5, true), x+w/2, L.cancel.y-26, themeOrange, alignCenter)
+	}
+	drawButton(screen, L.cancel.x, L.cancel.y, L.cancel.w, L.cancel.h, "Annuler", btnSecondary)
+	label := "Offrir (" + s.data.PriceLabel + ")"
+	if s.data.IsAdmin {
+		label = "Offrir gratuitement"
+	}
+	k := btnPrimary
+	if s.busy {
+		k = btnDisabled
+	}
+	drawButton(screen, L.send.x, L.send.y, L.send.w, L.send.h, label, k)
+}
+
+func (g *Game) shopNoticeLayout() (win, ok hudRect, lines []string) {
+	f := bodyFace(14, false)
+	w := math.Min(500, float64(g.screenWidth)-40)
+	for _, part := range strings.Split(g.shop.notice, "\n") {
+		if part == "" {
+			lines = append(lines, "")
+			continue
+		}
+		lines = append(lines, wrapText(part, f, w-56)...)
+	}
+	h := 140 + float64(len(lines))*lineH(20)
+	win = g.shopModalRect(h)
+	ok = hudRect{win.x + win.w/2 - 80, win.y + h - 62, 160, 42}
+	return
+}
+
+func (g *Game) drawShopNotice(screen *ebiten.Image) {
+	win, ok, lines := g.shopNoticeLayout()
+	drawDimBackground(screen, 120)
+	fillRoundRect(screen, win.x, win.y, win.w, win.h, 14, color.RGBA{30, 20, 12, 255}) // fond plein
+	drawWindowFrame(screen, win.x, win.y, win.w, win.h, ellipsize(g.shop.noticeTitle, titleFace(22), win.w-60))
+	f := bodyFace(14, false)
+	for i, l := range lines {
+		drawText(screen, l, f, win.x+win.w/2, win.y+62+float64(i)*lineH(20), themeText, alignCenter)
+	}
+	drawButton(screen, ok.x, ok.y, ok.w, ok.h, "D'accord", btnPrimary)
+}
+
+// ---------------------------------------------------------------------------
+// Clics
+
+// UpdateShopUI : clics dans la Boutique. Renvoie true si l'entrée a été utilisée.
+func (g *Game) UpdateShopUI() bool {
+	s := &g.shop
+	if !s.open {
+		return false
+	}
+	click := isMouseJustPressed(ebiten.MouseButtonLeft)
+	mx, my := cursorPositionF()
+
+	// Fenêtre d'information par-dessus tout.
+	if s.notice != "" {
+		_, ok, _ := g.shopNoticeLayout()
+		if isKeyJustPressed(ebiten.KeyEscape) || isKeyJustPressed(ebiten.KeyEnter) || (click && ok.has(mx, my)) {
+			s.notice = ""
+		}
+		return true
+	}
+
+	// Fenêtre « Offrir ».
+	if s.gift != nil {
+		if s.giftFocus {
+			typeInto(&s.giftTo, 20)
+		}
+		if isKeyJustPressed(ebiten.KeyEscape) {
+			s.gift, s.giftFocus = nil, false
+			return true
+		}
+		if isKeyJustPressed(ebiten.KeyEnter) {
+			g.shopSendGift()
+			return true
+		}
+		if !click {
+			return true
+		}
+		L := g.shopGiftLayout()
+		switch {
+		case L.field.has(mx, my):
+			s.giftFocus = true
+			return true
+		case L.cancel.has(mx, my) || !L.win.has(mx, my):
+			s.gift, s.giftFocus = nil, false
+			return true
+		case L.send.has(mx, my):
+			s.giftFocus = false
+			g.shopSendGift()
+			return true
+		}
+		for i, r := range L.friends {
+			if r.has(mx, my) {
+				s.giftTo, s.giftErr = L.names[i], ""
+				s.giftFocus = false
+				return true
+			}
+		}
+		s.giftFocus = false
+		return true
+	}
+
+	if isKeyJustPressed(ebiten.KeyEscape) {
+		s.open = false
+		return true
+	}
+	if !click {
+		return true
+	}
+	L := g.shopLayout()
+	if L.close.has(mx, my) || !L.win.has(mx, my) {
+		s.open = false
+		return true
+	}
+	for i, t := range g.shopTabs() {
+		if L.tabs[i].has(mx, my) {
+			if s.tab != t.ID {
+				s.tab, s.scrollY = t.ID, 0
+			}
+			return true
+		}
+	}
+	if s.busy {
+		return true
+	}
+	if s.tab == "daily" {
+		if s.daily != nil && s.daily.CanClaim && L.claim.has(mx, my) {
+			g.claimDailyReward()
+		}
+		return true
+	}
+	if !L.list.has(mx, my) || s.data == nil {
+		return true
+	}
+	for _, c := range L.cards {
+		switch {
+		case c.buy.has(mx, my):
+			g.shopBuy(c.pack)
+			return true
+		case c.gift.has(mx, my):
+			p := c.pack
+			s.gift, s.giftTo, s.giftErr, s.giftFocus = &p, "", "", true
+			if g.soc.ov == nil {
+				g.refreshSocial() // pour proposer ses amis
+			}
+			return true
+		}
+	}
+	return true
+}
