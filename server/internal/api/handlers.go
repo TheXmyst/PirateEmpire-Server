@@ -1802,24 +1802,16 @@ func ensurePlayerFleets(db *gorm.DB, island *domain.Island) error {
 		}
 	}
 
-	// Lazy update: auto-fix FlagshipShipID for existing fleets if nil and fleet has ships
-	// Reload all fleets to check for flagship auto-fix
+	// Navire amiral : on enregistre celui qui commande vraiment (voir
+	// economy.FlagshipFixes), pour que le menu flotte affiche le bon.
 	var allFleets []domain.Fleet
 	if err := db.Preload("Ships").Where("island_id = ?", island.ID).Find(&allFleets).Error; err != nil {
 		return fmt.Errorf("failed to reload fleets for flagship check: %w", err)
 	}
 	for i := range allFleets {
-		if allFleets[i].FlagshipShipID == nil && len(allFleets[i].Ships) > 0 {
-			// Auto-set flagship to first ship (sorted by ID for determinism)
-			sort.Slice(allFleets[i].Ships, func(a, b int) bool {
-				return allFleets[i].Ships[a].ID.String() < allFleets[i].Ships[b].ID.String()
-			})
-			allFleets[i].FlagshipShipID = &allFleets[i].Ships[0].ID
-			if err := db.Save(&allFleets[i]).Error; err != nil {
-				fmt.Printf("[FLEET] Failed to auto-fix flagship for fleet %s: %v\n", allFleets[i].ID, err)
-				// Continue anyway - not critical
-			} else {
-				fmt.Printf("[FLEET] Auto-fixed flagship for fleet %s: ship_id=%s\n", allFleets[i].ID, allFleets[i].Ships[0].ID)
+		if want, ok := economy.FlagshipFix(&allFleets[i]); ok {
+			if err := db.Model(&domain.Fleet{}).Where("id = ?", allFleets[i].ID).UpdateColumn("flagship_ship_id", nullableID(want)).Error; err != nil {
+				fmt.Printf("[FLEET] Failed to fix flagship for fleet %s: %v\n", allFleets[i].ID, err)
 			}
 		}
 	}
@@ -3459,7 +3451,6 @@ func GetLeaderboardPlayers(c echo.Context) error {
 	return c.JSON(http.StatusOK, result)
 }
 
-
 // prerequisitesError : refus « prérequis manquants » avec, en plus de la
 // phrase, la liste complète des prérequis (remplis ou non) pour que le
 // client puisse expliquer au joueur ce qui lui manque.
@@ -3520,4 +3511,12 @@ func summonRoll(tx *gorm.DB, playerID uuid.UUID, rarity domain.CaptainRarity) (d
 	capDTO := captain.ToDTO()
 	res.Captain = &capDTO
 	return res, nil
+}
+
+// nullableID : nil (NULL en base) ou l'identifiant.
+func nullableID(id *uuid.UUID) interface{} {
+	if id == nil {
+		return nil
+	}
+	return *id
 }

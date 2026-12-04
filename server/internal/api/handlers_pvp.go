@@ -220,13 +220,9 @@ func AttackPvp(c echo.Context) error {
 				hasDefenderFleet = true
 
 				// Get Captain
-				flagship, _, _ := economy.SelectFlagshipShip(&f)
-				if flagship != nil && flagship.CaptainID != nil {
-					var c domain.Captain
-					if err := tx.First(&c, "id = ?", *flagship.CaptainID).Error; err == nil {
-						defenderCaptain = &c
-					}
-				}
+				var caps []domain.Captain
+				tx.Where("player_id = ?", targetIsland.PlayerID).Find(&caps)
+				defenderCaptain = economy.FleetCaptain(&f, caps)
 			}
 		}
 	}
@@ -243,14 +239,9 @@ func AttackPvp(c echo.Context) error {
 
 	// 5. Execute Combat
 	// Get Attacker Captain
-	var attackerCaptain *domain.Captain
-	flagshipA, _, _ := economy.SelectFlagshipShip(&attackerFleet)
-	if flagshipA != nil && flagshipA.CaptainID != nil {
-		var c domain.Captain
-		if err := tx.First(&c, "id = ?", *flagshipA.CaptainID).Error; err == nil {
-			attackerCaptain = &c
-		}
-	}
+	var attackerCaps []domain.Captain
+	tx.Where("player_id = ?", player.ID).Find(&attackerCaps)
+	attackerCaptain := economy.FleetCaptain(&attackerFleet, attackerCaps)
 
 	// Simulate Engagement
 	engResult := economy.ComputeEngagementMorale(attackerFleet, defenderFleet, attackerCaptain, defenderCaptain)

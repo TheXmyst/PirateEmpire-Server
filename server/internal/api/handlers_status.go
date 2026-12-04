@@ -9,6 +9,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/api/dto"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/auth"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/engine"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/google/uuid"
@@ -126,12 +127,13 @@ func GetStatus(c echo.Context) error {
 }
 
 // needsFleetRepair : le joueur n'a pas ses 3 flottes, ou une flotte avec des
-// navires n'a pas de navire amiral (ce que ensurePlayerFleets corrige).
+// navires n'a pas le bon navire amiral enregistré (ce que ensurePlayerFleets
+// corrige).
 func needsFleetRepair(island *domain.Island) bool {
 	names := map[string]bool{}
 	for _, f := range island.Fleets {
 		names[f.Name] = true
-		if f.FlagshipShipID == nil && len(f.Ships) > 0 {
+		if _, fix := economy.FlagshipFix(&f); fix {
 			return true
 		}
 	}

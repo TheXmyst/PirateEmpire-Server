@@ -93,6 +93,10 @@ func applyCombatOutcome(db *gorm.DB, side combatSide) {
 			xp = side.winXP
 		}
 		grantCaptainXP(db, side.captain.ID, xp)
+		// Les capitaines seconds gagnent la moitié (arrondie à l'inférieur).
+		for _, sec := range side.captain.Seconds {
+			grantCaptainXP(db, sec.ID, int(math.Floor(float64(xp)*economy.SecondShare)))
+		}
 	}
 }
 
@@ -163,6 +167,22 @@ func applyFleetLosses(db *gorm.DB, fleet *domain.Fleet, captain *domain.Captain,
 			res.CaptainInjuredUntilA = &until
 			res.CaptainInjuredNameA = captain.Name
 			fmt.Printf("[CAPTAIN] %s blessé jusqu'à %s (défaite)\n", captain.Name, until.Format(time.RFC3339))
+		}
+		// Capitaines seconds : blessés seulement si leur propre navire a coulé.
+		sunkCaptains := map[uuid.UUID]bool{}
+		for _, s := range fleet.Ships {
+			if sunk[s.ID] && s.CaptainID != nil {
+				sunkCaptains[*s.CaptainID] = true
+			}
+		}
+		for _, sec := range captain.Seconds {
+			if !sunkCaptains[sec.ID] && (sec.AssignedShipID == nil || !sunk[*sec.AssignedShipID]) {
+				continue
+			}
+			secUntil := time.Now().Add(economy.CaptainInjuryDuration(sec.Rarity, economy.InfirmaryLevel(buildings)))
+			if err := db.Model(&domain.Captain{}).Where("id = ?", sec.ID).Update("injured_until", secUntil).Error; err == nil {
+				fmt.Printf("[CAPTAIN] second %s blessé jusqu'à %s (navire coulé)\n", sec.Name, secUntil.Format(time.RFC3339))
+			}
 		}
 	}
 	fmt.Printf("[DEFEAT] fleet=%s intensity=%.2f sunk=%d/%d militia_lost=%d\n",

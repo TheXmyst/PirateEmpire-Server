@@ -616,6 +616,11 @@ type Captain struct {
 	InjuredUntil   *time.Time    `json:"injured_until,omitempty" gorm:"column:injured_until"` // Nullable, captain injury until this time
 	CreatedAt      time.Time     `json:"created_at"`
 	UpdatedAt      time.Time     `json:"updated_at"`
+
+	// Seconds : capitaines des autres navires de la flotte quand ce capitaine
+	// commande le navire amiral. Rempli par economy.FleetCaptain, jamais
+	// enregistré ni envoyé au client. Ils ajoutent 50 % de leurs effets.
+	Seconds []Captain `json:"-" gorm:"-"`
 }
 
 // CaptainShardWallet stores shards per player per captain template

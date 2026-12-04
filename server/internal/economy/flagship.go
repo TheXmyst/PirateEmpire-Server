@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
+	"github.com/google/uuid"
 )
 
 // SelectFlagshipShip selects the flagship ship for a fleet deterministically.
@@ -45,4 +46,20 @@ func SelectFlagshipShip(fleet *domain.Fleet) (*domain.Ship, bool, string) {
 		return explicit, true, fmt.Sprintf("explicit flagship_ship_id=%s (no captain)", explicit.ID)
 	}
 	return first, false, fmt.Sprintf("fallback: first ship by ID (ship_id=%s)", first.ID)
+}
+
+// FlagshipFix dit si le navire amiral enregistré d'une flotte doit changer :
+// vide alors que la flotte a des navires, navire parti, ou navire sans
+// capitaine alors qu'un autre en a un (c'est alors cet autre qui commande).
+// Renvoie la valeur à enregistrer (nil pour une flotte vide).
+func FlagshipFix(fleet *domain.Fleet) (*uuid.UUID, bool) {
+	eff, _, _ := SelectFlagshipShip(fleet)
+	if eff == nil {
+		return nil, fleet.FlagshipShipID != nil
+	}
+	if fleet.FlagshipShipID != nil && *fleet.FlagshipShipID == eff.ID {
+		return nil, false
+	}
+	id := eff.ID
+	return &id, true
 }

@@ -316,7 +316,7 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 				}
 				detailY += 8
 			}
-			drawLabel(screen, "Le talent agit quand le capitaine commande le navire amiral.", rightX+padding, detailY, 11.5, false, themeMuted)
+			drawLabel(screen, "Talent à 100 % sur le navire amiral, à 50 % sur un autre navire de la flotte.", rightX+padding, detailY, 11.5, false, themeMuted)
 			detailY += lineSpacing + 6
 
 			// Status

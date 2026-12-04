@@ -66,6 +66,12 @@ type UIState struct {
 	FleetMessage         string  // Résultat de la dernière action du menu flotte
 	FleetMessageErr      bool
 	FleetBusy            bool // Une action du menu flotte est en cours
+
+	// Choix d'un navire du port pour une flotte (ajouter ou remplacer)
+	ShowShipPicker       bool
+	ShipPickerFleetID    uuid.UUID
+	ShipPickerReplaceID  *uuid.UUID // nil = ajouter
+	ShipPickerScroll     float64
 	FleetCaptainsLoading bool
 
 	// Cargo Transfer UI
