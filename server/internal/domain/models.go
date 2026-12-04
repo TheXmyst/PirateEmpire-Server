@@ -538,6 +538,9 @@ type Building struct {
 	Y            float64   `json:"y"`
 	Constructing bool      `json:"constructing"`
 	FinishTime   time.Time `json:"finish_time"`
+	// Boost de production (objet du Sac) : +BoostPercent % jusqu'à BoostUntil.
+	BoostUntil   *time.Time `json:"boost_until,omitempty"`
+	BoostPercent float64    `json:"boost_percent,omitempty" gorm:"default:0"`
 }
 
 func (i *Island) BeforeSave(tx *gorm.DB) (err error) {

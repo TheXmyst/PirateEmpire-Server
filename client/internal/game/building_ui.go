@@ -96,6 +96,17 @@ func (g *Game) DrawBuildingModal(screen *ebiten.Image) {
 	drawLabel(screen, "État", x+24, y+68, 13, false, themeMuted)
 	drawLabel(screen, status, x+24, y+86, 15, true, statusClr)
 
+	// Boost de production : état + bouton « Booster ».
+	if r, ok := g.boostButtonRect(sb, x, y, w); ok {
+		lbl, clr := boostLabel(*sb), color.Color(themeGreen)
+		if lbl == "" {
+			lbl, clr = "Aucun", themeMuted
+		}
+		drawLabel(screen, "Boost", x+190, y+68, 13, false, themeMuted)
+		drawLabel(screen, lbl, x+190, y+86, 15, true, clr)
+		drawButton(screen, r.x, r.y, r.w, r.h, "Booster", btnSuccess)
+	}
+
 	// La taverne ne s'améliore pas : seulement l'état.
 	if sb.Type == "Tavern" {
 		return
@@ -164,6 +175,13 @@ func (g *Game) UpdateBuildingModal() bool {
 		// Button Rect
 		btnW, btnH := 200.0, 50.0
 		btnX, btnY := x+w/2-btnW/2, y+h-80
+
+		// Booster (bâtiments de production)
+		if r, ok := g.boostButtonRect(sb, x, y, w); ok && r.has(fmx, fmy) {
+			g.openBoostForBuilding(sb.ID)
+			g.selectedBuilding = nil
+			return true
+		}
 
 		// Accélérer le chantier (accélérateurs du Sac ou fin gratuite)
 		if sb.Constructing && fmx >= btnX && fmx <= btnX+btnW && fmy >= btnY && fmy <= btnY+btnH {
@@ -276,4 +294,13 @@ func (g *Game) getBuildingDuration(bType string, level int) time.Duration {
 
 	finalSeconds := seconds / speedMult
 	return time.Duration(finalSeconds * float64(time.Second))
+}
+
+// boostButtonRect : le bouton « Booster » de la fenêtre d'un bâtiment de
+// production (ok = false pour les autres bâtiments).
+func (g *Game) boostButtonRect(b *domain.Building, x, y, w float64) (hudRect, bool) {
+	if b == nil || !productionBuildingTypes[b.Type] || b.Level < 1 {
+		return hudRect{}, false
+	}
+	return hudRect{x + w - 24 - 120, y + 68, 120, 38}, true
 }

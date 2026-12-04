@@ -56,4 +56,7 @@ type BuildingDTO struct {
 	// ConstructionTotalDuration : durée totale (secondes) du chantier en cours,
 	// pour la barre d'avancement.
 	ConstructionTotalDuration float64 `json:"construction_total_duration,omitempty"`
+	// Boost de production en cours (objet du Sac).
+	BoostUntil   *time.Time `json:"boost_until,omitempty"`
+	BoostPercent float64    `json:"boost_percent,omitempty"`
 }

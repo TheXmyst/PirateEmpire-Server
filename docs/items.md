@@ -16,6 +16,8 @@ de butin qui n'existe pas, identifiant en double).
 | `resource` | ajoute `amount` de `resource` à l'île | depuis le Sac, « Utiliser » ou « Tout » |
 | `chest` | tire le contenu de la table `loot` | depuis le Sac, « Ouvrir » |
 | `shield` | protège l'île `seconds` de plus | depuis le Sac |
+| `summon_ticket` | invocation garantie (`rarity`) | à la Taverne |
+| `production_boost` | +`boost.percent` % de production pendant `boost.seconds` sur un bâtiment de production | depuis le Sac (choix du bâtiment) ou bouton « Booster » de la fenêtre du bâtiment |
 
 `sort` donne l'ordre d'affichage. **Ne change jamais l'`id` d'un objet déjà
 distribué** : les joueurs le perdraient.
@@ -56,6 +58,17 @@ bâtiment à son prochain tour (moins d'une seconde).
 `POST /items/use` avec `{"item_id": "...", "qty": n}`. Si les ressources ne
 tiennent pas dans l'entrepôt, le serveur refuse et l'objet reste dans le Sac
 (rien n'est perdu). `GET /inventory` renvoie le Sac.
+
+### Boosts de production
+
+`boost_prod_24h` et `boost_prod_48h` : +50 % sur la production de base d'une
+Scierie, d'une Carrière, d'une Mine d'Or ou d'une Distillerie (niveau 1 ou
+plus), en plus des bonus des technologies. `POST /items/use` avec
+`building_id`. Un boost sur un bâtiment déjà boosté **ajoute du temps** (le
+pourcentage reste le plus haut des deux). Le boost continue pendant une
+amélioration. La fin est gardée sur le bâtiment (`boost_until`,
+`boost_percent`) et affichée sur sa plaque (« +50 % · 23 h »). Ils se vendent
+dans l'onglet Ressources de la boutique (voir `boutique.md`).
 
 ## D'où viennent les objets (lot 1)
 

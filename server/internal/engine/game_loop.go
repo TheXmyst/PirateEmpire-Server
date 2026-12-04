@@ -612,6 +612,8 @@ func calculateResources(island *domain.Island, delta time.Duration) bool {
 				// PRODUCTION CALCULATION (Per Building)
 				// Base production for this building
 				baseCalc := stats.Production
+				// Boost de production (objet du Sac) : s'ajoute aux technos.
+				prodBonus += economy.BoostMultiplier(b.BoostUntil, b.BoostPercent, time.Now())
 				// Bonus amount for this building
 				bonusCalc := stats.Production * prodBonus
 				// Total for this building

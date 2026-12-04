@@ -27,7 +27,8 @@ type InventoryItem struct {
 	Scope       string  `json:"scope,omitempty"` // any, building, research
 	Resource    string  `json:"resource,omitempty"`
 	Amount      float64 `json:"amount,omitempty"`
-	Rarity      string  `json:"rarity,omitempty"` // tickets garantis (legendary, ultra)
+	Rarity      string  `json:"rarity,omitempty"`  // tickets garantis (legendary, ultra)
+	Percent     float64 `json:"percent,omitempty"` // boosts de production
 }
 
 // Inventory : contenu du Sac.
@@ -86,6 +87,16 @@ func (c *APIClient) GetInventory() (*Inventory, error) {
 func (c *APIClient) UseItem(itemID string, qty int) (*UseItemResponse, error) {
 	var out UseItemResponse
 	if err := c.postJSON("/items/use", map[string]interface{}{"item_id": itemID, "qty": qty}, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// UseItemOn utilise un objet sur un bâtiment (boost de production).
+func (c *APIClient) UseItemOn(itemID, buildingID string) (*UseItemResponse, error) {
+	var out UseItemResponse
+	body := map[string]interface{}{"item_id": itemID, "qty": 1, "building_id": buildingID}
+	if err := c.postJSON("/items/use", body, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

@@ -191,6 +191,8 @@ func (b *Building) ToDTO() dto.BuildingDTO {
 		Y:            b.Y,
 		Constructing: b.Constructing,
 		FinishTime:   b.FinishTime,
+		BoostUntil:   b.BoostUntil,
+		BoostPercent: b.BoostPercent,
 	}
 }
 

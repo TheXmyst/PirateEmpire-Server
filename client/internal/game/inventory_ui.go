@@ -373,7 +373,7 @@ func (g *Game) invLayout() invLayout {
 		bx := row.r.x + row.r.w - 12 - 110
 		if it.Usable {
 			row.use, row.hasUse = hudRect{bx, cy + 10, 110, 30}, true
-			if it.Qty > 1 && it.Category != "shield" {
+			if it.Qty > 1 && it.Category != "shield" && it.Category != "production_boost" {
 				row.useAll, row.hasAll = hudRect{bx, cy + 44, 110, 24}, true
 			}
 		}
@@ -429,7 +429,7 @@ func (g *Game) drawInventoryUI(screen *ebiten.Image) {
 
 var categoryLabelFR = map[string]string{
 	"speedup": "Accélérateur", "resource": "Caisse", "chest": "Coffre", "shield": "Bouclier",
-	"summon_ticket": "Ticket garanti",
+	"summon_ticket": "Ticket garanti", "production_boost": "Boost de production",
 }
 
 func (g *Game) drawInvRow(screen *ebiten.Image, row invRow, busy bool) {
@@ -447,7 +447,10 @@ func (g *Game) drawInvRow(screen *ebiten.Image, row invRow, busy bool) {
 		if it.Category == "summon_ticket" {
 			clr = rarityColor(it.Rarity)
 		}
-		drawIcon(screen, map[string]string{"speedup": "clock", "chest": "bag", "shield": "shield", "summon_ticket": "ticket"}[it.Category],
+		if it.Category == "production_boost" {
+			clr = themeGreen
+		}
+		drawIcon(screen, map[string]string{"speedup": "clock", "chest": "bag", "shield": "shield", "summon_ticket": "ticket", "production_boost": "boost"}[it.Category],
 			r.x+31, r.y+37, 32, clr)
 	}
 
@@ -518,6 +521,9 @@ func (g *Game) UpdateInventoryUI() bool {
 	if !v.open {
 		return false
 	}
+	if g.boost.open || g.boost.shownFrame == pointer.frame {
+		return true // la liste des bâtiments à booster est par-dessus
+	}
 	if isKeyJustPressed(ebiten.KeyEscape) {
 		v.open = false
 		return true
@@ -539,6 +545,10 @@ func (g *Game) UpdateInventoryUI() bool {
 		case row.hasUse && row.use.has(mx, my):
 			if row.item.Category == "summon_ticket" {
 				g.openTavernFromBag()
+				return true
+			}
+			if row.item.Category == "production_boost" {
+				g.openBoostForItem(row.item)
 				return true
 			}
 			g.useItem(row.item.ID, 1)

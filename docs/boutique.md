@@ -22,7 +22,7 @@ trafiquant le client.
 
 - `tabs` : les onglets (`daily` = le calendrier, à garder en premier) ;
 - `packs` : `id`, `tab`, `name`, `description`, `icon` (sword, crown, crate,
-  ticket, ticket_legendary, ticket_ultra), `grants` (contenu), `vip_days`,
+  ticket, ticket_legendary, ticket_ultra, boost), `grants` (contenu), `vip_days`,
   `pass_days`, `preview` (lignes d'aperçu).
 
 Un contenu ne peut contenir que des **objets du Sac** (`{"item": id, "qty": n}`)
@@ -33,6 +33,7 @@ des caisses). Le serveur refuse de démarrer si le fichier a une erreur.
 
 VIP : couronne à côté du nom (carte du joueur, chat) et case bonus chaque jour
 dans le calendrier (`vip_bonus`). Un 2e abonnement prolonge le premier.
+Boosts de production 24 h et 48 h : onglet Ressources (voir `items.md`).
 Passe de combat : `pass_premium_until` est enregistré ; les paliers à gagner
 en jouant viendront plus tard.
 
