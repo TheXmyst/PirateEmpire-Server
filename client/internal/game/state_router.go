@@ -54,6 +54,7 @@ func (g *Game) updateByState() error {
 	}
 	g.updateDevTechInput()
 	g.updateMailAdminInput()
+	g.updateGiveAdminInput()
 
 	// Play island music during gameplay (NOT during world map if using DMS)
 	if g.state == StatePlaying && g.audioManager != nil {

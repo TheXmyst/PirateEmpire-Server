@@ -299,6 +299,8 @@ func main() {
 		protected.POST("/admin/tech-rollback", api.AdminTechRollback)
 		protected.POST("/admin/mail/announce", api.AdminAnnounce)
 		protected.POST("/admin/guild-ticket", api.AdminGuildTicket)
+		protected.GET("/admin/items", api.AdminItems)
+		protected.POST("/admin/give-items", api.AdminGiveItems)
 	}
 
 	// Dev Routes (require authentication + admin check is done in handlers)

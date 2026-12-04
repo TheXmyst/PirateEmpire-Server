@@ -53,6 +53,10 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 		g.drawMailAdmin(screen, panelX, panelY, panelW, panelH, btn)
 		return
 	}
+	if g.giveAdmin.open {
+		g.drawGiveAdmin(screen, panelX, panelY, panelW, panelH, btn)
+		return
+	}
 
 	x0 := panelX + 20
 	btnW, btnH, gap := 130.0, 30.0, 10.0
@@ -96,6 +100,12 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 	if btn(x0+wideW+gap, y, wideW, btnH, "Remise à niveau technos", btnPrimary) {
 		g.ui.DevTechView = true
 	}
+	if g.player != nil && g.player.IsAdmin {
+		y += btnH + gap
+		if btn(x0, y, wideW, btnH, "Donner des objets", btnPrimary) {
+			g.openGiveAdmin()
+		}
+	}
 
 	// Journal : juste sous les boutons, pour voir tout de suite le résultat.
 	y += btnH + 22
@@ -104,12 +114,12 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 		drawText(screen, "Envoi au serveur…", bodyFace(12, true), panelX+panelW-20, y+4, themeOrange, alignRight)
 	}
 	y += 28
-	logH := 5 * 17.0
+	logH := 3 * 17.0
 	drawInset(screen, x0, y, panelW-40, logH+12)
 	if len(g.devLogs) == 0 {
 		drawText(screen, "Rien pour l'instant. Clique sur une triche.", bodyFace(12, false), x0+12, y+8, themeMuted, alignLeft)
 	}
-	start := len(g.devLogs) - 5
+	start := len(g.devLogs) - 3
 	if start < 0 {
 		start = 0
 	}
@@ -121,7 +131,7 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 		}
 		drawText(screen, ellipsize(line, bodyFace(12, false), panelW-64), bodyFace(12, false), x0+12, y+8+float64(i-start)*17, clr, alignLeft)
 	}
-	y += logH + 32
+	y += logH + 26
 
 	// Simulateur de combat
 	uiSubtitle(screen, "Simulateur de combat", int(x0), int(y))
