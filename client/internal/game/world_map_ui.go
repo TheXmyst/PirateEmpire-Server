@@ -61,9 +61,12 @@ func (g *Game) drawWorldMapSea(screen *ebiten.Image) seaOverlay {
 	w, h := float64(g.screenWidth), float64(g.screenHeight)
 	isModalOpen := g.IsModalOpen()
 
-	// Draw Resource Nodes
+	// Draw Resource Nodes (seulement dans sa mer)
 	g.ui.ResourceNodesMutex.RLock()
 	for _, node := range g.ui.ResourceNodes {
+		if g.ui.OceanView {
+			break
+		}
 		tx := (float64(node.X)-g.camX)*g.camZoom + w/2
 		ty := (float64(node.Y)-g.camY)*g.camZoom + h/2
 
@@ -124,8 +127,11 @@ func (g *Game) drawWorldMapTop(screen *ebiten.Image, ov seaOverlay) {
 
 	g.DrawHUD(screen)
 
-	// Draw PvP Button (always visible on world map)
-	g.DrawPvpButton(screen)
+	// Draw PvP Button (dans sa mer ; dans l'océan, on intercepte les flottes en cliquant dessus)
+	if !g.ui.OceanView {
+		g.DrawPvpButton(screen)
+	}
+	g.drawOceanButton(screen)
 
 	// Draw PvP UI Modals (layered on top)
 	g.DrawPvpTargetList(screen)
@@ -183,6 +189,9 @@ func (g *Game) UpdateWorldMapLogic() {
 
 	// Mode Auto : allège la mer si l'appareil n'arrive pas à suivre.
 	g.updateSeaAutoQuality()
+
+	// Océan primordial : portes, flottes des autres mers, vue qui suit la flotte.
+	g.updateOcean()
 
 	// 1. Load Data (Always check polling)
 	if len(g.ui.PveTargets) == 0 && !g.ui.PveTargetsBusy && g.player != nil && len(g.player.Islands) > 0 {
@@ -311,16 +320,7 @@ func (g *Game) UpdateWorldMapLogic() {
 		for i := range g.player.Islands[0].Fleets {
 			f := &g.player.Islands[0].Fleets[i]
 			for j := range f.Ships {
-				// Convert *int to *float64 for simulation
-				var tx, ty *float64
-				if f.TargetX != nil {
-					val := float64(*f.TargetX)
-					tx = &val
-				}
-				if f.TargetY != nil {
-					val := float64(*f.TargetY)
-					ty = &val
-				}
+				tx, ty := g.fleetGoal(f)
 				simShip(&f.Ships[j], tx, ty, f)
 			}
 
@@ -480,9 +480,12 @@ func (g *Game) UpdateWorldMapInteraction() {
 	// 6. MAP INTERACTION (Hover / Click)
 
 	if !g.ui.PveEngageBusy && !g.ui.ShowPveResultUI {
-		// Check PvE Hover
+		// Check PvE Hover (pas de PvE dans l'océan primordial)
 		g.ui.PveTargetsMutex.RLock()
 		for i := range g.ui.PveTargets {
+			if g.ui.OceanView {
+				break
+			}
 			t := &g.ui.PveTargets[i]
 			tx := (t.RealX-g.camX)*g.camZoom + w/2
 			ty := (t.RealY-g.camY)*g.camZoom + h/2
@@ -505,7 +508,7 @@ func (g *Game) UpdateWorldMapInteraction() {
 		g.ui.PveTargetsMutex.RUnlock()
 
 		// Check Resource Node Hover
-		if g.ui.HoverPveTarget == "" {
+		if g.ui.HoverPveTarget == "" && !g.ui.OceanView {
 			g.ui.ResourceNodesMutex.RLock()
 			for _, node := range g.ui.ResourceNodes {
 				tx := (float64(node.X)-g.camX)*g.camZoom + w/2
@@ -582,7 +585,11 @@ func (g *Game) UpdateWorldMapInteraction() {
 
 	// Bouton « Naviguer ici » du repère : réagit comme un bouton.
 	if isMouseJustPressed(ebiten.MouseButtonLeft) && g.seaNavButtonHit(fmx, fmy) {
-		g.confirmNavFree()
+		if g.ui.NavFreeConfirmType == "gate" {
+			g.confirmGate()
+		} else {
+			g.confirmNavFree()
+		}
 		return
 	}
 
@@ -601,9 +608,11 @@ func (g *Game) UpdateWorldMapInteraction() {
 			g.engagePveTarget(g.ui.HoverPveTarget)
 		} else if g.ui.HoverPvpTarget != "" {
 			g.engagePvpTarget(g.ui.HoverPvpTarget)
+		} else if gx, gy, ok := g.gateHit(fmx, fmy); ok {
+			g.handleGateClick(gx, gy)
 		} else {
 			// Check if clicking own island while being pursued (Safe Harbor)
-			if g.player != nil && len(g.player.Islands) > 0 {
+			if g.player != nil && len(g.player.Islands) > 0 && !g.ui.OceanView {
 				island := g.player.Islands[0]
 				tx := (float64(island.X)-g.camX)*g.camZoom + w/2
 				ty := (float64(island.Y)-g.camY)*g.camZoom + h/2
@@ -663,6 +672,15 @@ func (g *Game) handleNavFreeClick(fmx, fmy float64) {
 		}
 	}
 	if activeFleet == nil {
+		return
+	}
+	// La flotte active doit être sur la carte affichée.
+	if activeFleet.State != domain.FleetStateIdle && activeFleet.State != "" && !g.fleetInView(activeFleet) {
+		if activeFleet.InOcean() {
+			g.showToast("Ta flotte active est dans l'océan primordial : passe sur la vue de l'océan pour la diriger.")
+		} else {
+			g.showToast("Ta flotte active est dans ta mer : fais-la passer par la porte (tourbillon doré) pour venir ici.")
+		}
 		return
 	}
 
@@ -1279,7 +1297,10 @@ func (g *Game) loadPlayerData() {
 							}
 						}
 
-						if (os.RealX != 0 || os.RealY != 0) && !g.seaSnapping() {
+						// Grand saut (passage mer <-> océan) : on replace le
+						// navire directement au lieu de le faire glisser.
+						jumped := math.Hypot(ns.X-os.RealX, ns.Y-os.RealY) > 300
+						if (os.RealX != 0 || os.RealY != 0) && !g.seaSnapping() && !jumped {
 							ns.RealX = os.RealX
 							ns.RealY = os.RealY
 						} else {
@@ -1298,16 +1319,7 @@ func (g *Game) loadPlayerData() {
 				for j := range newIs.Fleets {
 					f := &newIs.Fleets[j]
 					for k := range f.Ships {
-						// Convert *int to *float64 for interpolation
-						var tx, ty *float64
-						if f.TargetX != nil {
-							val := float64(*f.TargetX)
-							tx = &val
-						}
-						if f.TargetY != nil {
-							val := float64(*f.TargetY)
-							ty = &val
-						}
+						tx, ty := g.fleetGoal(f)
 						updateShip(&f.Ships[k], tx, ty, f)
 					}
 				}

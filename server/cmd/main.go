@@ -18,6 +18,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/engine"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/events"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/logger"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/ocean"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/social"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/webclient"
@@ -117,6 +118,11 @@ func main() {
 	}
 	events.Deliver = api.DeliverGrants
 	events.Init(db)
+
+	// Portes des mers dans l'océan primordial.
+	if err := ocean.Load(db); err != nil {
+		panic(err)
+	}
 
 	// Charger le monde en mémoire (une seule grosse lecture, au démarrage).
 	world, err := engine.LoadWorld(db)
@@ -256,6 +262,9 @@ func main() {
 		protected.POST("/fleets/station", api.StationFleet, api.CountsForQuests(economy.QuestCounterFleetsSent, economy.QuestCounterFleetsStationed))
 		protected.POST("/fleets/recall", api.RecallFleet)
 		protected.POST("/fleets/navigate", api.NavigateFleet, api.CountsForQuests(economy.QuestCounterFleetsSent))
+		// Océan primordial : portes des mers et passage d'une flotte
+		protected.GET("/ocean", api.GetOcean)
+		protected.POST("/fleets/gate", api.PassGate)
 		protected.GET("/fleets/resource-nodes", api.GetResourceNodes)
 		// Cargo Transfer endpoints
 		protected.POST("/fleets/cargo/transfer-to-fleet", api.TransferToFleet)

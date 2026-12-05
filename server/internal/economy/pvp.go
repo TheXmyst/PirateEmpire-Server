@@ -37,6 +37,8 @@ type PvpTarget struct {
 	Protected bool `json:"protected,omitempty"`
 	// GuildID : guilde du propriétaire (pour repérer les alliés).
 	GuildID *uuid.UUID `json:"-"`
+	// SeaName : mer d'origine du joueur (affichée dans l'océan primordial).
+	SeaName string `json:"sea_name,omitempty"`
 }
 
 // Nombre maximum d'îles et de flottes renvoyées (les plus proches d'abord).
@@ -115,18 +117,9 @@ func GetPvpTargets(playerID, seaID uuid.UUID, x, y int) ([]PvpTarget, error) {
 	for id := range byID {
 		ids = append(ids, id)
 	}
-	fleetStates := []domain.FleetState{
-		domain.FleetStateMoving,
-		domain.FleetStateReturning,
-		domain.FleetStateStationed,
-		domain.FleetStateChasingPvE,
-		domain.FleetStateChasingPvP,
-		domain.FleetStateSeaStationed,
-		domain.FleetStateTravelingToAttack,
-		domain.FleetStateReturningFromAttack,
-	}
 	var activeFleets []domain.Fleet
-	if err := db.Preload("Ships").Where("island_id IN ? AND state IN ?", ids, fleetStates).Find(&activeFleets).Error; err != nil {
+	// Les flottes parties dans l'océan primordial ne sont plus dans la mer.
+	if err := db.Preload("Ships").Where("island_id IN ? AND state IN ? AND (zone IS NULL OR zone <> ?)", ids, seaFleetStates, domain.ZoneOcean).Find(&activeFleets).Error; err != nil {
 		fmt.Printf("[PVP] sea view: fleets DB error: %v\n", err)
 		return targets, nil
 	}
@@ -164,6 +157,68 @@ func GetPvpTargets(playerID, seaID uuid.UUID, x, y int) ([]PvpTarget, error) {
 		fleets = fleets[:SeaViewMaxFleets]
 	}
 	return append(targets, fleets...), nil
+}
+
+// seaFleetStates : états d'une flotte visible au large.
+var seaFleetStates = []domain.FleetState{
+	domain.FleetStateMoving,
+	domain.FleetStateReturning,
+	domain.FleetStateStationed,
+	domain.FleetStateChasingPvE,
+	domain.FleetStateChasingPvP,
+	domain.FleetStateSeaStationed,
+	domain.FleetStateTravelingToAttack,
+	domain.FleetStateReturningFromAttack,
+}
+
+// GetOceanTargets renvoie ce qu'un joueur voit dans l'océan primordial : les
+// flottes des autres joueurs, toutes mers confondues, des plus proches (de
+// x, y en coordonnées de l'océan) aux plus lointaines. seaNames donne le nom
+// de chaque mer.
+func GetOceanTargets(playerID uuid.UUID, x, y float64, seaNames map[uuid.UUID]string) ([]PvpTarget, error) {
+	db := repository.GetDB()
+	now := time.Now()
+	var fleets []domain.Fleet
+	if err := db.Preload("Ships").Preload("Island.Player").Preload("Island.Buildings").
+		Where("zone = ? AND state IN ?", domain.ZoneOcean, seaFleetStates).Find(&fleets).Error; err != nil {
+		fmt.Printf("[OCEAN] view: DB error: %v\n", err)
+		return nil, err
+	}
+	var out []PvpTarget
+	for i := range fleets {
+		f := &fleets[i]
+		island := &f.Island
+		if island.PlayerID == playerID || len(f.Ships) == 0 {
+			continue
+		}
+		s := f.Ships[0]
+		t := PvpTarget{
+			PlayerID:    island.PlayerID,
+			IslandID:    island.ID,
+			PlayerName:  island.Player.Username,
+			IslandName:  island.Name,
+			X:           int(s.X),
+			Y:           int(s.Y),
+			Distance:    math.Round(math.Hypot(s.X-x, s.Y-y)*10) / 10,
+			TownHallLvl: TownHallLevel(island),
+			IsFleet:     true,
+			FleetID:     &f.ID,
+			Speed:       ComputeTravelSpeed(f, false),
+			Protected:   PvpTargetBlockReason(nil, island, now) != "",
+			GuildID:     island.Player.GuildID,
+			SeaName:     seaNames[island.SeaID],
+		}
+		if f.TargetX != nil && f.TargetY != nil {
+			tx, ty := float64(*f.TargetX), float64(*f.TargetY)
+			t.TargetX, t.TargetY = &tx, &ty
+		}
+		out = append(out, t)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Distance < out[j].Distance })
+	if len(out) > SeaViewMaxFleets {
+		out = out[:SeaViewMaxFleets]
+	}
+	return out, nil
 }
 
 // GetBuildingLevel returns the level of a specific building type on an island

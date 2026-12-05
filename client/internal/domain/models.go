@@ -186,6 +186,11 @@ type Fleet struct {
 	TargetX *int       `json:"target_x,omitempty"`
 	TargetY *int       `json:"target_y,omitempty"`
 
+	// Zone : "" = la mer de ton île, "ocean" = l'océan primordial.
+	Zone string `json:"zone,omitempty"`
+	// GateTransit : la flotte file vers un passage pour le franchir.
+	GateTransit bool `json:"gate_transit,omitempty"`
+
 	// PvP Interception Tracking
 	ChasingFleetID          *uuid.UUID `json:"chasing_fleet_id,omitempty"`
 	ChasedByFleetID         *uuid.UUID `json:"chased_by_fleet_id,omitempty"`
@@ -376,6 +381,8 @@ type PveTarget struct {
 	Protected bool `json:"protected,omitempty"`
 	// Ally : "guild" (membre de ma guilde, jamais attaquable) ou "friend" (ami).
 	Ally string `json:"ally,omitempty"`
+	// SeaName : mer d'origine du joueur (dans l'océan primordial).
+	SeaName string `json:"sea_name,omitempty"`
 	// Wreck : le « Navire perdu » du tutoriel (toujours battu).
 	Wreck bool `json:"wreck,omitempty"`
 	// Ships : composition d'une flotte PvE (types de navires).
@@ -476,4 +483,27 @@ type FleetCombatReport struct {
 
 	// Boss : attaque contre le boss de l'événement (Kind "boss").
 	Boss *BossReport `json:"boss,omitempty"`
+}
+
+// ZoneOcean : valeur de Fleet.Zone dans l'océan primordial.
+const ZoneOcean = "ocean"
+
+// InOcean : la flotte navigue dans l'océan primordial.
+func (f *Fleet) InOcean() bool { return f.Zone == ZoneOcean }
+
+// OceanGate : porte d'une mer dans l'océan primordial.
+type OceanGate struct {
+	SeaID   string  `json:"sea_id"`
+	SeaName string  `json:"sea_name"`
+	X       float64 `json:"x"`
+	Y       float64 `json:"y"`
+}
+
+// OceanInfo : réponse de GET /ocean.
+type OceanInfo struct {
+	SeaGateX float64     `json:"sea_gate_x"`
+	SeaGateY float64     `json:"sea_gate_y"`
+	MyGate   OceanGate   `json:"my_gate"`
+	Gates    []OceanGate `json:"gates"`
+	Blocked  string      `json:"blocked,omitempty"`
 }

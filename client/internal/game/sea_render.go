@@ -613,8 +613,11 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 	var labels []seaLabel
 	labelUp := 95 * seaWS // au-dessus des mâts
 
-	// Ton île.
-	if g.player != nil && len(g.player.Islands) > 0 {
+	// Passages (tourbillons), sous tout le reste.
+	g.drawSeaGates(screen, &labels, t)
+
+	// Ton île (pas dans l'océan primordial).
+	if g.player != nil && len(g.player.Islands) > 0 && !g.ui.OceanView {
 		my := g.player.Islands[0]
 		x, y := float64(my.X), float64(my.Y)
 		g.seaIsland(screen, &items, 2, x, y, 0.72, t)
@@ -622,9 +625,12 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 		labels = append(labels, seaLabel{x: lx, y: ly, title: my.Name, sub: "Ton île", accent: color.NRGBA{108, 196, 138, 255}})
 	}
 
-	// Flottes PvE.
+	// Flottes PvE (seulement dans sa mer).
 	g.ui.PveTargetsMutex.RLock()
 	for _, target := range g.ui.PveTargets {
+		if g.ui.OceanView {
+			break
+		}
 		target := target
 		dx, dy, moving := 0.0, 0.0, false
 		if target.TargetX != nil && target.TargetY != nil {
@@ -700,6 +706,9 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 			case target.Protected:
 				sub, accent = "Flotte d'un joueur · protégé", color.NRGBA{120, 170, 230, 255}
 			}
+			if target.SeaName != "" {
+				sub += " · " + target.SeaName
+			}
 			labels = append(labels, seaLabel{x: lx, y: ly - 8, title: name, sub: sub, accent: accent})
 		} else {
 			if g.player != nil && target.Name == g.player.Username {
@@ -734,10 +743,13 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 			if !(f.IsMoving() || f.State == domain.FleetStateSeaStationed) || len(f.Ships) == 0 {
 				continue
 			}
+			if !g.fleetInView(&f) {
+				continue // de l'autre côté du passage
+			}
 			lead := f.Ships[0]
 			dx, dy, moving := 0.0, 0.0, false
-			if f.IsMoving() && f.TargetX != nil && f.TargetY != nil {
-				dx, dy = float64(*f.TargetX)-lead.RealX, float64(*f.TargetY)-lead.RealY
+			if gx, gy := g.fleetGoal(&f); f.IsMoving() && gx != nil {
+				dx, dy = *gx-lead.RealX, *gy-lead.RealY
 				moving = math.Hypot(dx, dy) > 1
 			}
 			key := "fleet:" + f.ID.String()
@@ -759,6 +771,9 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 			}
 			if ol := overloadLabel(&f); ol != "" {
 				sub = ol
+			}
+			if zl := oceanZoneLabel(&f); zl != "" {
+				sub = zl
 			}
 			lx, ly := g.seaToScreen(lead.RealX, lead.RealY-labelUp)
 			labels = append(labels, seaLabel{x: lx, y: ly - 8, title: f.Name, sub: sub, accent: color.NRGBA{108, 196, 138, 255}})

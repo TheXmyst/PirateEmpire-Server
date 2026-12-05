@@ -92,6 +92,10 @@ func SendPvpAttack(c echo.Context) error {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Vous ne pouvez pas vous attaquer vous-même"})
 	}
 
+	if msg := crossSeaBlock(&island, &fleet, &targetIsland); msg != "" {
+		return c.JSON(http.StatusForbidden, map[string]string{"error": msg})
+	}
+
 	// Protections (bouclier de paix + protection débutant) vérifiées à l'envoi
 	if status, msg, ok := checkPvpTargetable(player, &targetIsland); !ok {
 		return c.JSON(status, map[string]string{"error": msg})

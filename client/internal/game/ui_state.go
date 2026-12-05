@@ -179,6 +179,15 @@ type UIState struct {
 	ShowInfirmaryUI  bool    // Show Infirmary modal
 	InfirmaryScrollY float64 // Scroll position for captain list
 
+	// Océan primordial (ocean_ui.go)
+	OceanView        bool              // true : on regarde l'océan, pas sa mer
+	Ocean            *domain.OceanInfo // portes des mers (GET /ocean)
+	OceanBusy        bool
+	OceanLoadedAt    time.Time
+	OceanTargetsAt   time.Time // dernier rafraîchissement des flottes de l'océan
+	OceanActiveZone  string    // zone de la flotte active à l'image précédente
+	OceanActiveFleet string    // flotte active à l'image précédente
+
 	// PvP UI
 	PvpTargets      []domain.PveTarget // PvP Targets (reusing PveTarget struct)
 	PvpTargetsBusy  bool

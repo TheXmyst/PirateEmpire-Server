@@ -62,7 +62,7 @@ func (g *Game) clearSeaNavMarker() {
 func (g *Game) seaNavButtonRect() (x, y, w, h float64) {
 	sx, sy := g.seaToScreen(float64(g.ui.NavFreeConfirmTargetX), float64(g.ui.NavFreeConfirmTargetY))
 	w, h = seaNavBtnW, seaNavBtnH
-	if g.ui.NavFreeConfirmType == "stop_chasing" {
+	if g.ui.NavFreeConfirmType == "stop_chasing" || g.ui.NavFreeConfirmType == "gate" {
 		w += 70
 	}
 	x, y = sx-w/2, sy+22
@@ -95,8 +95,11 @@ func (g *Game) drawSeaNavMarker(screen *ebiten.Image) {
 
 	x, y, w, h := g.seaNavButtonRect()
 	label := "Naviguer ici"
-	if g.ui.NavFreeConfirmType == "stop_chasing" {
+	switch g.ui.NavFreeConfirmType {
+	case "stop_chasing":
 		label = "Lâcher la cible et y aller"
+	case "gate":
+		label = "Franchir le passage"
 	}
 	drawButton(screen, x, y, w, h, label, btnPrimary)
 }

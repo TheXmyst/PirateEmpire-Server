@@ -20,6 +20,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/mail"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/ocean"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -183,6 +184,9 @@ func Register(c echo.Context) error {
 		}
 		targetSeaID = newSea.ID
 		finalX, finalY, _ = pickSeaSlot(nil, rng) // mer vide : toujours une place
+		if err := ocean.Load(db); err != nil {    // nouvelle porte dans l'océan
+			fmt.Printf("[OCEAN] reload after new sea failed: %v\n", err)
+		}
 		fmt.Printf("Created New Sea: %s\n", newSea.Name)
 	}
 

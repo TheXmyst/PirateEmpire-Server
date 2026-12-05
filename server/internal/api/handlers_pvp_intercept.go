@@ -8,6 +8,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/auth"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/ocean"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -68,6 +69,11 @@ func StartIntercept(c echo.Context) error {
 		if reason := economy.PvpTargetBlockReason(player, &targetIsland, time.Now()); reason != "" {
 			return c.JSON(http.StatusForbidden, map[string]string{"error": reason})
 		}
+	}
+
+	// Même carte : même mer, ou toutes les deux dans l'océan primordial.
+	if !ocean.SameWaters(attackerFleet.Zone, attackerFleet.Island.SeaID, targetFleet.Zone, targetFleet.Island.SeaID) {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Cette flotte n'est pas dans les mêmes eaux que la tienne"})
 	}
 
 	// 2. State & Location Validations

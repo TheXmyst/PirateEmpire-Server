@@ -11,6 +11,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/events"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/logger"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/ocean"
 	"github.com/google/uuid"
 )
 
@@ -263,6 +264,48 @@ func arriveHome(island *domain.Island, f *domain.Fleet) {
 	}
 }
 
+// passGate : la flotte vient d'atteindre le passage de sa zone et le
+// franchit. Elle réapparaît de l'autre côté, arrêtée en mer.
+func passGate(island *domain.Island, f *domain.Fleet) {
+	if f.InOcean() {
+		enterSea(island, f)
+	} else {
+		g, ok := ocean.GateOf(island.SeaID)
+		if !ok {
+			logger.Warn("[OCEAN] unknown sea, gate refused", "fleet", f.ID, "sea", island.SeaID)
+			f.GateTransit = false
+			f.State = domain.FleetStateSeaStationed
+			f.TargetX, f.TargetY = nil, nil
+			return
+		}
+		x, y := ocean.ExitIntoOcean(g)
+		placeFleet(f, x, y)
+		f.Zone = domain.ZoneOcean
+		fmt.Printf("[OCEAN] Fleet %s entered the primordial ocean at (%.0f,%.0f)\n", f.Name, x, y)
+	}
+	f.GateTransit = false
+	f.State = domain.FleetStateSeaStationed
+	f.FreeNav = true
+	f.TargetX, f.TargetY = nil, nil
+}
+
+// enterSea : la flotte quitte l'océan et réapparaît dans sa mer, juste
+// devant le passage.
+func enterSea(island *domain.Island, f *domain.Fleet) {
+	x, y := ocean.ExitIntoSea()
+	placeFleet(f, x, y)
+	f.Zone = ""
+	f.GateTransit = false
+	fmt.Printf("[OCEAN] Fleet %s back in its sea\n", f.Name)
+}
+
+func placeFleet(f *domain.Fleet, x, y float64) {
+	for s := range f.Ships {
+		f.Ships[s].X = x
+		f.Ships[s].Y = y
+	}
+}
+
 func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 	changed := false
 	for i := range island.Fleets {
@@ -359,7 +402,7 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 
 		// Flotte arrêtée en mer juste à côté de l'île (ancienne navigation
 		// libre « vers la maison ») : on la fait rentrer au port.
-		if f.State == domain.FleetStateSeaStationed && len(f.Ships) > 0 &&
+		if f.State == domain.FleetStateSeaStationed && len(f.Ships) > 0 && !f.InOcean() &&
 			nearHome(island, f.Ships[0].X, f.Ships[0].Y) {
 			arriveHome(island, f)
 			changed = true
@@ -390,10 +433,13 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 					// Arrivée « à la maison » : la cible est sur l'île ou tout
 					// près (un clic sur l'île en navigation libre ne tombe
 					// jamais pile sur ses coordonnées).
-					isHome := f.TargetX != nil && f.TargetY != nil &&
+					isHome := f.TargetX != nil && f.TargetY != nil && !f.InOcean() &&
 						nearHome(island, float64(*f.TargetX), float64(*f.TargetY)) &&
 						f.StationedNodeID == nil
-					if isHome {
+					if f.GateTransit {
+						// Passage franchi : la flotte change de carte.
+						passGate(island, f)
+					} else if isHome {
 						arriveHome(island, f)
 					} else if f.StationedNodeID != nil {
 						f.State = domain.FleetStateStationed
@@ -494,11 +540,22 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 			}
 
 			if refShip != nil {
-				dx := float64(*f.TargetX) - refShip.X
-				dy := float64(*f.TargetY) - refShip.Y
+				// Depuis l'océan, on rentre d'abord par la porte de sa mer.
+				goalX, goalY := float64(*f.TargetX), float64(*f.TargetY)
+				if f.InOcean() {
+					if g, ok := ocean.GateOf(island.SeaID); ok {
+						goalX, goalY = g.X, g.Y
+					}
+				}
+				dx := goalX - refShip.X
+				dy := goalY - refShip.Y
 				dist := math.Sqrt(dx*dx + dy*dy)
 
-				if dist < 10.0 {
+				if dist < 10.0 && f.InOcean() {
+					enterSea(island, f)
+					homeX, homeY := island.X, island.Y
+					f.TargetX, f.TargetY = &homeX, &homeY
+				} else if dist < 10.0 {
 					arriveHome(island, f)
 				} else {
 					// Calculate Wind Angle (Same as Moving)
