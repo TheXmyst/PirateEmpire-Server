@@ -13,7 +13,6 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/client/internal/client"
 	"github.com/TheXmyst/Sea-Dogs/client/internal/domain"
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
@@ -22,12 +21,10 @@ import (
 // No logic or behavior changes were made - only code organization.
 
 func (g *Game) UpdateLogin() error {
-	w, h := g.screenWidth, g.screenHeight
 	mx, my := cursorPosition()
 	cmx, cmy := float64(mx), float64(my)
 
-	cx, cy := float64(w)/2, float64(h)/2
-	loginY := cy + 80
+	lay := g.loginLayout()
 
 	// Mise à jour disponible : la fenêtre passe devant l'écran de connexion.
 	if g.ui.ShowUpdateModal {
@@ -54,23 +51,12 @@ func (g *Game) UpdateLogin() error {
 		return nil // Block other inputs
 	}
 
-	// Helper for checking if click is inside a rect
-	checkClick := func(x, y, w, h float64) bool {
-		if isMouseJustPressed(ebiten.MouseButtonLeft) {
-			if cmx >= x && cmx <= x+w && cmy >= y && cmy <= y+h {
-				return true
-			}
-		}
-		return false
-	}
+	clicked := isMouseJustPressed(ebiten.MouseButtonLeft)
 
-	// Survol du bouton principal (le clic est traité juste en dessous : avant,
-	// il était traité ici ET en dessous, ce qui envoyait deux connexions).
-	btnX, btnY := cx-100, loginY+100
-	g.ui.HoverButton = cmx >= btnX && cmx <= btnX+200 && cmy >= btnY && cmy <= btnY+50
+	// Survol du bouton principal (le clic est traité juste en dessous).
+	g.ui.HoverButton = lay.main.has(cmx, cmy)
 
-	// Main Action Button (Connect or Register): cx-100, loginY+100 (200x50)
-	if checkClick(cx-100, loginY+100, 200, 50) {
+	if clicked && lay.main.has(cmx, cmy) {
 		if g.ui.IsRegisterMode {
 			g.attemptRegister()
 		} else {
@@ -78,34 +64,25 @@ func (g *Game) UpdateLogin() error {
 		}
 	}
 
-	// Toggle Mode Button (Switch Login/Register): cx-100, loginY+160 (200x40 - approximate hit area)
-	// Drawn at regBtnY = btnY + 60
-	if checkClick(cx-100, loginY+160, 200, 40) {
+	if clicked && lay.toggle.has(cmx, cmy) {
 		g.ui.IsRegisterMode = !g.ui.IsRegisterMode
 		g.ui.LoginError = "" // Clear errors when switching
 	}
 
-	// Login Inputs Focus
-	if isMouseJustPressed(ebiten.MouseButtonLeft) {
-		// User Field: cx-150, loginY-60, 300x50
-		if cmx >= cx-150 && cmx <= cx+150 && cmy >= loginY-60 && cmy <= loginY-10 {
-			g.ui.IsTypingUser = true
-			g.ui.IsTypingPass = false
-		} else if cmx >= cx-150 && cmx <= cx+150 && cmy >= loginY+20 && cmy <= loginY+70 {
-			// Pass Field: cx-150, loginY+20, 300x50
-			g.ui.IsTypingUser = false
-			g.ui.IsTypingPass = true
-		} else {
-			// Clicked outside
-			g.ui.IsTypingUser = false
-			g.ui.IsTypingPass = false
+	// Focus des champs.
+	if clicked {
+		switch {
+		case lay.user.has(cmx, cmy):
+			g.ui.IsTypingUser, g.ui.IsTypingPass = true, false
+		case lay.pass.has(cmx, cmy):
+			g.ui.IsTypingUser, g.ui.IsTypingPass = false, true
+		default:
+			g.ui.IsTypingUser, g.ui.IsTypingPass = false, false
 		}
 	}
 
-	// Case « Se souvenir de moi » + son texte. Même position que dans
-	// DrawLogin (rememberBox) : avant, la zone de clic était 40 px trop haut
-	// et chevauchait « CREATE ACCOUNT ».
-	if bx, by, bw, bh := rememberBox(cx, loginY); checkClick(bx, by, bw, bh) {
+	// Case « Se souvenir de moi » : toute la ligne (case + texte) est cliquable.
+	if clicked && lay.remember.has(cmx, cmy) {
 		g.ui.RememberMe = !g.ui.RememberMe
 		if !g.ui.RememberMe {
 			g.forgetSession()
@@ -147,8 +124,45 @@ func loginErrorText(err error) string {
 }
 
 // rememberBox : case « Se souvenir de moi » et son texte (zone cliquable).
-func rememberBox(cx, loginY float64) (x, y, w, h float64) {
-	return cx - 150, loginY + 218, 200, 24
+// loginLayout : position de chaque élément de l'écran de connexion. Le dessin
+// (DrawLogin) et les clics (UpdateLogin) lisent les mêmes rectangles, ils ne
+// peuvent plus se décaler.
+type loginRects struct {
+	panel, user, pass, remember, main, toggle hudRect
+}
+
+const (
+	loginPanelW = 340.0
+	loginPanelH = 386.0
+	loginFieldW = 284.0
+	loginFieldH = 46.0
+)
+
+func (g *Game) loginLayout() loginRects {
+	w, h := float64(g.screenWidth), float64(g.screenHeight)
+
+	// Le logo est peint dans le haut de l'affiche (environ 20 % de sa
+	// hauteur). Le panneau se place juste dessous, entre les capitaines
+	// (remonté si l'écran est trop court pour le pied de page).
+	top := 150.0
+	if g.loginBG != nil {
+		b := g.loginBG.Bounds()
+		scale := math.Max(w/float64(b.Dx()), h/float64(b.Dy()))
+		top = 0.205*float64(b.Dy())*scale + 10
+	}
+	bottom := h - 46
+	py := math.Max(8, math.Min(top+6, bottom-loginPanelH))
+	px := w/2 - loginPanelW/2
+
+	fx := w/2 - loginFieldW/2
+	var r loginRects
+	r.panel = hudRect{px, py, loginPanelW, loginPanelH}
+	r.user = hudRect{fx, py + 70, loginFieldW, loginFieldH}
+	r.pass = hudRect{fx, py + 146, loginFieldW, loginFieldH}
+	r.remember = hudRect{fx, py + 204, loginFieldW, 26}
+	r.main = hudRect{fx, py + 246, loginFieldW, 52}
+	r.toggle = hudRect{fx, py + 324, loginFieldW, 42}
+	return r
 }
 
 // canResumeSession : « SET SAIL » peut reprendre la session mémorisée (même
@@ -330,121 +344,93 @@ func (g *Game) DrawLogin(screen *ebiten.Image) {
 			scale = scaleY
 		}
 		op.GeoM.Scale(scale, scale)
-		op.GeoM.Translate(w/2-float64(iw)*scale/2, h/2-float64(ih)*scale/2)
+		// Centré en largeur, mais calé en haut : sur un écran plus large que
+		// l'image (téléphone en paysage), on rogne le bas (le trésor) plutôt
+		// que le logo SeaDogs peint en haut de l'affiche.
+		op.GeoM.Translate(w/2-float64(iw)*scale/2, 0)
 		screen.DrawImage(g.loginBG, op)
 	} else {
 		screen.Fill(color.Black)
 	}
 
-	cx, cy := w/2, h/2
+	// Pas de logo dessiné par-dessus : il fait déjà partie de l'image de fond.
+	lay := g.loginLayout()
+	cx := w / 2
+	p := lay.panel
 
-	if g.gameLogo != nil {
-		logoW := g.gameLogo.Bounds().Dx()
-		targetW := 300.0
-		scale := targetW / float64(logoW)
-		scaledW := float64(logoW) * scale
-		logoOp := &ebiten.DrawImageOptions{}
-		logoOp.Filter = ebiten.FilterLinear
-		logoOp.GeoM.Scale(scale, scale)
-		logoOp.GeoM.Translate(cx-scaledW/2, 40)
-		screen.DrawImage(g.gameLogo, logoOp)
+	// Panneau bois & or, avec un double filet doré.
+	drawThemePanel(screen, p.x, p.y, p.w, p.h, 16)
+	strokeRoundRect(screen, p.x+5, p.y+5, p.w-10, p.h-10, 12, 1, themeGoldDim)
+
+	title := "CONNEXION"
+	if g.ui.IsRegisterMode {
+		title = "NOUVEAU CAPITAINE"
 	}
+	drawText(screen, title, titleFace(22), cx, p.y+14, themeGold, alignCenter)
 
-	loginY := cy + 80
+	labelF := bodyFace(13, true)
+	drawText(screen, "Nom du capitaine", labelF, lay.user.x+2, lay.user.y-20, themeMuted, alignLeft)
+	drawText(screen, "Mot de passe", labelF, lay.pass.x+2, lay.pass.y-20, themeMuted, alignLeft)
 
-	// Captain Name Input
-	uiPrint(screen, "Captain Name:", int(cx)-150, int(loginY)-80)
-	if g.sliceTopLeft != nil {
-		draw9Slice(screen, g, cx-150, loginY-60, 300, 50, 16)
-	} else {
-		// Fallback dark box if assets somehow still fail
-		uiFillRect(screen, float32(cx-150), float32(loginY-60), 300, 50, color.RGBA{20, 30, 40, 200}, vecAA)
-	}
-
-	registerTextField(textField{id: "login-user", x: cx - 150, y: loginY - 60, w: 300, h: 50,
+	registerTextField(textField{id: "login-user", x: lay.user.x, y: lay.user.y, w: lay.user.w, h: lay.user.h,
 		value: &g.ui.Username, focused: g.ui.IsTypingUser, label: "Nom du capitaine", next: "login-pass"})
-	registerTextField(textField{id: "login-pass", x: cx - 150, y: loginY + 20, w: 300, h: 50,
+	registerTextField(textField{id: "login-pass", x: lay.pass.x, y: lay.pass.y, w: lay.pass.w, h: lay.pass.h,
 		value: &g.ui.Password, focused: g.ui.IsTypingPass, label: "Mot de passe", password: true})
 
+	drawLoginField(screen, lay.user, g.ui.IsTypingUser)
 	utxt := g.ui.Username
 	if g.ui.IsTypingUser && (g.ui.CaretTimer/30)%2 == 0 {
 		utxt += "|"
 	}
-	uiPrint(screen, utxt, int(cx)-140, int(loginY)-45)
+	drawText(screen, utxt, bodyFace(15, false), lay.user.x+14, lay.user.y+lay.user.h/2-10, themeText, alignLeft)
 
-	// Password Input
-	uiPrint(screen, "Password:", int(cx)-150, int(loginY))
-	if g.sliceTopLeft != nil {
-		draw9Slice(screen, g, cx-150, loginY+20, 300, 50, 16)
-	} else {
-		uiFillRect(screen, float32(cx-150), float32(loginY+20), 300, 50, color.RGBA{20, 30, 40, 200}, vecAA)
+	drawLoginField(screen, lay.pass, g.ui.IsTypingPass)
+	g.drawPasswordDots(screen, lay.pass.x+14, lay.pass.y, lay.pass.w-28, lay.pass.h)
+
+	// Se souvenir de moi : case dorée + texte, la ligne entière est cliquable.
+	rb := lay.remember
+	boxS := 20.0
+	bx, by := rb.x+2, rb.y+(rb.h-boxS)/2
+	hoverRem := isHovered(rb.x, rb.y, rb.w, rb.h)
+	fillRoundRect(screen, bx, by, boxS, boxS, 4, color.NRGBA{0, 0, 0, 140})
+	boxBorder := color.Color(themeGoldDim)
+	if hoverRem || g.ui.RememberMe {
+		boxBorder = themeGold
 	}
+	strokeRoundRect(screen, bx, by, boxS, boxS, 4, 1.5, boxBorder)
+	if g.ui.RememberMe {
+		// Coche dorée.
+		vector.StrokeLine(screen, float32(bx+4.5), float32(by+10.5), float32(bx+8.5), float32(by+14.5), 2.5, themeGold, true)
+		vector.StrokeLine(screen, float32(bx+8.5), float32(by+14.5), float32(bx+15.5), float32(by+5.5), 2.5, themeGold, true)
+	}
+	remCol := color.Color(themeMuted)
+	if hoverRem || g.ui.RememberMe {
+		remCol = themeText
+	}
+	drawText(screen, "Se souvenir de moi", bodyFace(14, false), bx+boxS+10, rb.y+rb.h/2-9, remCol, alignLeft)
 
-	g.drawPasswordDots(screen, cx-140, loginY+20, 280, 50)
-
-	// Main Action Button (Connect or Register)
-	// Gold Style - SET SAIL / REGISTER
-	btnX, btnY := float32(cx-100), float32(loginY+100)
-	btnW, btnH := float32(200), float32(50)
-
-	// Determine label and action based on mode
-	mainBtnLabel := "SET SAIL"
+	// Bouton principal doré.
+	mainLabel := "SET SAIL"
 	if g.ui.IsRegisterMode {
-		mainBtnLabel = "SIGN UP"
+		mainLabel = "SIGN UP"
 	}
-
-	// Calculate Button Color
-	btnCol := color.RGBA{20, 20, 10, 255}
-	if g.ui.IsRegisterMode {
-		btnCol = color.RGBA{20, 10, 10, 255} // Slight reddish tint for register
+	if g.ui.LoginBusy {
+		mainLabel = "..."
 	}
+	drawButton(screen, lay.main.x, lay.main.y, lay.main.w, lay.main.h, mainLabel, btnPrimary)
 
-	// Fill
-	uiFillRect(screen, btnX, btnY, btnW, btnH, btnCol, vecAA)
-	// Inner Gradient-ish highlight?
-	uiFillRect(screen, btnX+2, btnY+2, btnW-4, btnH/2, color.RGBA{50, 45, 10, 255}, vecAA)
-
-	// Simple Hover Effect
-	btnBorderCol := color.RGBA{218, 165, 32, 255} // Gold
-	if g.ui.HoverButton {
-		btnBorderCol = color.RGBA{255, 215, 0, 255} // Brighter Gold
-		uiFillRect(screen, btnX, btnY, btnW, btnH, color.RGBA{40, 40, 20, 255}, vecAA)
-	}
-
-	// Double Border for "Fancy" look
-	uiStrokeRect(screen, btnX, btnY, btnW, btnH, 2, btnBorderCol, vecAA)
-	uiStrokeRect(screen, btnX+4, btnY+4, btnW-8, btnH-8, 1, btnBorderCol, vecAA)
-
-	// Text
-	txtX := int(btnX) + 60
-	if g.ui.IsRegisterMode {
-		txtX = int(btnX) + 65
-	}
-	uiPrint(screen, mainBtnLabel, txtX, int(btnY)+18)
-
-	// Toggle Mode Button (Switch between Login/Register)
-	regBtnY := btnY + 60
+	// Séparateur « ou » puis bouton secondaire bien visible.
+	sepY := lay.main.y + lay.main.h + 13
+	orF := bodyFace(12, false)
+	vector.StrokeLine(screen, float32(p.x+30), float32(sepY), float32(cx-18), float32(sepY), 1, themeGoldDim, true)
+	vector.StrokeLine(screen, float32(cx+18), float32(sepY), float32(p.x+p.w-30), float32(sepY), 1, themeGoldDim, true)
+	drawText(screen, "ou", orF, cx, sepY-8, themeMuted, alignCenter)
 
 	toggleLabel := "CREATE ACCOUNT"
 	if g.ui.IsRegisterMode {
 		toggleLabel = "BACK TO LOGIN"
 	}
-
-	// Draw minimal text button/link style
-	// uiFillRect(screen, btnX, regBtnY, btnW, 30, color.RGBA{10, 30, 40, 255}, vecAA)
-	// uiStrokeRect(screen, btnX, regBtnY, btnW, 30, 1, color.RGBA{100, 150, 200, 255}, vecAA)
-
-	// Just text with underline effect if hovered (simulated)
-	// We'll just draw centered text for now
-	uiPrint(screen, toggleLabel, int(btnX)+45, int(regBtnY))
-
-	checkboxX, checkboxY, _, _ := rememberBox(cx, loginY)
-	checkboxY += 2
-	ebitenutil.DrawRect(screen, checkboxX, checkboxY, 20, 20, color.RGBA{200, 200, 200, 255})
-	if g.ui.RememberMe {
-		uiFillRect(screen, float32(checkboxX+4), float32(checkboxY+4), 12, 12, color.RGBA{0, 200, 0, 255}, vecAA)
-	}
-	uiPrint(screen, "Se souvenir de moi", int(checkboxX)+30, int(checkboxY)+2)
+	drawButton(screen, lay.toggle.x, lay.toggle.y, lay.toggle.w, lay.toggle.h, toggleLabel, btnSecondary)
 
 	versionLabel := "v0.9.0-alpha"
 	if ClientVersion != "dev" && ClientVersion != "" {
@@ -456,12 +442,25 @@ func (g *Game) DrawLogin(screen *ebiten.Image) {
 	if g.ui.LoginError != "" {
 		f := bodyFace(14, true)
 		tw := textWidth(g.ui.LoginError, f)
-		fillRoundRect(screen, cx-tw/2-12, loginY+188, tw+24, 26, 13, color.RGBA{20, 13, 7, 210})
-		drawText(screen, g.ui.LoginError, f, cx, loginY+192, themeOrange, alignCenter)
+		ey := p.y + p.h + 10
+		fillRoundRect(screen, cx-tw/2-12, ey, tw+24, 26, 13, color.RGBA{20, 13, 7, 220})
+		drawText(screen, g.ui.LoginError, f, cx, ey+4, themeOrange, alignCenter)
 	}
 
 	if g.ui.ShowUpdateModal {
 		g.drawUpdateModal(screen)
+	}
+}
+
+// drawLoginField : champ de saisie creusé, cadre doré (plus vif quand actif).
+func drawLoginField(screen *ebiten.Image, r hudRect, focused bool) {
+	fillRoundRect(screen, r.x, r.y, r.w, r.h, 9, color.NRGBA{8, 5, 2, 200})
+	fillRoundRect(screen, r.x+2, r.y+2, r.w-4, 6, 4, color.NRGBA{0, 0, 0, 90}) // ombre intérieure
+	if focused {
+		strokeRoundRect(screen, r.x-2, r.y-2, r.w+4, r.h+4, 11, 3, color.NRGBA{224, 176, 74, 60})
+		strokeRoundRect(screen, r.x, r.y, r.w, r.h, 9, 1.8, themeGold)
+	} else {
+		strokeRoundRect(screen, r.x, r.y, r.w, r.h, 9, 1.4, themeGoldDark)
 	}
 }
 

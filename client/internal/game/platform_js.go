@@ -24,7 +24,7 @@ import (
 //go:embed resources/shaders resources/data resources/ui resources/sea
 //go:embed resources/images/ui_9slice
 //go:embed web_resources
-//go:embed resources/images/login_bg.jpg resources/images/logo.png
+//go:embed resources/images/login_bg.jpg
 //go:embed resources/images/icon_wood.png resources/images/icon_stone.png resources/images/icon_rum.png
 //go:embed resources/images/icon_gold.png resources/images/icon_blueprint_btn.png resources/images/icon_hammer_1.png resources/images/guide_barnaby.png
 //go:embed resources/assets/UI/icon_build_btn.png

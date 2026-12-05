@@ -146,7 +146,6 @@ func (g *Game) loadAssets() {
 		g.bgScale = islandWorldWidth / float64(g.bgImage.Bounds().Dx())
 	}
 	g.loginBG = loadImage("resources/images/login_bg.jpg")
-	g.gameLogo = loadImage("resources/images/logo.png")
 
 	// btn_connect removed/missing - handled in Draw
 
