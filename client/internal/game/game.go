@@ -142,7 +142,9 @@ type Game struct {
 	chatMessages        []domain.ChatMessage
 	chatLastFetch       time.Time
 	chatPollTimer       float64
-	chatScroll          int
+	chatScroll          int // en lignes affichées, 0 = tout en bas
+	chatLayout          []chatLine
+	chatLayoutKey       chatLayoutKey
 	chatUnread          int       // messages arrivés chat fermé (pastille rouge)
 	chatPrimed          bool      // le premier chargement est fait
 	chatPreviewUntil    time.Time // aperçu du dernier message jusqu'à cette heure
@@ -353,8 +355,7 @@ func (g *Game) addOlderChats(msgs []domain.ChatMessage) {
 	if added < 0 {
 		added = 0
 	}
-	// Keep view anchored after prepending
-	g.chatScroll += added
+	// Le défilement est recalé (en lignes) par applyOlderChat.
 
 	// Update oldest timestamp
 	first := g.chatMessages[0]
@@ -397,22 +398,21 @@ func (g *Game) applyOlderChat(msgs []domain.ChatMessage, next string) {
 		return
 	}
 	visible := g.visibleChatLines()
-	prevMax := g.maxChatScroll(visible)
+	prevLines := len(g.chatLines())
 	g.addOlderChats(msgs)
 	g.chatNextCursor = next
-	// Re-clamp scroll after adding older messages
-	g.clampChatScroll(visible)
-	// If we were at top, maintain roughly same viewport
-	newMax := g.maxChatScroll(visible)
-	g.chatScroll += (newMax - prevMax)
+	// Les anciens messages arrivent au-dessus : on décale d'autant de lignes
+	// pour garder la même vue.
+	g.chatScroll += len(g.chatLines()) - prevLines
 	g.clampChatScroll(visible)
 }
 
 func (g *Game) maxChatScroll(visible int) int {
-	if len(g.chatMessages) <= visible {
+	n := len(g.chatLines())
+	if n <= visible {
 		return 0
 	}
-	return len(g.chatMessages) - visible
+	return n - visible
 }
 
 // ensureChatLoaded fetches the latest messages when opening chat or after login.
