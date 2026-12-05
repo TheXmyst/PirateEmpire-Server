@@ -142,8 +142,8 @@ func (g *Game) loginLayout() loginRects {
 	w, h := float64(g.screenWidth), float64(g.screenHeight)
 
 	// Le logo est peint dans le haut de l'affiche (environ 20 % de sa
-	// hauteur). Le panneau se centre dans l'espace restant, entre les
-	// capitaines, sans toucher le logo ni le pied de page.
+	// hauteur). Le panneau se place juste dessous, entre les capitaines
+	// (remonté si l'écran est trop court pour le pied de page).
 	top := 150.0
 	if g.loginBG != nil {
 		b := g.loginBG.Bounds()
@@ -151,7 +151,7 @@ func (g *Game) loginLayout() loginRects {
 		top = 0.205*float64(b.Dy())*scale + 10
 	}
 	bottom := h - 46
-	py := top + math.Max(0, (bottom-top-loginPanelH)/2)
+	py := math.Max(8, math.Min(top+6, bottom-loginPanelH))
 	px := w/2 - loginPanelW/2
 
 	fx := w/2 - loginFieldW/2
