@@ -330,7 +330,10 @@ func (g *Game) DrawLogin(screen *ebiten.Image) {
 			scale = scaleY
 		}
 		op.GeoM.Scale(scale, scale)
-		op.GeoM.Translate(w/2-float64(iw)*scale/2, h/2-float64(ih)*scale/2)
+		// Centré en largeur, mais calé en haut : sur un écran plus large que
+		// l'image (téléphone en paysage), on rogne le bas (le trésor) plutôt
+		// que le logo SeaDogs peint en haut de l'affiche.
+		op.GeoM.Translate(w/2-float64(iw)*scale/2, 0)
 		screen.DrawImage(g.loginBG, op)
 	} else {
 		screen.Fill(color.Black)
@@ -338,17 +341,7 @@ func (g *Game) DrawLogin(screen *ebiten.Image) {
 
 	cx, cy := w/2, h/2
 
-	if g.gameLogo != nil {
-		logoW := g.gameLogo.Bounds().Dx()
-		targetW := 300.0
-		scale := targetW / float64(logoW)
-		scaledW := float64(logoW) * scale
-		logoOp := &ebiten.DrawImageOptions{}
-		logoOp.Filter = ebiten.FilterLinear
-		logoOp.GeoM.Scale(scale, scale)
-		logoOp.GeoM.Translate(cx-scaledW/2, 40)
-		screen.DrawImage(g.gameLogo, logoOp)
-	}
+	// Pas de logo dessiné par-dessus : il fait déjà partie de l'image de fond.
 
 	loginY := cy + 80
 

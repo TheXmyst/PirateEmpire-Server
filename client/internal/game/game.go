@@ -47,7 +47,6 @@ type Game struct {
 	bgImage  *ebiten.Image
 	bgScale  float64 // taille du monde / taille de l'image (1 sur PC)
 	loginBG  *ebiten.Image
-	gameLogo *ebiten.Image
 
 	iconWood      *ebiten.Image
 	iconGold      *ebiten.Image
