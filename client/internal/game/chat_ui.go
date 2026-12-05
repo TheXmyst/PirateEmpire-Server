@@ -3,6 +3,7 @@ package game
 import (
 	"image/color"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -10,6 +11,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/client/internal/domain"
 	"github.com/google/uuid"
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
@@ -56,7 +58,9 @@ func (g *Game) updateChatInput() {
 	if g.ui.ShowChat && !g.ui.ChatMinimized {
 		_, dy := wheelDelta()
 		if dy != 0 {
-			g.chatScroll -= int(dy)
+			// Molette vers le haut (ou doigt qui descend) : on remonte dans
+			// l'historique. chatScroll compte depuis le bas.
+			g.chatScroll += int(dy * chatWheelLines)
 			g.clampChatScroll(g.visibleChatLines())
 			// If scrolled to the top, try to load older messages
 			if dy > 0 {
@@ -80,6 +84,7 @@ func (g *Game) updateChatInput() {
 	if !g.ui.ShowChat {
 		return
 	}
+	g.ui.ChatInput = capChatInput(g.ui.ChatInput, g.chatInputLimit())
 
 	// Focus chat with Enter when visible
 	if isKeyJustPressed(ebiten.KeyEnter) {
@@ -105,6 +110,7 @@ func (g *Game) updateChatInput() {
 	for _, r := range ebiten.AppendInputChars(nil) {
 		g.ui.ChatInput += string(r)
 	}
+	g.ui.ChatInput = capChatInput(g.ui.ChatInput, g.chatInputLimit())
 
 	// Backspace (single step)
 	if isKeyJustPressed(ebiten.KeyBackspace) {
@@ -189,7 +195,106 @@ const (
 	chatHeaderH   = 44.0
 	chatInputH    = 38.0
 	chatPreviewMx = 260.0
+
+	chatTextPad    = 14.0 // marge gauche et droite des messages
+	chatTimeW      = 38.0 // place de l'heure « 15:04 »
+	chatAuthorMaxW = 110.0
+	chatWheelLines = 2   // lignes défilées par cran de molette
+	chatServerMax  = 256 // limite du serveur, en octets, pseudo compris
 )
+
+// chatLine : une ligne affichée du chat. Un long message en donne plusieurs ;
+// seule la première porte l'heure et le pseudo.
+type chatLine struct {
+	msg   int     // index dans g.chatMessages
+	first bool    // première ligne du message
+	textX float64 // décalage du texte depuis le bord gauche du panneau
+	text  string
+}
+
+// chatLayoutKey : ce qui, en changeant, oblige à recouper les messages.
+type chatLayoutKey struct {
+	n             int
+	firstID, last uuid.UUID
+	firstT, lastT time.Time
+}
+
+func (g *Game) chatKey() chatLayoutKey {
+	k := chatLayoutKey{n: len(g.chatMessages)}
+	if k.n > 0 {
+		a, b := g.chatMessages[0], g.chatMessages[k.n-1]
+		k.firstID, k.last, k.firstT, k.lastT = a.ID, b.ID, a.Timestamp, b.Timestamp
+	}
+	return k
+}
+
+// chatLines : tous les messages coupés en lignes qui tiennent dans le
+// panneau. Le résultat est gardé tant que la liste des messages ne change pas.
+func (g *Game) chatLines() []chatLine {
+	key := g.chatKey()
+	if g.chatLayout != nil && g.chatLayoutKey == key {
+		return g.chatLayout
+	}
+	fAuthor, fMsg := bodyFace(13, true), bodyFace(13, false)
+	lines := make([]chatLine, 0, len(g.chatMessages))
+	for i, msg := range g.chatMessages {
+		author, body := chatParts(msg)
+		x := chatTextPad + chatTimeW
+		if msg.Vip {
+			x += 17
+		}
+		x += textWidth(ellipsize(author, fAuthor, chatAuthorMaxW), fAuthor) + 6
+		for j, t := range chatWrap(body, fMsg, chatPanelW-chatTextPad-x) {
+			lines = append(lines, chatLine{msg: i, first: j == 0, textX: x, text: t})
+		}
+	}
+	g.chatLayout, g.chatLayoutKey = lines, key
+	return lines
+}
+
+// chatWrap coupe le texte aux espaces, et coupe aussi en plein milieu les
+// mots trop longs pour une ligne (liens, « hahahaha… »).
+func chatWrap(s string, face text.Face, maxW float64) []string {
+	var out []string
+	for _, l := range wrapText(s, face, maxW) {
+		for textWidth(l, face) > maxW {
+			r := []rune(l)
+			n := 1
+			for n < len(r) && textWidth(string(r[:n+1]), face) <= maxW {
+				n++
+			}
+			out = append(out, string(r[:n]))
+			l = string(r[n:])
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// chatInputLimit : nombre d'octets qu'on peut taper, le serveur comptant
+// aussi le « Pseudo: » ajouté devant.
+func (g *Game) chatInputLimit() int {
+	prefix := "Moi"
+	if g.player != nil {
+		prefix = g.player.Username
+	}
+	return chatServerMax - len(prefix) - 2
+}
+
+// capChatInput coupe la saisie à la limite, sans casser une lettre accentuée.
+func capChatInput(s string, limit int) string {
+	if limit < 0 {
+		limit = 0
+	}
+	if len(s) <= limit {
+		return s
+	}
+	s = s[:limit]
+	for len(s) > 0 && !utf8.ValidString(s) {
+		s = s[:len(s)-1]
+	}
+	return s
+}
 
 // chatGeometry : le panneau du chat (x, y, largeur, hauteur) puis la bulle
 // qui l'ouvre (carré autour du rond).
@@ -272,44 +377,52 @@ func (g *Game) DrawChat(screen *ebiten.Image) {
 	closeHover := cr.has(float64(mx), float64(my))
 	drawRoundButton(screen, cr.x+cr.w/2, cr.y+cr.h/2, 16, "close", closeHover)
 
-	// Messages (défilement à la molette ou au doigt)
+	// Messages (défilement à la molette ou au doigt), coupés en lignes.
 	visibleLines := g.visibleChatLines()
-	start := len(g.chatMessages) - visibleLines - g.chatScroll
+	all := g.chatLines()
+	start := len(all) - visibleLines - g.chatScroll
 	if start < 0 {
 		start = 0
 	}
 	end := start + visibleLines
-	if end > len(g.chatMessages) {
-		end = len(g.chatMessages)
+	if end > len(all) {
+		end = len(all)
 	}
 	if start > end {
 		start = end
 	}
-	msgs := g.chatMessages[start:end]
+	lines := all[start:end]
 	// Les messages se collent en bas, au-dessus de la saisie.
-	lineY := p.y + chatHeaderH + float64(visibleLines-len(msgs))*chatLineH
-	if len(msgs) == 0 {
+	lineY := p.y + chatHeaderH + float64(visibleLines-len(lines))*chatLineH
+	if len(lines) == 0 {
 		drawText(screen, "Aucun message pour l'instant.", bodyFace(13, false), p.x+p.w/2, p.y+p.h/2-20, themeMuted, alignCenter)
 	}
 	fTime, fAuthor, fMsg := bodyFace(11, false), bodyFace(13, true), bodyFace(13, false)
-	maxX := p.x + p.w - 14
-	for _, msg := range msgs {
-		x := p.x + 14
-		drawText(screen, msg.Timestamp.Format("15:04"), fTime, x, lineY+3, themeMuted, alignLeft)
-		x += 38
-		author, body := chatParts(msg)
-		authorClr := color.Color(themeGold)
-		if author == "Système" {
-			authorClr = themeOrange
+	for i, ln := range lines {
+		msg := g.chatMessages[ln.msg]
+		// La première ligne visible d'un message coupé par le haut rappelle
+		// quand même qui parle.
+		if ln.first || i == 0 {
+			x := p.x + chatTextPad
+			if ln.first {
+				drawText(screen, msg.Timestamp.Format("15:04"), fTime, x, lineY+3, themeMuted, alignLeft)
+			}
+			x += chatTimeW
+			author, _ := chatParts(msg)
+			authorClr := color.Color(themeGold)
+			if author == "Système" {
+				authorClr = themeOrange
+			}
+			if !ln.first {
+				authorClr = themeGoldDim
+			}
+			if msg.Vip {
+				drawIcon(screen, "crown", x+7, lineY+8, 14, themeGold)
+				x += 17
+			}
+			drawText(screen, ellipsize(author, fAuthor, chatAuthorMaxW), fAuthor, x, lineY, authorClr, alignLeft)
 		}
-		author = ellipsize(author, fAuthor, 110)
-		if msg.Vip {
-			drawIcon(screen, "crown", x+7, lineY+8, 14, themeGold)
-			x += 17
-		}
-		drawText(screen, author, fAuthor, x, lineY, authorClr, alignLeft)
-		x += textWidth(author, fAuthor) + 6
-		drawText(screen, ellipsize(body, fMsg, maxX-x), fMsg, x, lineY, themeText, alignLeft)
+		drawText(screen, ln.text, fMsg, p.x+ln.textX, lineY, themeText, alignLeft)
 		lineY += chatLineH
 	}
 
@@ -327,8 +440,22 @@ func (g *Game) DrawChat(screen *ebiten.Image) {
 	if g.ui.ChatInput == "" && !g.ui.ChatInputFocus {
 		drawText(screen, "Écrire un message…", fIn, in.x+12, in.y+10, themeMuted, alignLeft)
 	} else {
+		// Compteur des caractères restants quand on approche de la limite.
+		room := in.w - 28
+		left := g.chatInputLimit() - len(g.ui.ChatInput)
+		if left <= 40 {
+			fC := bodyFace(11, true)
+			lbl := strconv.Itoa(left)
+			clr := color.Color(themeMuted)
+			if left <= 10 {
+				clr = themeOrange
+			}
+			cw := textWidth(lbl, fC)
+			drawText(screen, lbl, fC, in.x+in.w-10-cw, in.y+12, clr, alignLeft)
+			room -= cw + 8
+		}
 		shown := g.ui.ChatInput
-		for textWidth(shown, fIn) > in.w-28 && len(shown) > 0 {
+		for textWidth(shown, fIn) > room && len(shown) > 0 {
 			_, size := utf8.DecodeRuneInString(shown)
 			shown = shown[size:]
 		}
@@ -388,10 +515,7 @@ func alpha(r, gC, b, a uint8) color.RGBA {
 }
 
 func (g *Game) clampChatScroll(visible int) {
-	maxScroll := 0
-	if len(g.chatMessages) > visible {
-		maxScroll = len(g.chatMessages) - visible
-	}
+	maxScroll := g.maxChatScroll(visible)
 	if g.chatScroll < 0 {
 		g.chatScroll = 0
 	}
