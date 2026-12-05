@@ -13,10 +13,14 @@ func (g *Game) loadPvpTargets() {
 	go func() {
 		defer func() { g.ui.PvpTargetsBusy = false }()
 
-		targets, err := g.api.GetPvpTargets()
+		inOcean := g.ui.OceanView
+		targets, err := g.api.GetSeaTargets(inOcean)
 		if err != nil {
 			g.ui.PvpTargetsError = friendlyError(err)
 			return
+		}
+		if inOcean != g.ui.OceanView {
+			return // la vue a changé pendant la requête
 		}
 
 		g.ui.PvpTargets = targets

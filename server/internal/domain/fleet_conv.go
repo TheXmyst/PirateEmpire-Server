@@ -31,6 +31,8 @@ func (f *Fleet) ToDTO() *dto.FleetDTO {
 		LockedUntil:             f.LockedUntil,
 		State:                   string(f.State),
 		FreeNav:                 f.FreeNav,
+		Zone:                    f.Zone,
+		GateTransit:             f.GateTransit,
 		TargetX:                 f.TargetX,
 		TargetY:                 f.TargetY,
 		InterceptStartedAt:      f.InterceptStartedAt,
@@ -127,6 +129,8 @@ func (f *Fleet) FromDTO(fleetDTO *dto.FleetDTO) error {
 	f.LockedUntil = fleetDTO.LockedUntil
 	f.State = FleetState(fleetDTO.State)
 	f.FreeNav = fleetDTO.FreeNav
+	f.Zone = fleetDTO.Zone
+	f.GateTransit = fleetDTO.GateTransit
 	f.TargetX = fleetDTO.TargetX
 	f.TargetY = fleetDTO.TargetY
 	f.InterceptStartedAt = fleetDTO.InterceptStartedAt

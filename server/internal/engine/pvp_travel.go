@@ -10,6 +10,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/logger"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/ocean"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -51,9 +52,17 @@ func (w *World) processTravelFleets() {
 			index[w.islands[i].Fleets[j].ID] = fleetRef{i, j}
 		}
 	}
+	var chaserSea uuid.UUID // mer de la flotte qui poursuit (voir plus bas)
+	var chaserZone string
 	findFleet := func(id uuid.UUID) *domain.Fleet {
 		if ref, ok := index[id]; ok {
-			return &w.islands[ref.island].Fleets[ref.fleet]
+			target := &w.islands[ref.island].Fleets[ref.fleet]
+			// Cible passée de l'autre côté d'un passage : elle n'est plus
+			// sur la même carte, la poursuite s'arrête.
+			if !ocean.SameWaters(chaserZone, chaserSea, target.Zone, w.islands[ref.island].SeaID) {
+				return nil
+			}
+			return target
 		}
 		return nil
 	}
@@ -64,6 +73,15 @@ func (w *World) processTravelFleets() {
 		caps := island.Player.Captains
 		for j := range island.Fleets {
 			f := &island.Fleets[j]
+			// Dans l'océan, une flotte qui rentre passe par la porte de sa
+			// mer : c'est la boucle de navigation (game_loop.go) qui s'en
+			// charge, avec l'état Returning.
+			if f.InOcean() && f.State == domain.FleetStateReturningFromAttack {
+				f.State = domain.FleetStateReturning
+				w.markDirty(island.ID, DirtyFleets)
+				continue
+			}
+			chaserSea, chaserZone = island.SeaID, f.Zone
 			var needsEvent bool
 			switch f.State {
 			case domain.FleetStateTravelingToAttack:
@@ -877,6 +895,15 @@ func handleChasingPvP(db *gorm.DB, fleet *domain.Fleet) {
 	var target domain.Fleet
 	if err := db.Preload("Ships").First(&target, "id = ?", *fleet.ChasingFleetID).Error; err != nil {
 		failIntercept(db, fleet, "target_lost", false)
+		return
+	}
+
+	// 1b. La cible a franchi un passage (mer <-> océan) : plus sur la même
+	// carte, elle s'est échappée.
+	var targetIsland domain.Island
+	if err := db.Select("id", "sea_id").First(&targetIsland, "id = ?", target.IslandID).Error; err != nil ||
+		!ocean.SameWaters(fleet.Zone, fleet.Island.SeaID, target.Zone, targetIsland.SeaID) {
+		failIntercept(db, fleet, "other_waters", true)
 		return
 	}
 

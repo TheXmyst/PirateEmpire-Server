@@ -9,6 +9,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/auth"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/ocean"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -32,6 +33,8 @@ type PvpTargetDTO struct {
 	// Ally : "guild" (même guilde, jamais attaquable) ou "friend" (ami, reste
 	// attaquable). Vide sinon.
 	Ally string `json:"ally,omitempty"`
+	// SeaName : mer d'origine (seulement dans l'océan primordial).
+	SeaName string `json:"sea_name,omitempty"`
 }
 
 // GetPvpTargetsResponse response structure
@@ -54,8 +57,19 @@ func GetPvpTargets(c echo.Context) error {
 		return c.JSON(http.StatusNotFound, map[string]string{"error": "Île introuvable"})
 	}
 
-	// Get targets
-	targets, err := economy.GetPvpTargets(player.ID, island.SeaID, island.X, island.Y)
+	// Get targets : ?zone=ocean pour la vue de l'océan primordial.
+	var targets []economy.PvpTarget
+	var err error
+	if c.QueryParam("zone") == domain.ZoneOcean {
+		my, _ := ocean.GateOf(island.SeaID)
+		names := map[uuid.UUID]string{}
+		for _, g := range ocean.Gates() {
+			names[g.SeaID] = g.SeaName
+		}
+		targets, err = economy.GetOceanTargets(player.ID, my.X, my.Y, names)
+	} else {
+		targets, err = economy.GetPvpTargets(player.ID, island.SeaID, island.X, island.Y)
+	}
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur lors de la recherche de cibles"})
 	}
@@ -91,6 +105,7 @@ func GetPvpTargets(c echo.Context) error {
 			TargetY:   t.TargetY,
 			Speed:     t.Speed,
 			Protected: t.Protected,
+			SeaName:   t.SeaName,
 		}
 		if t.FleetID != nil {
 			dtos[i].FleetID = t.FleetID.String()
@@ -190,6 +205,11 @@ func AttackPvp(c echo.Context) error {
 	if targetIsland.PlayerID == player.ID {
 		tx.Rollback()
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Vous ne pouvez pas vous attaquer vous-même"})
+	}
+
+	if msg := crossSeaBlock(&fromIsland, &attackerFleet, &targetIsland); msg != "" {
+		tx.Rollback()
+		return c.JSON(http.StatusForbidden, map[string]string{"error": msg})
 	}
 
 	// Protections (bouclier de paix + protection débutant)

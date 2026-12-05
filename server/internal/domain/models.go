@@ -36,6 +36,12 @@ const (
 	FleetStateChasingPvP          FleetState = "Chasing_PvP"
 )
 
+// ZoneOcean : valeur de Fleet.Zone pour une flotte dans l'océan primordial.
+const ZoneOcean = "ocean"
+
+// InOcean : la flotte navigue dans l'océan primordial.
+func (f *Fleet) InOcean() bool { return f.Zone == ZoneOcean }
+
 // Resource represents a quantity of a specific resource
 type Resource struct {
 	Type   ResourceType `json:"type" gorm:"-"`
@@ -299,6 +305,13 @@ type Fleet struct {
 	FreeNav bool       `json:"free_nav" gorm:"default:false"`
 	TargetX *int       `json:"target_x,omitempty"`
 	TargetY *int       `json:"target_y,omitempty"`
+
+	// Zone où navigue la flotte : "" = la mer de son île, ZoneOcean = l'océan
+	// primordial partagé par toutes les mers. Les coordonnées des navires sont
+	// celles de cette zone (chaque mer et l'océan ont leur propre carte).
+	Zone string `json:"zone,omitempty" gorm:"default:''"`
+	// GateTransit : la flotte file vers le passage de sa zone pour le franchir.
+	GateTransit bool `json:"gate_transit,omitempty" gorm:"default:false"`
 
 	// PvP Interception Tracking
 	ChasingFleetID          *uuid.UUID `json:"chasing_fleet_id,omitempty" gorm:"type:uuid;index"`

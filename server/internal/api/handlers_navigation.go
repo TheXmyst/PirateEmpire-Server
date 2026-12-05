@@ -72,6 +72,7 @@ func NavigateFleet(c echo.Context) error {
 	oldState := fleet.State
 	fleet.State = domain.FleetStateMoving
 	fleet.FreeNav = true
+	fleet.GateTransit = false // un nouveau cap annule le passage en cours
 
 	// Set Target
 	txCoord := req.TargetX

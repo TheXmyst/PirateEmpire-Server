@@ -56,6 +56,10 @@ func StationFleet(c echo.Context) error {
 		return c.JSON(http.StatusNotFound, map[string]string{"error": "Flotte introuvable"})
 	}
 
+	if fleet.InOcean() {
+		return c.JSON(http.StatusConflict, map[string]string{"error": "Pas de spot de récolte dans l'océan primordial pour l'instant : rentre dans ta mer pour récolter."})
+	}
+
 	// Must be Idle OR Returning
 	if fleet.StationedNodeID != nil || fleet.State == domain.FleetStateStationed {
 		return c.JSON(http.StatusConflict, map[string]string{"error": "La flotte est déjà stationnée"})
@@ -86,6 +90,7 @@ func StationFleet(c echo.Context) error {
 	fleet.State = domain.FleetStateMoving
 	fmt.Printf("[FLEET_STATE] fleet=%s from=%s to=%s reason=StationFleet\n", fleet.ID, oldState, fleet.State)
 
+	fleet.GateTransit = false
 	fleet.StationedNodeID = &node.ID
 	fleet.StoredResource = string(node.Type)
 	fleet.StoredAmount = 0
@@ -175,6 +180,7 @@ func RecallFleet(c echo.Context) error {
 	oldState := fleet.State
 	fleet.State = domain.FleetStateReturning
 	fleet.FreeNav = false
+	fleet.GateTransit = false // depuis l'océan, la boucle de jeu passe par la porte
 	fmt.Printf("[FLEET_STATE] fleet=%s from=%s to=%s reason=RecallFleet free_nav=false\n", fleet.ID, oldState, fleet.State)
 
 	// Set Target to Home

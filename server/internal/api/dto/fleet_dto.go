@@ -19,6 +19,8 @@ type FleetDTO struct {
 	FlagshipShipID          *string                `json:"flagship_ship_id,omitempty"`
 	State                   string                 `json:"state"`
 	FreeNav                 bool                   `json:"free_nav"`
+	Zone                    string                 `json:"zone,omitempty"`
+	GateTransit             bool                   `json:"gate_transit,omitempty"`
 	TargetX                 *int                   `json:"target_x,omitempty"`
 	TargetY                 *int                   `json:"target_y,omitempty"`
 	ChasingFleetID          *string                `json:"chasing_fleet_id,omitempty"`

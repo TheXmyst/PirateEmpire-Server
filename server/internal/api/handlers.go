@@ -20,6 +20,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/mail"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/ocean"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -118,16 +119,21 @@ func Register(c echo.Context) error {
 
 	db := repository.GetDB()
 
+	// Hash password before storing (fait avant le verrou : c'est lent)
+	hashedPassword, err := auth.HashPassword(req.Password)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur du serveur, réessaie"})
+	}
+
+	// Une inscription à la fois, du test du pseudo jusqu'à la création de
+	// l'île (voir sea_slots.go).
+	registerMu.Lock()
+	defer registerMu.Unlock()
+
 	// Check if username already exists
 	var existingPlayer domain.Player
 	if err := db.Where("username = ?", req.Username).First(&existingPlayer).Error; err == nil {
 		return c.JSON(http.StatusConflict, map[string]string{"error": "Ce nom de capitaine est déjà pris"})
-	}
-
-	// Hash password before storing
-	hashedPassword, err := auth.HashPassword(req.Password)
-	if err != nil {
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur du serveur, réessaie"})
 	}
 
 	// 1. Create Player
@@ -150,19 +156,23 @@ func Register(c echo.Context) error {
 	}
 
 	// 2. Find or Create Sea (Matchmaking)
-
-	// Find non-full seas, ordered by creation (fill oldest first or newest? usually fill one by one)
-	// We want to fill the "current" sea.
-	// Query: Seas with < 50 islands. Hard to do in pure SQL with GORM without valid subquery or join count.
-	// Simpler: Get ALL seas (there wont be many). Or getting the LAST sea.
+	// Le nouveau joueur rejoint la mer la plus récente s'il y reste un
+	// emplacement libre, sinon une nouvelle mer est ouverte.
+	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
 
 	var lastSea domain.Sea
 	result := db.Order("created_at desc").Preload("Islands").First(&lastSea)
 
 	targetSeaID := uuid.Nil
-	targetIslands := []domain.Island{}
+	finalX, finalY, placed := 0, 0, false
+	if result.Error == nil {
+		finalX, finalY, placed = pickSeaSlot(lastSea.Islands, rng)
+	}
 
-	if result.Error != nil || len(lastSea.Islands) >= 50 {
+	if placed {
+		targetSeaID = lastSea.ID
+		fmt.Printf("Joining Existing Sea: %s (%d/%d)\n", lastSea.Name, len(lastSea.Islands)+1, SeaCapacity)
+	} else {
 		// Create New Sea
 		newSea := domain.Sea{
 			ID:        uuid.New(),
@@ -173,48 +183,11 @@ func Register(c echo.Context) error {
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur du serveur, réessaie"})
 		}
 		targetSeaID = newSea.ID
-		targetIslands = []domain.Island{} // Empty
+		finalX, finalY, _ = pickSeaSlot(nil, rng) // mer vide : toujours une place
+		if err := ocean.Load(db); err != nil {    // nouvelle porte dans l'océan
+			fmt.Printf("[OCEAN] reload after new sea failed: %v\n", err)
+		}
 		fmt.Printf("Created New Sea: %s\n", newSea.Name)
-	} else {
-		// Use existing
-		targetSeaID = lastSea.ID
-		targetIslands = lastSea.Islands
-		fmt.Printf("Joining Existing Sea: %s (%d/50)\n", lastSea.Name, len(lastSea.Islands))
-	}
-
-	// 3. Determine Island Position (Simple Collision Avoidance)
-	// Map Size: 2000x2000? Let's say coordinates are -1000 to 1000.
-	finalX, finalY := 0, 0
-	placed := false
-
-	for attempt := 0; attempt < 100; attempt++ {
-		// Random Pos: -800 to 800 (keep margin)
-		rx := rand.Intn(1600) - 800
-		ry := rand.Intn(1600) - 800
-
-		// Check distance
-		collision := false
-		for _, other := range targetIslands {
-			dist := (rx-other.X)*(rx-other.X) + (ry-other.Y)*(ry-other.Y) // Squared Dist
-			if dist < 40000 {                                             // Min distance 200 units (sqrt(40000)=200)
-				collision = true
-				break
-			}
-		}
-
-		if !collision {
-			finalX = rx
-			finalY = ry
-			placed = true
-			break
-		}
-	}
-
-	if !placed {
-		// Fallback: Just place at 0,0 + chaos to avoid perfect overlap? Or fail?
-		// For now, simple spread
-		finalX = rand.Intn(100) * 10
-		finalY = rand.Intn(100) * 10
 	}
 
 	// 4. Create Island

@@ -1348,6 +1348,44 @@ func (c *APIClient) NavigateFleet(fleetID string, x, y int) error {
 	return nil
 }
 
+// GetOcean : portes de l'océan primordial et passage de ta mer.
+func (c *APIClient) GetOcean() (*domain.OceanInfo, error) {
+	resp, err := c.doAuthorizedRequest("GET", "/ocean", nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, serverError(resp, nil)
+	}
+	var info domain.OceanInfo
+	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
+		return nil, err
+	}
+	return &info, nil
+}
+
+// PassGate : la flotte file vers le passage de sa zone et le franchit.
+func (c *APIClient) PassGate(fleetID string) error {
+	reqBody, _ := json.Marshal(map[string]string{"fleet_id": fleetID})
+	resp, err := c.doAuthorizedRequest("POST", "/fleets/gate", bytes.NewBuffer(reqBody))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		var errRes struct {
+			Error string `json:"error"`
+		}
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		if err := json.Unmarshal(bodyBytes, &errRes); err == nil && errRes.Error != "" {
+			return fmt.Errorf("%s", errRes.Error)
+		}
+		return serverError(resp, nil)
+	}
+	return nil
+}
+
 func (c *APIClient) GetWeather() (float64, time.Time, error) {
 	resp, err := c.doAuthorizedRequest("GET", "/weather", nil)
 	if err != nil {
@@ -1391,7 +1429,17 @@ func (c *APIClient) GetResourceNodes() ([]domain.ResourceNode, error) {
 }
 
 func (c *APIClient) GetPvpTargets() ([]domain.PveTarget, error) {
-	resp, err := c.doAuthorizedRequest("GET", "/pvp/targets", nil)
+	return c.GetSeaTargets(false)
+}
+
+// GetSeaTargets : îles et flottes des joueurs de ta mer, ou (ocean=true) les
+// flottes de toutes les mers dans l'océan primordial.
+func (c *APIClient) GetSeaTargets(inOcean bool) ([]domain.PveTarget, error) {
+	path := "/pvp/targets"
+	if inOcean {
+		path += "?zone=ocean"
+	}
+	resp, err := c.doAuthorizedRequest("GET", path, nil)
 	if err != nil {
 		return nil, err
 	}

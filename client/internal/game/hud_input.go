@@ -107,6 +107,14 @@ func (g *Game) enterSeaView() {
 		g.camY = float64(g.player.Islands[0].Y)
 	}
 	g.clearSeaNavMarker()
+	// Flotte active dans l'océan primordial : on ouvre directement l'océan,
+	// centré sur elle.
+	if f := g.activeFleet(); f != nil && f.InOcean() && len(f.Ships) > 0 {
+		g.setOceanView(true)
+		g.camX, g.camY = f.Ships[0].X, f.Ships[0].Y
+	} else {
+		g.setOceanView(false)
+	}
 }
 
 // enterIslandView revient sur l'île avec le zoom et la position de départ.
@@ -171,8 +179,12 @@ func (g *Game) IsHoveringAnyButton() bool {
 	}
 
 	if g.state == StateWorldMap {
-		// Bouton PvP
-		if x, y, bw, bh := g.pvpButtonRect(); cmx >= x && cmx <= x+bw && cmy >= y && cmy <= y+bh {
+		// Bouton PvP (pas dans l'océan)
+		if x, y, bw, bh := g.pvpButtonRect(); !g.ui.OceanView && cmx >= x && cmx <= x+bw && cmy >= y && cmy <= y+bh {
+			return true
+		}
+		// Bouton « Océan primordial »
+		if g.oceanButtonHit(cmx, cmy) {
 			return true
 		}
 		// Bouton « Retour au port » (sous la boussole)
