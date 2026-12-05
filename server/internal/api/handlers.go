@@ -2782,6 +2782,8 @@ func UpgradeCaptainStars(c echo.Context) error {
 const (
 	ShardsPerTicketCommon = 120 // Common: 120 shards => 1 ticket
 	ShardsPerTicketRare   = 180 // Rare: 180 shards => 1 ticket
+	// MaxTicketsPerExchange : nombre maximum de tickets fabriqués en un échange.
+	MaxTicketsPerExchange = 100
 	// Legendary exchange is NOT allowed (disabled for economy balance)
 )
 
@@ -2813,8 +2815,11 @@ func ExchangeShards(c echo.Context) error {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Rareté invalide (common/rare uniquement)"})
 	}
 
-	if req.Count <= 0 {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Count must be positive"})
+	// Plafond : sans lui, un nombre géant fait « déborder » le calcul du coût
+	// (Count * fragments) et un joueur obtenait des milliards de tickets pour
+	// une poignée de fragments.
+	if req.Count <= 0 || req.Count > MaxTicketsPerExchange {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": fmt.Sprintf("Nombre de tickets invalide (entre 1 et %d par échange)", MaxTicketsPerExchange)})
 	}
 
 	// Get authenticated player from context

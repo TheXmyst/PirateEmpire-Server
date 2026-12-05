@@ -137,6 +137,9 @@ func main() {
 	// Middleware
 	e.Use(middleware.Logger())
 	e.Use(middleware.Recover())
+	// Taille maximale d'une requête : les messages du jeu font quelques Ko.
+	// Au-delà, c'est une tentative de saturer le serveur.
+	e.Use(middleware.BodyLimit("64K"))
 
 	// Routes
 	// Version navigateur du jeu, sur /play (voir docs/version_navigateur.md).
@@ -178,7 +181,9 @@ func main() {
 	// Toutes les autres routes de jeu travaillent encore directement sur la
 	// base : elles passent par world.Middleware, qui sauvegarde la mémoire
 	// avant la requête et la recharge après si la requête a écrit en base.
-	game := e.Group("", world.Middleware)
+	// PlayerRateLimit passe AVANT le verrou du monde : un joueur qui spamme
+	// est refusé sans ralentir les autres.
+	game := e.Group("", auth.PlayerRateLimit(), world.Middleware)
 
 	// Public routes (no authentication required)
 	// Limite de tentatives par adresse IP, contre les essais de mots de passe
