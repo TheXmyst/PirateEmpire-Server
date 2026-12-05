@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"gorm.io/gorm/clause"
 	"net/http"
 	"time"
 
@@ -43,6 +44,11 @@ func RecruitMilitia(c echo.Context) error {
 	if req.Warriors < 0 || req.Archers < 0 || req.Gunners < 0 {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Quantités invalides"})
 	}
+	// Plafond par type : sans lui, un nombre géant fait « déborder » le calcul
+	// du coût, qui devient négatif (le joueur GAGNAIT de l'or et du rhum).
+	if req.Warriors > MaxRecruitPerType || req.Archers > MaxRecruitPerType || req.Gunners > MaxRecruitPerType {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": fmt.Sprintf("Maximum %d unités de chaque type par recrutement", MaxRecruitPerType)})
+	}
 	totalUnits := req.Warriors + req.Archers + req.Gunners
 	if totalUnits <= 0 {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Aucune unité à recruter"})
@@ -56,16 +62,13 @@ func RecruitMilitia(c echo.Context) error {
 	db := repository.GetDB()
 
 	var island domain.Island
-	if err := db.First(&island, "id = ? AND player_id = ?", islandID, player.ID).Error; err != nil {
+	// Buildings préchargés : sans eux, le niveau de la Milice valait toujours 0
+	// et son bonus de vitesse de recrutement n'était jamais appliqué.
+	if err := db.Preload("Buildings").First(&island, "id = ? AND player_id = ?", islandID, player.ID).Error; err != nil {
 		return c.JSON(http.StatusForbidden, map[string]string{"error": "Île introuvable ou accès refusé"})
 	}
 
-	// Calculate costs (Must match client UI logic: W=100G/20R, A=120G/20R, G=150G/30R ???)
-	// UI says:
-	// goldCost := Warrior*10 + Archer*12 + Gunner*15
-	// rumCost := Warrior*2 + Archer*2 + Gunner*3
-	goldCost := float64(req.Warriors*10 + req.Archers*12 + req.Gunners*15)
-	rumCost := float64(req.Warriors*2 + req.Archers*2 + req.Gunners*3)
+	goldCost, rumCost := militiaRecruitCost(req.Warriors, req.Archers, req.Gunners)
 
 	if island.Resources[domain.Gold] < goldCost {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Pas assez d'Or"})
@@ -113,7 +116,7 @@ func RecruitMilitia(c echo.Context) error {
 	island.MilitiaRecruitArchers = req.Archers
 	island.MilitiaRecruitGunners = req.Gunners
 
-	if err := db.Save(&island).Error; err != nil {
+	if err := db.Omit(clause.Associations).Save(&island).Error; err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur sauvegarde"})
 	}
 
@@ -156,4 +159,16 @@ func CheckIslandRecruitment(db *gorm.DB, island *domain.Island) bool {
 		return true
 	}
 	return false
+}
+
+// MaxRecruitPerType : unités maximum de chaque type par recrutement (le
+// curseur du jeu monte à 200).
+const MaxRecruitPerType = 1000
+
+// militiaRecruitCost : coût d'un recrutement (même formule que l'écran Milice).
+// Or : 10 / 12 / 15 par guerrier / archer / canonnier. Rhum : 2 / 2 / 3.
+func militiaRecruitCost(warriors, archers, gunners int) (gold, rum float64) {
+	gold = float64(warriors)*10 + float64(archers)*12 + float64(gunners)*15
+	rum = float64(warriors)*2 + float64(archers)*2 + float64(gunners)*3
+	return gold, rum
 }
