@@ -949,6 +949,10 @@ func (g *Game) DrawPveConfirmModal(screen *ebiten.Image) {
 		return
 	}
 	panelW, panelH := 480.0, 460.0
+	if e := g.pveOdds(g.ui.PveConfirmTargetID, g.ui.PveConfirmFleetID, false); e != nil && e.odds != nil &&
+		e.odds.RewardPct > 0 && e.odds.RewardPct < 100 {
+		panelH += 22 // ligne « Butin réduit »
+	}
 	panelX, panelY := g.seaWindow(screen, panelW, panelH, "Confirmer l'attaque")
 
 	drawLabel(screen, g.ui.PveConfirmTargetName, panelX+24, panelY+66, 17, true, themeText)

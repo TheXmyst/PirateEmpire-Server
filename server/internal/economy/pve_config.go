@@ -97,7 +97,7 @@ func defaultPveConfig() PveConfig {
 		},
 		Losses: PveLossConfig{DefeatSinkBase: 0.10, DefeatSinkIntensity: 0.40, SinkOnVictory: false},
 		Sea: PveSeaConfig{TargetsPerIsland: 0.5, MinTargets: 12, MaxTargets: 30, HalfSize: 760,
-			Spacing: 200, IslandClearance: 90, PatrolRadius: 250},
+			Spacing: 200, IslandClearance: 90, PatrolRadius: 120},
 		StrongFleet: PveStrongFleetConfig{TierGap: 2, RewardFactor: 0.25},
 	}
 }

@@ -116,7 +116,7 @@
         "half_size": 760,
         "spacing": 200,
         "island_clearance": 90,
-        "patrol_radius": 250
+        "patrol_radius": 120
     },
     "strong_fleet": {
         "tier_gap": 2,
