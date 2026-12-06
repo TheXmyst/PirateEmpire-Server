@@ -19,6 +19,15 @@ import (
 // GetPveTargetsResponse is the response for GET /pve/targets
 type GetPveTargetsResponse struct {
 	Targets []dto.PveTargetDTO `json:"targets"`
+	// Sunk : cibles coulées il y a peu, et par qui (une flotte qui chassait
+	// l'une d'elles s'est arrêtée : le client prévient le joueur).
+	Sunk []PveSunkDTO `json:"sunk,omitempty"`
+}
+
+// PveSunkDTO : une cible coulée récemment.
+type PveSunkDTO struct {
+	ID string `json:"id"`
+	By string `json:"by"`
 }
 
 // GetPveTargets returns the PVE targets (configs/pve.json : cibles par palier) for the authenticated player's island
@@ -38,13 +47,20 @@ func GetPveTargets(c echo.Context) error {
 		return c.JSON(http.StatusNotFound, map[string]string{"error": "Île introuvable"})
 	}
 
-	// Get PVE targets (from cache or generate new)
-	targets := economy.GetPveTargets(playerID, island.X, island.Y)
+	// Cibles communes de la mer (+ Navire perdu du tuto, propre au joueur)
 	if tutorialWantsWreck(db, playerID) {
-		// Tutoriel : un « Navire perdu » attend tout près de l'île.
-		economy.EnsureTutorialWreck(playerID)
-		targets = economy.GetPveTargets(playerID, island.X, island.Y)
+		economy.EnsureTutorialWreck(playerID, island.X, island.Y)
 	}
+	var seaIslands []economy.IslandPos
+	if economy.SeaPoolNeedsIslands(island.SeaID) {
+		var rows []domain.Island
+		db.Select("x", "y").Where("sea_id = ?", island.SeaID).Find(&rows)
+		seaIslands = make([]economy.IslandPos, 0, len(rows))
+		for _, r := range rows {
+			seaIslands = append(seaIslands, economy.IslandPos{X: float64(r.X), Y: float64(r.Y)})
+		}
+	}
+	targets := economy.GetSeaPveTargets(playerID, island.SeaID, seaIslands)
 
 	// Convert to DTOs
 	targetDTOs := make([]dto.PveTargetDTO, len(targets))
@@ -69,7 +85,9 @@ func GetPveTargets(c echo.Context) error {
 		fmt.Printf("[PVE_TARGETS] count=%d sample_id=%s\n", len(targetDTOs), targetDTOs[0].ID)
 	}
 
-	return c.JSON(http.StatusOK, GetPveTargetsResponse{
-		Targets: targetDTOs,
-	})
+	resp := GetPveTargetsResponse{Targets: targetDTOs}
+	for id, info := range economy.RecentlySunk(island.SeaID) {
+		resp.Sunk = append(resp.Sunk, PveSunkDTO{ID: id.String(), By: info.By})
+	}
+	return c.JSON(http.StatusOK, resp)
 }

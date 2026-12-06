@@ -23,6 +23,8 @@ type APIClient struct {
 	IslandID uuid.UUID     // Main island for now
 	Token    string        // Auth token for Bearer authentication
 	LastRTT  time.Duration // Latency
+	// LastPveSunk : cibles PvE coulées récemment dans la mer (id -> par qui).
+	LastPveSunk map[string]string
 }
 
 type ErrRequirementsNotMet struct {
@@ -1101,10 +1103,19 @@ func (c *APIClient) GetPveTargets() ([]domain.PveTarget, error) {
 
 	var response struct {
 		Targets []domain.PveTarget `json:"targets"`
+		Sunk    []struct {
+			ID string `json:"id"`
+			By string `json:"by"`
+		} `json:"sunk"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
 		return nil, fmt.Errorf("erreur parsing cibles PVE: %v", err)
 	}
+	sunk := make(map[string]string, len(response.Sunk))
+	for _, s := range response.Sunk {
+		sunk[s.ID] = s.By
+	}
+	c.LastPveSunk = sunk
 
 	return response.Targets, nil
 }
