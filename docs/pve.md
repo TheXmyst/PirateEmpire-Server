@@ -26,7 +26,7 @@ composition ou un moral, relance `go test ./internal/economy/`.
 Le butin reste plafonné par la cale (réglage de chargement 100, 125 ou
 150 %) : il est taillé pour la flotte prévue chargée à 125-150 %.
 
-Chaque palier a 3 cibles en mer (`targets_per_tier`).
+Les cibles sont communes à toute la mer : voir « Cibles partagées » plus bas.
 
 ## Les pertes
 
@@ -72,3 +72,18 @@ ticket et les pertes possibles) et au survol d'une cible en mer (composition +
 pastille). Il garde chaque réponse une minute par couple cible + flotte, et
 redemande à l'ouverture de « Confirmer l'attaque ». L'ancienne estimation
 faite par le client (`pve_danger_rating.go`) est supprimée.
+
+## Cibles partagées par mer (06/12/2026)
+
+Choix de Kevin : tous les joueurs d'une même mer voient **les mêmes cibles**. Premier arrivé, premier servi.
+
+- **Nombre** : 1 cible pour 2 îles de la mer (`sea.targets_per_island`), entre 12 et 30 (`min_targets`, `max_targets`).
+- **Répartition** (`share` par palier) : 40 % palier 1, 30 % palier 2, 20 % palier 3, 10 % Armada (au moins 1 par palier).
+- **Zones**, par rapport au centre de la mer (`zone_radius`, 0 = toute la mer) : paliers 1 et 2 partout, palier 3 à moins de 550 du centre, Armada à moins de 400.
+- **Écarts** : 200 entre deux cibles (`spacing`), 90 avec une île (`island_clearance`). Quand la mer est pleine, l'écart est relâché pour le meilleur point trouvé.
+- **Patrouille** : chaque cible se balade dans un rayon de 250 autour de son point (`patrol_radius`) et reste dans la mer (`half_size` = 760).
+- **Réapparition** (`respawn_minutes`) : une cible coulée disparaît pour tout le monde et réapparaît ailleurs dans sa zone après 5 min (palier 1), 10 min (palier 2), 20 min (palier 3) ou 40 min (Armada). Plus de recréation générale toutes les 10 minutes, plus de limite de victoires par jour.
+- **Trop tard** : une flotte dont la cible a été coulée par un autre rentre au port (ou reste en mer en navigation libre). `/pve/targets` renvoie `sunk` (cibles coulées depuis moins de 15 min, et par qui) ; le client affiche « Trop tard : X a coulé ta cible avant toi ! ».
+- **Flotte trop forte** (`strong_fleet`) : si le plus gros navire de la flotte (sloop 1, brigantin 2, frégate 3, galion 4, vaisseau de guerre 5) dépasse le palier de 2 rangs ou plus, la victoire ne rapporte que 25 % du butin et de la chance de ticket. Exemple : une frégate sur le palier 1, un galion sur le palier 2. La pastille « Confirmer l'attaque » l'annonce (`reward_pct`).
+- Le « Navire perdu » du tutoriel reste propre à chaque joueur. Le boss du jour était déjà commun.
+- Les cibles vivent en mémoire : un redémarrage du serveur en recrée de nouvelles.

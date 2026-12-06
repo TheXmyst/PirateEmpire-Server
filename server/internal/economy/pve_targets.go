@@ -1,5 +1,11 @@
 package economy
 
+// Cibles PvE (06/12/2026, choix de Kevin) : les cibles sont COMMUNES à tous
+// les joueurs d'une même mer. Premier arrivé, premier servi : une cible
+// coulée disparaît pour tout le monde et réapparaît ailleurs dans sa zone
+// après respawn_minutes. Réglages dans configs/pve.json (sections tiers et
+// sea). Seul le « Navire perdu » du tutoriel reste propre à chaque joueur.
+
 import (
 	"fmt"
 	"math"
@@ -11,15 +17,6 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/gamedata"
 	"github.com/google/uuid"
 )
-
-// PveTargetCacheEntry represents a cached PVE target entry
-type PveTargetCacheEntry struct {
-	Targets   []PveTarget
-	ExpiresAt time.Time
-	PlayerID  uuid.UUID
-	IslandX   int
-	IslandY   int
-}
 
 // PveTarget represents a PVE target (NPC fleet) on the world map
 type PveTarget struct {
@@ -47,80 +44,306 @@ type PveTarget struct {
 	// Boss : le boss de l'événement quotidien (commun à tous, immobile, ne
 	// rend pas les coups). Voir internal/events.
 	Boss bool `json:"boss,omitempty"`
+
+	// Cibles partagées : point autour duquel la cible patrouille.
+	HomeX float64 `json:"-"`
+	HomeY float64 `json:"-"`
 }
 
 // BossTargetLookup : renvoie le boss de l'événement en cours s'il a cet id
-// (branché par le paquet events). Les cibles PvE classiques sont propres à
-// chaque joueur ; le boss, lui, est le même pour tout le monde.
+// (branché par le paquet events). Le boss est le même pour tout le monde.
 var BossTargetLookup func(id uuid.UUID) *PveTarget
 
+// IslandPos : position d'une île (pour garder les cibles à l'écart).
+type IslandPos struct{ X, Y float64 }
+
+// pendingRespawn : une cible coulée qui attend de réapparaître.
+type pendingRespawn struct {
+	Tier int
+	At   time.Time
+}
+
+// SunkInfo : qui a coulé une cible, et quand (pour prévenir les autres
+// flottes qui la chassaient).
+type SunkInfo struct {
+	By string
+	At time.Time
+}
+
+// seaPvePool : les cibles communes d'une mer.
+type seaPvePool struct {
+	SeaID      uuid.UUID
+	Targets    []PveTarget
+	Pending    []pendingRespawn
+	Islands    []IslandPos
+	IslandsAt  time.Time
+	Sunk       map[uuid.UUID]SunkInfo
+	rng        *rand.Rand
+	nextSerial int
+}
+
 var (
-	pveTargetCache = make(map[uuid.UUID]*PveTargetCacheEntry)
+	pvePools       = make(map[uuid.UUID]*seaPvePool) // par mer
+	playerSea      = make(map[uuid.UUID]uuid.UUID)   // joueur -> mer
+	tutorialWrecks = make(map[uuid.UUID]*PveTarget)  // joueur -> Navire perdu
 	pveCacheMutex  sync.RWMutex
-	cacheTTL       = 10 * time.Minute
 )
 
-// GetPveTargets returns 3 PVE targets for a player's island
-// Uses cache if available and not expired, otherwise generates new targets
-func GetPveTargets(playerID uuid.UUID, islandX, islandY int) []PveTarget {
-	pveCacheMutex.RLock()
-	entry, exists := pveTargetCache[playerID]
-	pveCacheMutex.RUnlock()
+// sunkMemory : durée pendant laquelle on se souvient qui a coulé une cible.
+const sunkMemory = 15 * time.Minute
 
-	// Check if cache is valid
-	if exists && time.Now().Before(entry.ExpiresAt) && entry.IslandX == islandX && entry.IslandY == islandY {
-		return entry.Targets
-	}
+// islandsRefresh : fréquence de mise à jour de la liste des îles d'une mer.
+const islandsRefresh = 2 * time.Minute
 
-	// Generate new targets
-	targets := generatePveTargets(playerID, islandX, islandY)
-
-	// Update cache
-	pveCacheMutex.Lock()
-	pveTargetCache[playerID] = &PveTargetCacheEntry{
-		Targets:   targets,
-		ExpiresAt: time.Now().Add(cacheTTL),
-		PlayerID:  playerID,
-		IslandX:   islandX,
-		IslandY:   islandY,
-	}
-	pveCacheMutex.Unlock()
-
-	return targets
-}
-
-// GetPveTargetByID returns a target by ID (Legacy or UUID)
-func GetPveTargetByID(playerID uuid.UUID, targetID string) *PveTarget {
+// SeaPoolNeedsIslands indique si la liste des îles de la mer doit être
+// (re)chargée par l'appelant (création du pool ou liste trop ancienne).
+func SeaPoolNeedsIslands(seaID uuid.UUID) bool {
 	pveCacheMutex.RLock()
 	defer pveCacheMutex.RUnlock()
+	p, ok := pvePools[seaID]
+	return !ok || time.Since(p.IslandsAt) > islandsRefresh
+}
 
-	entry, exists := pveTargetCache[playerID]
-	if !exists {
-		return nil
+// SeaTargetCount : nombre de cibles d'une mer selon son nombre d'îles.
+func SeaTargetCount(islands int) int {
+	sc := GetPveConfig().Sea
+	n := int(math.Ceil(float64(islands) * sc.TargetsPerIsland))
+	if n < sc.MinTargets {
+		n = sc.MinTargets
 	}
+	if n > sc.MaxTargets {
+		n = sc.MaxTargets
+	}
+	return n
+}
 
-	for i := range entry.Targets {
-		if entry.Targets[i].LegacyID == targetID || entry.Targets[i].ID.String() == targetID {
-			return &entry.Targets[i]
+// SeaTierCounts : répartition de n cibles entre les paliers (share de
+// chaque palier, au moins 1 par palier, le reste au palier 1).
+func SeaTierCounts(n int) []int {
+	tiers := GetPveConfig().Tiers
+	counts := make([]int, len(tiers))
+	used := 0
+	for i := len(tiers) - 1; i >= 1; i-- {
+		c := int(math.Round(float64(n) * tiers[i].Share))
+		if c < 1 {
+			c = 1
 		}
+		counts[i] = c
+		used += c
 	}
-
-	return nil
+	counts[0] = n - used
+	if counts[0] < 1 {
+		counts[0] = 1
+	}
+	return counts
 }
 
-// GetPveTargetByUUID returns a target by UUID from cache
-func GetPveTargetByUUID(playerID uuid.UUID, targetUUID uuid.UUID) *PveTarget {
+// GetSeaPveTargets renvoie les cibles PvE visibles par un joueur : celles de
+// sa mer (communes) + son Navire perdu s'il est encore au tutoriel.
+// islands : îles de la mer, à fournir quand SeaPoolNeedsIslands le demande
+// (sinon nil : la liste en mémoire est gardée).
+func GetSeaPveTargets(playerID, seaID uuid.UUID, islands []IslandPos) []PveTarget {
+	pveCacheMutex.Lock()
+	defer pveCacheMutex.Unlock()
+	playerSea[playerID] = seaID
+	p, ok := pvePools[seaID]
+	if !ok {
+		p = &seaPvePool{SeaID: seaID, Sunk: map[uuid.UUID]SunkInfo{},
+			rng: rand.New(rand.NewSource(time.Now().UnixNano()))}
+		pvePools[seaID] = p
+	}
+	if islands != nil {
+		p.Islands = islands
+		p.IslandsAt = time.Now()
+	}
+	p.fill(time.Now())
+
+	out := make([]PveTarget, 0, len(p.Targets)+1)
+	if w := tutorialWrecks[playerID]; w != nil {
+		out = append(out, *w)
+	}
+	out = append(out, p.Targets...)
+	return out
+}
+
+// RecentlySunk : cibles de la mer coulées il y a peu (id -> qui).
+func RecentlySunk(seaID uuid.UUID) map[uuid.UUID]SunkInfo {
 	pveCacheMutex.RLock()
 	defer pveCacheMutex.RUnlock()
-
-	entry, exists := pveTargetCache[playerID]
-	if exists {
-		for i := range entry.Targets {
-			if entry.Targets[i].ID == targetUUID {
-				return &entry.Targets[i]
+	out := map[uuid.UUID]SunkInfo{}
+	if p := pvePools[seaID]; p != nil {
+		for id, s := range p.Sunk {
+			if time.Since(s.At) < sunkMemory {
+				out[id] = s
 			}
 		}
 	}
+	return out
+}
+
+// SunkBy : qui a coulé cette cible récemment ("" si inconnue).
+func SunkBy(playerID, targetID uuid.UUID) string {
+	pveCacheMutex.RLock()
+	defer pveCacheMutex.RUnlock()
+	if p := pvePools[playerSea[playerID]]; p != nil {
+		if s, ok := p.Sunk[targetID]; ok && time.Since(s.At) < sunkMemory {
+			return s.By
+		}
+	}
+	return ""
+}
+
+// fill : complète la mer jusqu'au nombre de cibles voulu (au démarrage, ou
+// quand la mer grandit) et fait réapparaître les cibles dont le délai est
+// passé. Appelé verrou pris.
+func (p *seaPvePool) fill(now time.Time) {
+	// Réapparitions dues
+	kept := p.Pending[:0]
+	for _, r := range p.Pending {
+		if now.Before(r.At) {
+			kept = append(kept, r)
+			continue
+		}
+		p.spawn(r.Tier, now)
+	}
+	p.Pending = kept
+
+	// Complément : cibles vivantes + en attente, par palier
+	want := SeaTierCounts(SeaTargetCount(len(p.Islands)))
+	have := make([]int, len(want))
+	for _, t := range p.Targets {
+		if t.Tier >= 1 && t.Tier <= len(have) {
+			have[t.Tier-1]++
+		}
+	}
+	for _, r := range p.Pending {
+		if r.Tier >= 1 && r.Tier <= len(have) {
+			have[r.Tier-1]++
+		}
+	}
+	for i := range want {
+		for ; have[i] < want[i]; have[i]++ {
+			p.spawn(i+1, now)
+		}
+	}
+
+	// Oubli des vieilles cibles coulées
+	for id, s := range p.Sunk {
+		if now.Sub(s.At) > sunkMemory {
+			delete(p.Sunk, id)
+		}
+	}
+}
+
+// spawnPoint : un point dans la zone du palier, à l'écart des autres cibles
+// et des îles. Après plusieurs essais ratés, on relâche les écarts.
+func (p *seaPvePool) spawnPoint(tier int) (float64, float64) {
+	sc := GetPveConfig().Sea
+	zone := GetPveTier(tier).ZoneRadius
+	var bx, by, bestScore float64 = 0, 0, -1
+	for try := 0; try < 60; try++ {
+		var x, y float64
+		if zone > 0 {
+			a := p.rng.Float64() * 2 * math.Pi
+			r := zone * math.Sqrt(p.rng.Float64())
+			x, y = r*math.Cos(a), r*math.Sin(a)
+		} else {
+			x = (p.rng.Float64()*2 - 1) * sc.HalfSize
+			y = (p.rng.Float64()*2 - 1) * sc.HalfSize
+		}
+		// distance à la cible et à l'île les plus proches
+		score := math.Inf(1)
+		for _, t := range p.Targets {
+			if d := math.Hypot(t.HomeX-x, t.HomeY-y) / math.Max(sc.Spacing, 1); d < score {
+				score = d
+			}
+		}
+		for _, is := range p.Islands {
+			if d := math.Hypot(is.X-x, is.Y-y) / math.Max(sc.IslandClearance, 1); d < score {
+				score = d
+			}
+		}
+		if score >= 1 {
+			return x, y
+		}
+		if score > bestScore {
+			bestScore, bx, by = score, x, y
+		}
+	}
+	return bx, by
+}
+
+// spawn : crée une cible du palier dans sa zone. Appelé verrou pris.
+func (p *seaPvePool) spawn(tier int, now time.Time) {
+	tc := GetPveTier(tier)
+	x, y := p.spawnPoint(tier)
+
+	dummy := domain.Fleet{}
+	for _, st := range tc.Ships {
+		dummy.Ships = append(dummy.Ships, domain.Ship{Type: st})
+	}
+	captain := domain.Captain{
+		ID:         uuid.New(),
+		Name:       fmt.Sprintf("Capitaine %s", tc.Names[p.rng.Intn(len(tc.Names))]),
+		Level:      tc.CaptainLevelMin + p.rng.Intn(tc.CaptainLevelMax-tc.CaptainLevelMin+1),
+		TemplateID: "npc_captain",
+	}
+	skills := []string{"wind_favorable_speed_bonus", "wind_never_unfavorable", "nav_morale_decay_reduction"}
+	captain.SkillID = skills[p.rng.Intn(len(skills))]
+
+	p.nextSerial++
+	legacy := fmt.Sprintf("npc-%s-%d-%d", p.SeaID.String(), now.UnixNano(), p.nextSerial)
+	t := PveTarget{
+		LegacyID:     legacy,
+		ID:           uuid.NewSHA1(uuid.NameSpaceOID, []byte(legacy)),
+		X:            int(x),
+		Y:            int(y),
+		RealX:        x,
+		RealY:        y,
+		HomeX:        x,
+		HomeY:        y,
+		Speed:        ComputeTravelSpeed(&dummy, true),
+		Tier:         tier,
+		Name:         tc.Names[p.rng.Intn(len(tc.Names))],
+		Ships:        append([]string(nil), tc.Ships...),
+		Captain:      captain,
+		NextChangeAt: now,
+	}
+	t.TargetX, t.TargetY = p.patrolPoint(x, y)
+	p.Targets = append(p.Targets, t)
+}
+
+// patrolPoint : prochaine destination d'une cible, autour de son point.
+func (p *seaPvePool) patrolPoint(homeX, homeY float64) (float64, float64) {
+	sc := GetPveConfig().Sea
+	a := p.rng.Float64() * 2 * math.Pi
+	r := sc.PatrolRadius * math.Sqrt(p.rng.Float64())
+	x := math.Max(-sc.HalfSize, math.Min(sc.HalfSize, homeX+r*math.Cos(a)))
+	y := math.Max(-sc.HalfSize, math.Min(sc.HalfSize, homeY+r*math.Sin(a)))
+	return x, y
+}
+
+// GetPveTargetByUUID : une cible visible par ce joueur (sa mer, son Navire
+// perdu, ou le boss du jour), en copie. nil si elle n'existe plus.
+func GetPveTargetByUUID(playerID uuid.UUID, targetUUID uuid.UUID) *PveTarget {
+	pveCacheMutex.RLock()
+	if w := tutorialWrecks[playerID]; w != nil && w.ID == targetUUID {
+		c := *w
+		pveCacheMutex.RUnlock()
+		return &c
+	}
+	if seaID, ok := playerSea[playerID]; ok {
+		if p := pvePools[seaID]; p != nil {
+			for i := range p.Targets {
+				if p.Targets[i].ID == targetUUID {
+					c := p.Targets[i] // copie : la liste bouge sous le verrou
+					pveCacheMutex.RUnlock()
+					return &c
+				}
+			}
+		}
+	}
+	pveCacheMutex.RUnlock()
 
 	if BossTargetLookup != nil {
 		return BossTargetLookup(targetUUID)
@@ -128,93 +351,37 @@ func GetPveTargetByUUID(playerID uuid.UUID, targetUUID uuid.UUID) *PveTarget {
 	return nil
 }
 
-// ConsumePveTarget removes a target from cache (when engaged)
+// ConsumePveTarget : la cible a été coulée par ce joueur. Elle disparaît
+// pour toute la mer et réapparaîtra après respawn_minutes.
 func ConsumePveTarget(playerID uuid.UUID, targetID string) {
+	ConsumePveTargetBy(playerID, targetID, "")
+}
+
+// ConsumePveTargetBy : comme ConsumePveTarget, en retenant le nom du joueur
+// (affiché aux autres flottes qui chassaient la même cible).
+func ConsumePveTargetBy(playerID uuid.UUID, targetID string, byName string) {
 	pveCacheMutex.Lock()
 	defer pveCacheMutex.Unlock()
 
-	entry, exists := pveTargetCache[playerID]
-	if !exists {
+	if w := tutorialWrecks[playerID]; w != nil && (w.ID.String() == targetID || w.LegacyID == targetID) {
+		delete(tutorialWrecks, playerID)
 		return
 	}
-
-	// Remove the target from the list
-	newTargets := make([]PveTarget, 0, len(entry.Targets))
-	for _, t := range entry.Targets {
-		if t.LegacyID != targetID && t.ID.String() != targetID {
-			newTargets = append(newTargets, t)
+	p := pvePools[playerSea[playerID]]
+	if p == nil {
+		return
+	}
+	now := time.Now()
+	for i, t := range p.Targets {
+		if t.ID.String() != targetID && t.LegacyID != targetID {
+			continue
 		}
+		p.Targets = append(p.Targets[:i], p.Targets[i+1:]...)
+		delay := time.Duration(GetPveTier(t.Tier).RespawnMinutes * float64(time.Minute))
+		p.Pending = append(p.Pending, pendingRespawn{Tier: t.Tier, At: now.Add(delay)})
+		p.Sunk[t.ID] = SunkInfo{By: byName, At: now}
+		return
 	}
-
-	entry.Targets = newTargets
-	// Cache expires immediately if all targets consumed, or keep remaining ones
-	if len(newTargets) == 0 {
-		delete(pveTargetCache, playerID)
-	}
-}
-
-// generatePveTargets generates targets around the player's island with initial movement vectors
-// (TargetsPerTier cibles par palier, paliers et compositions dans configs/pve.json).
-func generatePveTargets(playerID uuid.UUID, islandX, islandY int) []PveTarget {
-	cfg := GetPveConfig()
-	targets := make([]PveTarget, 0, cfg.TargetsPerTier*len(cfg.Tiers))
-	rng := rand.New(rand.NewSource(time.Now().UnixNano() + int64(playerID[0])))
-
-	count := 0
-	for tier := 1; tier <= len(cfg.Tiers); tier++ {
-		tc := cfg.Tiers[tier-1]
-		for j := 0; j < cfg.TargetsPerTier; j++ {
-			// Random position 200-500 from island
-			angle := rng.Float64() * 2.0 * math.Pi
-			radius := 200.0 + rng.Float64()*300.0
-			x := math.Max(-1000, math.Min(1000, float64(islandX)+radius*math.Cos(angle)))
-			y := math.Max(-1000, math.Min(1000, float64(islandY)+radius*math.Sin(angle)))
-
-			// 1. Random initial destination
-			tx := -1000.0 + rng.Float64()*2000.0
-			ty := -1000.0 + rng.Float64()*2000.0
-
-			// 2. Vitesse : celle de la composition du palier (x1 pour les PNJ)
-			dummyFleet := domain.Fleet{}
-			for _, st := range tc.Ships {
-				dummyFleet.Ships = append(dummyFleet.Ships, domain.Ship{Type: st})
-			}
-			baseSpeed := ComputeTravelSpeed(&dummyFleet, true)
-
-			// 3. Capitaine représentatif du palier
-			captain := domain.Captain{
-				ID:         uuid.New(),
-				Name:       fmt.Sprintf("Capitaine %s", tc.Names[rng.Intn(len(tc.Names))]),
-				Level:      tc.CaptainLevelMin + rng.Intn(tc.CaptainLevelMax-tc.CaptainLevelMin+1),
-				TemplateID: "npc_captain",
-			}
-			skills := []string{"wind_favorable_speed_bonus", "wind_never_unfavorable", "nav_morale_decay_reduction"}
-			captain.SkillID = skills[rng.Intn(len(skills))]
-
-			// Deterministic UUID for the target
-			targetUUID := uuid.NewSHA1(uuid.NameSpaceOID, []byte(fmt.Sprintf("npc-%s-%d", playerID.String(), count)))
-
-			targets = append(targets, PveTarget{
-				LegacyID:     fmt.Sprintf("npc-%s-%d", playerID.String(), count),
-				ID:           targetUUID, // UUID for DB referencing
-				X:            int(x),
-				Y:            int(y),
-				RealX:        x,
-				RealY:        y,
-				TargetX:      tx,
-				TargetY:      ty,
-				Speed:        baseSpeed,
-				Tier:         tier,
-				Name:         tc.Names[rng.Intn(len(tc.Names))],
-				Ships:        append([]string(nil), tc.Ships...),
-				Captain:      captain,
-				NextChangeAt: time.Now().Add(time.Duration(30+rng.Intn(60)) * time.Second),
-			})
-			count++
-		}
-	}
-
-	return targets
 }
 
 // TutorialWreckName : nom affiché de la cible du tutoriel.
@@ -223,37 +390,30 @@ const TutorialWreckName = "Navire perdu"
 // TutorialWreckHull : coque du Navire perdu (part de la santé max).
 const TutorialWreckHull = 0.3
 
-// EnsureTutorialWreck transforme une cible de tier 1 du joueur en « Navire
-// perdu » : immobile, tout près de son île, sans équipage. À appeler après
-// GetPveTargets tant que le joueur n'a pas fini le tutoriel.
-func EnsureTutorialWreck(playerID uuid.UUID) {
+// EnsureTutorialWreck : crée le « Navire perdu » du joueur (immobile, tout
+// près de son île, sans équipage, visible par lui seul) s'il n'existe pas.
+// À appeler tant que le joueur n'a pas fini le tutoriel.
+func EnsureTutorialWreck(playerID uuid.UUID, islandX, islandY int) {
 	pveCacheMutex.Lock()
 	defer pveCacheMutex.Unlock()
-	entry, ok := pveTargetCache[playerID]
-	if !ok {
+	if tutorialWrecks[playerID] != nil {
 		return
 	}
-	for _, t := range entry.Targets {
-		if t.Wreck {
-			return
-		}
-	}
-	for i := range entry.Targets {
-		t := &entry.Targets[i]
-		if t.Tier != 1 {
-			continue
-		}
-		t.Wreck = true
-		t.Name = TutorialWreckName
-		t.RealX, t.RealY = float64(entry.IslandX)+140, float64(entry.IslandY)+60
-		t.X, t.Y = int(t.RealX), int(t.RealY)
-		t.TargetX, t.TargetY = t.RealX, t.RealY
-		t.Speed = 0
-		t.NextChangeAt = time.Time{}
-		t.Captain.Name = "Capitaine sans équipage"
-		t.Captain.Level = 1
-		t.Captain.SkillID = ""
-		return
+	tc := GetPveTier(1)
+	x, y := float64(islandX)+140, float64(islandY)+60
+	legacy := fmt.Sprintf("wreck-%s", playerID.String())
+	tutorialWrecks[playerID] = &PveTarget{
+		LegacyID: legacy,
+		ID:       uuid.NewSHA1(uuid.NameSpaceOID, []byte(legacy)),
+		X:        int(x), Y: int(y),
+		RealX: x, RealY: y, TargetX: x, TargetY: y, HomeX: x, HomeY: y,
+		Tier:  1,
+		Name:  TutorialWreckName,
+		Ships: append([]string(nil), tc.Ships...),
+		Captain: domain.Captain{
+			ID: uuid.New(), Name: "Capitaine sans équipage", Level: 1, TemplateID: "npc_captain",
+		},
+		Wreck: true,
 	}
 }
 
@@ -319,87 +479,57 @@ func GenerateNpcFleet(tier int, targetID string) domain.Fleet {
 	return fleet
 }
 
-// UpdatePveTargetSimulation updates PVE target positions (Random Walk)
-// It iterates through the global cache and moves all active targets, applying speed modifiers.
+// UpdatePveTargetSimulation : fait patrouiller les cibles de chaque mer
+// autour de leur point et gère les réapparitions.
 func UpdatePveTargetSimulation(delta float64, islands []domain.Island) {
 	pveCacheMutex.Lock()
 	defer pveCacheMutex.Unlock()
 
 	now := time.Now()
+	for _, p := range pvePools {
+		p.fill(now)
+		for i := range p.Targets {
+			t := &p.Targets[i]
 
-	for playerID, entry := range pveTargetCache {
-		// Skip expired entries
-		if now.After(entry.ExpiresAt) {
-			continue
-		}
-
-		// NPCs do NOT benefit from player technologies.
-		techMultiplier := 1.0
-
-		for i := range entry.Targets {
-			t := &entry.Targets[i]
-			if t.Wreck {
-				continue // le Navire perdu du tuto attend sans bouger
-			}
-
-			// Direction vector
 			dx := t.TargetX - t.RealX
 			dy := t.TargetY - t.RealY
 			dist := math.Sqrt(dx*dx + dy*dy)
 
-			// 1. Destination Update (Random Walk)
-			reached := dist < 5.0
-			timeout := !t.NextChangeAt.IsZero() && now.After(t.NextChangeAt)
-
-			if reached || timeout {
-				seed := int64(playerID[0]) + int64(i)*1337
-				rng := rand.New(rand.NewSource(now.UnixNano()/(1000*1000*100) + seed))
-
-				t.TargetX = -1000.0 + rng.Float64()*2000.0
-				t.TargetY = -1000.0 + rng.Float64()*2000.0
-				t.NextChangeAt = now.Add(time.Duration(30+rng.Intn(90)) * time.Second)
-
-				// Recalculate vector
+			// 1. Nouvelle destination (patrouille autour du point)
+			if dist < 5.0 || (!t.NextChangeAt.IsZero() && now.After(t.NextChangeAt)) {
+				t.TargetX, t.TargetY = p.patrolPoint(t.HomeX, t.HomeY)
+				t.NextChangeAt = now.Add(time.Duration(30+p.rng.Intn(90)) * time.Second)
 				dx = t.TargetX - t.RealX
 				dy = t.TargetY - t.RealY
 				dist = math.Sqrt(dx*dx + dy*dy)
 			}
-
-			if dist > 0 {
-				// 2. Calculate Wind Multiplier
-				angleRad := math.Atan2(dy, dx)
-				angleDeg := angleRad * (180 / math.Pi)
-				if angleDeg < 0 {
-					angleDeg += 360
-				}
-
-				windMultiplier := 1.0
-				if GlobalWeather != nil {
-					windMultiplier = GlobalWeather.GetWindFactor(angleDeg)
-				}
-
-				// 3. Captain (vent + vitesse)
-				capEff := ComputeCaptainEffects(&t.Captain)
-				windMultiplier = ApplyWindWithCaptain(capEff, windMultiplier)
-				captainMultiplier := CaptainSpeedMultiplier(capEff, DefaultFleetMorale, false)
-
-				// 4. Combine all modifiers: base * tech * captain * wind
-				effectiveSpeed := t.Speed * techMultiplier * captainMultiplier * windMultiplier
-
-				// 5. Execute Move
-				move := effectiveSpeed * delta
-				if move > dist {
-					move = dist
-				}
-
-				ratio := move / dist
-				t.RealX += dx * ratio
-				t.RealY += dy * ratio
-
-				// Sync legacy fields
-				t.X = int(t.RealX)
-				t.Y = int(t.RealY)
+			if dist <= 0 {
+				continue
 			}
+
+			// 2. Vent + capitaine (les PNJ n'ont pas de technos)
+			angleDeg := math.Atan2(dy, dx) * (180 / math.Pi)
+			if angleDeg < 0 {
+				angleDeg += 360
+			}
+			windMultiplier := 1.0
+			if GlobalWeather != nil {
+				windMultiplier = GlobalWeather.GetWindFactor(angleDeg)
+			}
+			capEff := ComputeCaptainEffects(&t.Captain)
+			windMultiplier = ApplyWindWithCaptain(capEff, windMultiplier)
+			captainMultiplier := CaptainSpeedMultiplier(capEff, DefaultFleetMorale, false)
+
+			// 3. Déplacement
+			move := t.Speed * captainMultiplier * windMultiplier * delta
+			if move > dist {
+				move = dist
+			}
+			ratio := move / dist
+			t.RealX += dx * ratio
+			t.RealY += dy * ratio
+			t.X = int(t.RealX)
+			t.Y = int(t.RealY)
 		}
 	}
 }

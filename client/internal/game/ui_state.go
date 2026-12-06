@@ -217,6 +217,7 @@ type UIState struct {
 	InterceptTargetName      string // Target fleet name
 	InterceptAttackerName    string // Attacker fleet name
 
+	PveChases          map[string]string    // flotte -> cible PvE poursuivie (cibles partagées)
 	PveTargetsMutex    sync.RWMutex         // Protects PveTargets map/slice
 	PveTargets         []domain.PveTarget   // Cached PVE targets
 	PveTargetsBusy     bool                 // Loading targets

@@ -30,6 +30,7 @@ type PveOdds struct {
 	SinkMinPct    int                             `json:"sink_min_pct"`    // défaite serrée
 	SinkMaxPct    int                             `json:"sink_max_pct"`    // raclée
 	MilitiaAtRisk int                             `json:"militia_at_risk"` // matelots perdus en cas de défaite
+	RewardPct     int                             `json:"reward_pct"`      // part du butin touchée (25 si flotte trop forte)
 }
 
 // PveOddsRating : la pastille pour un pourcentage de victoires.
@@ -56,6 +57,13 @@ func EstimatePveOdds(fleet *domain.Fleet, captain *domain.Captain, target *PveTa
 		SinkMinPct: int(rules.SinkChance(0)*100 + 0.5),
 		SinkMaxPct: int(rules.SinkChance(1)*100 + 0.5),
 	}
+	factor := 1.0
+	if !target.Wreck {
+		factor = PveRewardFactor(fleet, target.Tier)
+	}
+	ScaleLoot(out.Loot, factor)
+	out.TicketPct = int(tc.TicketChance*factor*100 + 0.5)
+	out.RewardPct = int(factor*100 + 0.5)
 	for _, s := range fleet.Ships {
 		out.MilitiaAtRisk += s.MilitiaWarriors + s.MilitiaArchers + s.MilitiaGunners
 	}

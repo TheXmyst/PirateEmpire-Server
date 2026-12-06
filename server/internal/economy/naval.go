@@ -9,9 +9,9 @@ import (
 )
 
 type ShipConfig struct {
-	Name                  string                          `json:"name"`
-	MaxHealth             float64                         `json:"max_health"`
-	CargoCapacity         float64                         `json:"cargo_capacity"`
+	Name          string  `json:"name"`
+	MaxHealth     float64 `json:"max_health"`
+	CargoCapacity float64 `json:"cargo_capacity"`
 	// HarvestPower : force de récolte du navire sur un spot (s'additionne dans la flotte).
 	HarvestPower          float64                         `json:"harvest_power"`
 	BaseSpeed             float64                         `json:"base_speed"`

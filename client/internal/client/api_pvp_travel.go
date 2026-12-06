@@ -84,6 +84,7 @@ type PveOdds struct {
 	Ships         []string           `json:"ships"`
 	Loot          map[string]float64 `json:"loot"`
 	TicketPct     int                `json:"ticket_pct"`
+	RewardPct     int                `json:"reward_pct"`
 	SinkMinPct    int                `json:"sink_min_pct"`
 	SinkMaxPct    int                `json:"sink_max_pct"`
 	MilitiaAtRisk int                `json:"militia_at_risk"`

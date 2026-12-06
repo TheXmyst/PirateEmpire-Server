@@ -1,55 +1,125 @@
 {
-    "_doc": "Réglages du PvE (rééquilibrage du 02/12/2026). Palier 1 = premier élément de tiers. Relancer le serveur après modification. Voir docs/pve.md.",
-    "targets_per_tier": 3,
+    "_doc": "Réglages du PvE. Palier 1 = premier élément de tiers. Cibles PARTAGÉES par tous les joueurs d'une mer (06/12/2026) : section sea (nombre de cibles, écarts, patrouille), et par palier share (part des cibles), zone_radius (distance max au centre de la mer, 0 = toute la mer), respawn_minutes. strong_fleet : une flotte dont le plus gros navire dépasse le palier de tier_gap rangs (sloop 1 ... vaisseau de guerre 5) ne touche que reward_factor du butin. Relancer le serveur après modification. Voir docs/pve.md.",
     "tiers": [
         {
             "label": "Épaves",
-            "names": ["Corsaires égarés", "Pirates solitaires", "Épaves errantes"],
-            "ships": ["sloop"],
+            "names": [
+                "Corsaires égarés",
+                "Pirates solitaires",
+                "Épaves errantes"
+            ],
+            "ships": [
+                "sloop"
+            ],
             "morale": 40,
             "hull_factor": 0.8,
             "captain_level_min": 1,
             "captain_level_max": 10,
-            "loot": {"gold": 1000, "wood": 500},
-            "ticket_chance": 0.05
+            "loot": {
+                "gold": 1000,
+                "wood": 500
+            },
+            "ticket_chance": 0.05,
+            "share": 0.4,
+            "zone_radius": 0,
+            "respawn_minutes": 5
         },
         {
             "label": "Chasseurs",
-            "names": ["Chasseurs de primes", "Corsaires aguerris", "Raiders expérimentés"],
-            "ships": ["brigantine", "brigantine"],
+            "names": [
+                "Chasseurs de primes",
+                "Corsaires aguerris",
+                "Raiders expérimentés"
+            ],
+            "ships": [
+                "brigantine",
+                "brigantine"
+            ],
             "morale": 55,
             "hull_factor": 1.0,
             "captain_level_min": 21,
             "captain_level_max": 30,
-            "loot": {"gold": 1500, "wood": 1200, "stone": 900, "rum": 900},
-            "ticket_chance": 0.20
+            "loot": {
+                "gold": 1500,
+                "wood": 1200,
+                "stone": 900,
+                "rum": 900
+            },
+            "ticket_chance": 0.2,
+            "share": 0.3,
+            "zone_radius": 0,
+            "respawn_minutes": 10
         },
         {
             "label": "Flibustiers",
-            "names": ["Escadre fantôme", "Frères de la côte", "Légion noire"],
-            "ships": ["frigate", "frigate"],
+            "names": [
+                "Escadre fantôme",
+                "Frères de la côte",
+                "Légion noire"
+            ],
+            "ships": [
+                "frigate",
+                "frigate"
+            ],
             "morale": 70,
             "hull_factor": 1.0,
             "captain_level_min": 41,
             "captain_level_max": 50,
-            "loot": {"gold": 2250, "wood": 1800, "stone": 1350, "rum": 1350},
-            "ticket_chance": 0.30
+            "loot": {
+                "gold": 2250,
+                "wood": 1800,
+                "stone": 1350,
+                "rum": 1350
+            },
+            "ticket_chance": 0.3,
+            "share": 0.2,
+            "zone_radius": 550,
+            "respawn_minutes": 20
         },
         {
             "label": "Armada",
-            "names": ["Armada redoutable", "Flotte du Kraken", "Escadre royale déchue"],
-            "ships": ["galleon", "frigate", "frigate"],
+            "names": [
+                "Armada redoutable",
+                "Flotte du Kraken",
+                "Escadre royale déchue"
+            ],
+            "ships": [
+                "galleon",
+                "frigate",
+                "frigate"
+            ],
             "morale": 70,
             "hull_factor": 1.0,
             "captain_level_min": 61,
             "captain_level_max": 70,
-            "loot": {"gold": 6000, "wood": 6000, "stone": 4000, "rum": 4000},
-            "ticket_chance": 0.40
+            "loot": {
+                "gold": 6000,
+                "wood": 6000,
+                "stone": 4000,
+                "rum": 4000
+            },
+            "ticket_chance": 0.4,
+            "share": 0.1,
+            "zone_radius": 400,
+            "respawn_minutes": 40
         }
     ],
     "losses": {
-        "defeat_sink_base": 0.10,
-        "defeat_sink_intensity": 0.40,
+        "defeat_sink_base": 0.1,
+        "defeat_sink_intensity": 0.4,
         "sink_on_victory": false
+    },
+    "sea": {
+        "targets_per_island": 0.5,
+        "min_targets": 12,
+        "max_targets": 30,
+        "half_size": 760,
+        "spacing": 200,
+        "island_clearance": 90,
+        "patrol_radius": 250
+    },
+    "strong_fleet": {
+        "tier_gap": 2,
+        "reward_factor": 0.25
     }
 }
