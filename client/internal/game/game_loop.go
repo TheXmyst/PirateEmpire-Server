@@ -333,7 +333,7 @@ func (g *Game) handleBuildingClick() {
 	}
 	if b.Type == "Infirmary" {
 		if b.Level >= 1 {
-			g.ui.ShowInfirmaryUI = true
+			g.openInfirmaryUI()
 			return
 		}
 	}

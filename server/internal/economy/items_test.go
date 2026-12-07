@@ -46,6 +46,8 @@ func TestSpeedupAllowed(t *testing.T) {
 	build, _ := GetItemDef("speed_build_5min")
 	research, _ := GetItemDef("speed_research_5min")
 	crate, _ := GetItemDef("crate_wood_1k")
+	ship, _ := GetItemDef("speed_ship_10min")
+	heal, _ := GetItemDef("speed_heal_30min")
 	cases := []struct {
 		d     ItemDef
 		timer string
@@ -57,6 +59,12 @@ func TestSpeedupAllowed(t *testing.T) {
 		{research, TimerResearch, true},
 		{research, TimerMilitia, false},
 		{crate, TimerBuilding, false},
+		{any, TimerHeal, true},
+		{ship, TimerShip, true},
+		{ship, TimerBuilding, false},
+		{heal, TimerHeal, true},
+		{heal, TimerShip, false},
+		{build, TimerHeal, false},
 	}
 	for _, c := range cases {
 		if got := SpeedupAllowed(c.d, c.timer); got != c.want {
@@ -67,9 +75,10 @@ func TestSpeedupAllowed(t *testing.T) {
 
 func TestSpeedupGrantsFor(t *testing.T) {
 	loadItemsTestConfig(t)
-	// 9 h 12 min en construction : 1 x 8 h + 1 x 1 h + 2 x 5 min (+ 2 min arrondies à rien)
+	// 9 h 12 min en construction : 1 x 5 h + 2 x 2 h + 1 x 10 min (+ 2 min
+	// arrondies à rien). Le 8 h (retiré) n'est plus distribué.
 	gs := SpeedupGrantsFor(9*3600+12*60, SpeedupScopeBuilding)
-	want := map[string]float64{"speed_build_8h": 1, "speed_build_1h": 1, "speed_build_5min": 2}
+	want := map[string]float64{"speed_build_5h": 1, "speed_build_2h": 2, "speed_build_10min": 1}
 	if len(gs) != len(want) {
 		t.Fatalf("obtenu %+v", gs)
 	}

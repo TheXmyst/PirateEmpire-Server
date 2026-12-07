@@ -49,6 +49,8 @@ const (
 	SpeedupScopeAny      = "any"
 	SpeedupScopeBuilding = "building"
 	SpeedupScopeResearch = "research"
+	SpeedupScopeShip     = "ship" // navires en construction au Chantier naval
+	SpeedupScopeHeal     = "heal" // capitaines blessés (Infirmerie)
 )
 
 // Chronos qu'on peut accélérer.
@@ -57,6 +59,7 @@ const (
 	TimerResearch = "research"
 	TimerShip     = "ship"
 	TimerMilitia  = "militia"
+	TimerHeal     = "heal" // blessure d'un capitaine (id = capitaine)
 )
 
 // ItemDef : un objet du catalogue.
@@ -69,6 +72,9 @@ type ItemDef struct {
 	Speedup     *struct {
 		Seconds int    `json:"seconds"`
 		Scope   string `json:"scope"`
+		// Retired : l'objet marche toujours mais n'est plus distribué
+		// (récompenses calculées des quêtes).
+		Retired bool `json:"retired,omitempty"`
 	} `json:"speedup,omitempty"`
 	Resource *struct {
 		Resource string  `json:"resource"`
@@ -157,7 +163,7 @@ func LoadItemsConfigData(data []byte) error {
 				return fmt.Errorf("item %q: speedup without seconds", it.ID)
 			}
 			switch it.Speedup.Scope {
-			case SpeedupScopeAny, SpeedupScopeBuilding, SpeedupScopeResearch:
+			case SpeedupScopeAny, SpeedupScopeBuilding, SpeedupScopeResearch, SpeedupScopeShip, SpeedupScopeHeal:
 			default:
 				return fmt.Errorf("item %q: unknown speedup scope %q", it.ID, it.Speedup.Scope)
 			}
@@ -286,6 +292,10 @@ func SpeedupAllowed(d ItemDef, timer string) bool {
 		return timer == TimerBuilding
 	case SpeedupScopeResearch:
 		return timer == TimerResearch
+	case SpeedupScopeShip:
+		return timer == TimerShip
+	case SpeedupScopeHeal:
+		return timer == TimerHeal
 	}
 	return false
 }
@@ -344,13 +354,14 @@ func MergeGrants(gs []Grant) []Grant {
 }
 
 // SpeedupGrantsFor découpe une durée (secondes) en accélérateurs d'une portée
-// donnée (« building », « research » ou « any »), du plus gros au plus petit.
+// donnée (« building », « research », « ship », « heal » ou « any »), du plus
+// gros au plus petit. Les objets retirés (retired) ne sont pas utilisés.
 // Le reste sous la plus petite valeur est arrondi à l'objet le plus proche.
 func SpeedupGrantsFor(seconds float64, scope string) []Grant {
 	itemsMu.RLock()
 	var pool []ItemDef
 	for _, d := range itemDefs {
-		if d.Category == ItemCategorySpeedup && d.Speedup.Scope == scope {
+		if d.Category == ItemCategorySpeedup && d.Speedup.Scope == scope && !d.Speedup.Retired {
 			pool = append(pool, d)
 		}
 	}

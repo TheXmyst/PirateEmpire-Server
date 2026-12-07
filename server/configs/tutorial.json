@@ -84,7 +84,7 @@
       "text": "Il faut des marins à bord. La Milice demande l'Hôtel de Ville 4 et l'Académie 2 : construis-la, recrute, puis place des matelots sur ton Sloop (menu Flotte).",
       "targets": ["militia.recruit", "fleet.crew", "island.Milice", "dock.fleet"],
       "objective": {"type": "ship_crewed", "count": 1},
-      "reward": {"items": [{"item": "speed_15min", "qty": 1}]}
+      "reward": {"items": [{"item": "speed_ship_30min", "qty": 1}]}
     },
     {
       "id": "speedup", "phase": 2,

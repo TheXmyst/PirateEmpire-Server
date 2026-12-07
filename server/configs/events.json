@@ -32,7 +32,7 @@
                     {"item": "crate_stone_1k", "qty": 1},
                     {"item": "crate_gold_1k", "qty": 1},
                     {"item": "crate_rum_500", "qty": 1},
-                    {"item": "speed_15min", "qty": 1}
+                    {"item": "speed_heal_30min", "qty": 1}
                 ]
             },
             {
@@ -45,7 +45,8 @@
                     {"item": "crate_gold_1k", "qty": 2},
                     {"item": "crate_gold_500", "qty": 1},
                     {"item": "crate_rum_500", "qty": 2},
-                    {"item": "speed_15min", "qty": 2}
+                    {"item": "speed_15min", "qty": 1},
+                    {"item": "speed_heal_30min", "qty": 1}
                 ]
             },
             {
@@ -58,7 +59,8 @@
                     {"item": "crate_gold_1k", "qty": 3},
                     {"item": "crate_gold_500", "qty": 1},
                     {"item": "crate_rum_500", "qty": 3},
-                    {"item": "speed_15min", "qty": 3}
+                    {"item": "speed_15min", "qty": 1},
+                    {"item": "speed_heal_1h", "qty": 1}
                 ]
             },
             {
@@ -69,7 +71,8 @@
                     {"item": "crate_stone_5k", "qty": 1},
                     {"item": "crate_gold_5k", "qty": 1},
                     {"item": "crate_rum_2500", "qty": 1},
-                    {"item": "speed_1h", "qty": 1}
+                    {"item": "speed_1h", "qty": 1},
+                    {"item": "speed_heal_2h", "qty": 1}
                 ]
             }
         ]

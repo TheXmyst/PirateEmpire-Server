@@ -23,7 +23,11 @@
             "grants": [
                 {
                     "item": "speed_15min",
-                    "qty": 2
+                    "qty": 1
+                },
+                {
+                    "item": "speed_research_1h",
+                    "qty": 1
                 }
             ]
         },
@@ -44,7 +48,7 @@
                     "qty": 1
                 },
                 {
-                    "item": "speed_1h",
+                    "item": "speed_ship_1h",
                     "qty": 1
                 }
             ]

@@ -106,6 +106,14 @@ func (g *Game) dashboardJobs() (panel hudRect, jobs []timerJob) {
 		jobs = append(jobs, timerJob{label: fmt.Sprintf("Recrutement (%d)", total), remaining: rem,
 			progress: progressOf(*island.MilitiaRecruitDoneAt, 300, rem), kind: "militia"})
 	}
+	for _, c := range g.captains {
+		if c.InjuredUntil != nil && c.InjuredUntil.After(now) {
+			rem := c.InjuredUntil.Sub(now)
+			// Pas de début de blessure côté client : barre estimée.
+			jobs = append(jobs, timerJob{label: "Soin : " + c.Name, remaining: rem,
+				progress: progressOf(*c.InjuredUntil, 0, rem), kind: "heal", id: c.ID.String()})
+		}
+	}
 	if len(jobs) == 0 {
 		return
 	}
