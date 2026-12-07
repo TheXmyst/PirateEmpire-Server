@@ -12,6 +12,7 @@ import (
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/activity"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/api/dto"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/counters"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/mail"
@@ -421,6 +422,7 @@ func Attack(db *gorm.DB, playerID uuid.UUID, playerName string, fleet *domain.Fl
 	if err != nil {
 		return nil, nil, err
 	}
+	counters.Add(db, playerID, economy.DailyCounterBossAttacks, 1)
 	mu.Lock()
 	if current != nil && current.ID == c.ID {
 		current.HP = hp

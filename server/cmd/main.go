@@ -110,6 +110,9 @@ func main() {
 	if err := economy.LoadShopConfig("configs/shop.json"); err != nil {
 		panic(err)
 	}
+	if err := economy.LoadDailyQuestConfig("configs/daily_quests.json"); err != nil {
+		panic(err)
+	}
 	if err := economy.LoadDailyRewardsConfig("configs/daily_rewards.json"); err != nil {
 		panic(err)
 	}
@@ -235,12 +238,12 @@ func main() {
 		protected.POST("/mail/delete", api.DeleteMail)
 		protected.POST("/mail/send", api.SendMail)
 
-		protected.POST("/build", api.Build)
-		protected.POST("/upgrade", api.Upgrade)
-		protected.POST("/research/start", api.StartResearch)
+		protected.POST("/build", api.Build, api.CountsForQuests(economy.DailyCounterBuildsStarted))
+		protected.POST("/upgrade", api.Upgrade, api.CountsForQuests(economy.DailyCounterBuildsStarted))
+		protected.POST("/research/start", api.StartResearch, api.CountsForQuests(economy.DailyCounterResearchStarted))
 		protected.POST("/reset", api.ResetProgress)
 
-		protected.POST("/build-ship", api.StartShipConstruction)
+		protected.POST("/build-ship", api.StartShipConstruction, api.CountsForQuests(economy.DailyCounterShipsStarted))
 		protected.POST("/fleets/create", api.CreateFleet)
 		protected.POST("/fleets/add-ship", api.AddShipToFleet)
 		protected.GET("/fleets", api.GetFleets)
@@ -253,7 +256,7 @@ func main() {
 		protected.POST("/captains/assign", api.AssignCaptain)
 		protected.POST("/captains/unassign", api.UnassignCaptain)
 		protected.POST("/captains/upgrade-stars", api.UpgradeCaptainStars)
-		protected.POST("/captains/equip", api.EquipCaptain)
+		protected.POST("/captains/equip", api.EquipCaptain, api.CountsForQuests(economy.DailyCounterEquips))
 		protected.POST("/captains/unequip", api.UnequipCaptain)
 		// Forge : fusion d'équipement (07/12/2026)
 		protected.GET("/forge", api.GetForge)
@@ -316,6 +319,8 @@ func main() {
 
 		// Quêtes de progression
 		protected.GET("/quests", api.GetQuests)
+		protected.GET("/daily-quests", api.GetDailyQuests)
+		protected.POST("/daily-quests/claim", api.ClaimDailyQuest)
 		protected.POST("/quests/claim", api.ClaimQuest)
 
 		// Sac (inventaire), objets et accélérateurs

@@ -22,7 +22,7 @@ type QuestReward struct {
 // Quest : une quête proposée au joueur.
 type Quest struct {
 	ID          string      `json:"id"`
-	Family      string      `json:"family"` // story, building, challenge
+	Family      string      `json:"family"` // story, building, challenge, daily, weekly
 	Phase       int         `json:"phase"`
 	Title       string      `json:"title"`
 	Description string      `json:"description"`
@@ -33,6 +33,10 @@ type Quest struct {
 	Locked      bool        `json:"locked"`
 	Hint        string      `json:"hint"`
 	Reward      QuestReward `json:"reward"`
+	// Quêtes du jour et de la semaine :
+	Claimed bool `json:"claimed"` // récompense de la semaine déjà prise
+	Points  int  `json:"points"`  // points d'activité d'une quête du jour
+	PassXP  int  `json:"pass_xp"` // expérience de pass d'une quête de la semaine
 }
 
 // QuestFamilySummary : quêtes réclamées / total d'une famille.

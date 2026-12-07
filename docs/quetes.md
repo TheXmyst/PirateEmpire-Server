@@ -70,3 +70,24 @@ pourraient la réclamer une deuxième fois.
   `player_quest_claims` (une seule fois par joueur).
 - Si la récompense ne tient pas dans l'entrepôt, le serveur refuse au lieu de la perdre.
 - Les joueurs déjà avancés peuvent réclamer les quêtes qu'ils ont déjà remplies.
+
+## Quêtes du jour et de la semaine (07/12/2026)
+
+Onglets « Du jour » et « Semaine » du journal. Réglages : `server/configs/daily_quests.json`.
+
+- Chaque jour à minuit (heure de Paris), `daily_count` (6) quêtes sont tirées dans
+  `pool` (20 quêtes, filtrées par `min_townhall`, jamais deux sur le même compteur),
+  plus la quête de connexion `login` (10 points), toujours offerte. Le tirage est fait
+  à la première ouverture du jour et ne change plus (table `player_daily_picks`).
+- Une quête du jour terminée donne ses points tout de suite (20). Les points ouvrent
+  5 coffres d'activité (20, 40, 60, 80, 100 points), dont le contenu est une table de
+  `items.json` (`activity_20` à `activity_100`) qui suit l'Hôtel de Ville.
+- 5 quêtes de la semaine (lundi -> dimanche) se réclament (bouton Réclamer).
+  `activity_points` = total des points d'activité de la semaine. `pass_xp` servira
+  au pass de combat.
+- Les événements sont comptés par jour et par semaine dans `player_period_counters`
+  (hook du paquet `counters`). Compteurs utilisables : ceux des quêtes, plus
+  `pve_wins`, `boss_attacks`, `builds_started`, `research_started`, `ships_started`,
+  `equips`. La récolte (`harvested`) se mesure depuis la première ouverture du jour.
+- Routes : `GET /daily-quests`, `POST /daily-quests/claim` avec `{"chest": 40}` ou
+  `{"weekly": "w_pve_25"}`.

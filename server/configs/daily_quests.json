@@ -1,0 +1,41 @@
+{
+    "_comment": "Quêtes du jour et de la semaine (07/12/2026). Chaque jour à minuit (heure de Paris), le joueur reçoit daily_count quêtes tirées au hasard dans pool (min_townhall : Hôtel de Ville requis ; jamais deux quêtes sur le même compteur), plus la quête login toujours offerte. Une quête du jour terminée donne ses points tout de suite ; les points ouvrent les coffres (chests, contenu = table de items.json selon l'HdV). Les quêtes de la semaine (weekly, lundi -> dimanche) se réclament ; pass_xp servira au pass de combat. Compteurs possibles : voir server/internal/economy/daily_quests.go. Relancer le serveur après modification. Voir docs/quetes.md.",
+    "daily_count": 6,
+    "login": {"id": "d_login", "title": "Se connecter", "description": "Viens jeter l'ancre sur ton île aujourd'hui.", "points": 10},
+    "pool": [
+        {"id": "d_pve_3", "title": "Chasse du jour", "description": "Gagne 3 combats PvE.", "counter": "pve_wins", "count": 3, "points": 20, "min_townhall": 3},
+        {"id": "d_pve_6", "title": "Grande chasse", "description": "Gagne 6 combats PvE.", "counter": "pve_wins", "count": 6, "points": 20, "min_townhall": 8},
+        {"id": "d_harvest_5000", "title": "Pêche au trésor", "description": "Récolte 5 000 ressources sur les spots en mer.", "counter": "harvested", "count": 5000, "points": 20, "min_townhall": 3},
+        {"id": "d_harvest_20000", "title": "Pêche miraculeuse", "description": "Récolte 20 000 ressources sur les spots en mer.", "counter": "harvested", "count": 20000, "points": 20, "min_townhall": 10},
+        {"id": "d_boss_1", "title": "Dans la brume", "description": "Attaque le Capitaine des brumes une fois.", "counter": "boss_attacks", "count": 1, "points": 20, "min_townhall": 4},
+        {"id": "d_pull_1", "title": "Tournée à la Taverne", "description": "Fais un tirage de capitaine.", "counter": "captain_pulls", "count": 1, "points": 20, "min_townhall": 2},
+        {"id": "d_militia_50", "title": "Recrutement", "description": "Recrute 50 matelots à la Milice.", "counter": "militia_recruited", "count": 50, "points": 20, "min_townhall": 4},
+        {"id": "d_speedups_3", "title": "Pas de temps à perdre", "description": "Utilise 3 fois des accélérateurs.", "counter": "speedups_used", "count": 3, "points": 20},
+        {"id": "d_build_1", "title": "Chantier du jour", "description": "Lance une construction ou une amélioration.", "counter": "builds_started", "count": 1, "points": 20},
+        {"id": "d_build_3", "title": "Grands travaux", "description": "Lance 3 constructions ou améliorations.", "counter": "builds_started", "count": 3, "points": 20, "min_townhall": 6},
+        {"id": "d_research_1", "title": "Une page de plus", "description": "Lance une recherche à l'Académie.", "counter": "research_started", "count": 1, "points": 20, "min_townhall": 3},
+        {"id": "d_fuse_1", "title": "À la forge !", "description": "Tente une fusion à la Forge.", "counter": "forge_fusions", "count": 1, "points": 20, "min_townhall": 4},
+        {"id": "d_ship_1", "title": "Coque neuve", "description": "Mets un navire en chantier.", "counter": "ships_started", "count": 1, "points": 20, "min_townhall": 2},
+        {"id": "d_heal_1", "title": "Soins express", "description": "Accélère un soin à l'Infirmerie.", "counter": "heal_speedups", "count": 1, "points": 20, "min_townhall": 4},
+        {"id": "d_duel_1", "title": "Croiser le fer", "description": "Gagne un duel de capitaines.", "counter": "duels_won", "count": 1, "points": 20, "min_townhall": 3},
+        {"id": "d_station_1", "title": "Mouillage", "description": "Stationne une flotte sur un spot de ressources.", "counter": "fleets_stationed", "count": 1, "points": 20, "min_townhall": 3},
+        {"id": "d_sail_3", "title": "Toutes voiles dehors", "description": "Envoie 3 fois une flotte en mer.", "counter": "fleets_sent", "count": 3, "points": 20, "min_townhall": 3},
+        {"id": "d_rum_1", "title": "Une barrique à bord", "description": "Charge du rhum à bord d'une flotte.", "counter": "rum_loads", "count": 1, "points": 20, "min_townhall": 3},
+        {"id": "d_chat_1", "title": "Des nouvelles du port", "description": "Envoie un message dans le chat.", "counter": "chat_messages", "count": 1, "points": 20},
+        {"id": "d_equip_1", "title": "Tenue de combat", "description": "Équipe une pièce sur un capitaine.", "counter": "equips", "count": 1, "points": 20, "min_townhall": 4}
+    ],
+    "chests": [
+        {"points": 20, "loot": "activity_20"},
+        {"points": 40, "loot": "activity_40"},
+        {"points": 60, "loot": "activity_60"},
+        {"points": 80, "loot": "activity_80"},
+        {"points": 100, "loot": "activity_100"}
+    ],
+    "weekly": [
+        {"id": "w_pve_25", "title": "Semaine de chasse", "description": "Gagne 25 combats PvE cette semaine.", "counter": "pve_wins", "count": 25, "grants": [{"res": "tickets", "qty": 1}], "pass_xp": 100},
+        {"id": "w_boss_5", "title": "Traque dans la brume", "description": "Attaque 5 fois le Capitaine des brumes cette semaine.", "counter": "boss_attacks", "count": 5, "grants": [{"item": "chest_eq_uncommon", "qty": 1}], "pass_xp": 100},
+        {"id": "w_fuse_10", "title": "Semaine à la forge", "description": "Tente 10 fusions à la Forge cette semaine.", "counter": "forge_fusions", "count": 10, "grants": [{"item": "pearls_100", "qty": 1}], "pass_xp": 100},
+        {"id": "w_points_400", "title": "Pirate infatigable", "description": "Gagne 400 points d'activité cette semaine.", "counter": "activity_points", "count": 400, "grants": [{"item": "chest_eq_rare", "qty": 1}], "pass_xp": 100},
+        {"id": "w_login_5", "title": "Fidèle au poste", "description": "Prends 5 cases du calendrier de connexion cette semaine.", "counter": "login_days", "count": 5, "grants": [{"item": "boost_prod_24h", "qty": 1}], "pass_xp": 100}
+    ]
+}
