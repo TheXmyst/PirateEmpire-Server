@@ -200,7 +200,7 @@ func seaPlaqueSize(l seaLabel) (float64, float64) {
 	if l.sub != "" {
 		w2 = textWidth(l.sub, sf)
 		if l.stars > 0 {
-			w2 += 6 + seaPveMaxStars*10
+			w2 += 6 + float64(l.stars)*10
 		}
 	}
 	h := 20.0
@@ -228,10 +228,11 @@ func drawSeaPlaqueAt(dst *ebiten.Image, l seaLabel, bx, by, w, h float64) {
 	drawText(dst, l.title, tf, cx, by+3, titleClr, alignCenter)
 	if l.sub != "" {
 		if l.stars > 0 {
-			w2 := textWidth(l.sub, sf) + 6 + seaPveMaxStars*10
+			w2 := textWidth(l.sub, sf) + 6 + float64(l.stars)*10
 			sx := cx - w2/2
 			drawText(dst, l.sub, sf, sx, by+18, color.NRGBA{199, 180, 141, 255}, alignLeft)
-			drawStars(dst, sx+textWidth(l.sub, sf)+6, by+25, l.stars, seaPveMaxStars, 4, false)
+			// étoiles pleines seulement : jusqu'à 9 paliers (07/12/2026)
+			drawStars(dst, sx+textWidth(l.sub, sf)+6, by+25, l.stars, l.stars, 4, false)
 		} else {
 			drawText(dst, l.sub, sf, cx, by+18, color.NRGBA{199, 180, 141, 255}, alignCenter)
 		}

@@ -1,5 +1,5 @@
 {
-    "_doc": "Réglages du PvE. Palier 1 = premier élément de tiers. Cibles PARTAGÉES par tous les joueurs d'une mer (06/12/2026) : section sea (nombre de cibles, écarts, patrouille), et par palier share (part des cibles), zone_radius (distance max au centre de la mer, 0 = toute la mer), respawn_minutes. strong_fleet : une flotte dont le plus gros navire dépasse le palier de tier_gap rangs (sloop 1 ... vaisseau de guerre 5) ne touche que reward_factor du butin. Relancer le serveur après modification. Voir docs/pve.md.",
+    "_doc": "Réglages du PvE. Palier 1 = premier élément de tiers. Cibles PARTAGÉES par tous les joueurs d'une mer (06/12/2026) : section sea (nombre de cibles, écarts, patrouille), et par palier share (part des cibles), zone_radius (distance max au centre de la mer, 0 = toute la mer), respawn_minutes. recommended_ship : navire conseillé du palier. strong_fleet : une flotte dont le plus gros navire dépasse le navire conseillé de tier_gap rangs (sloop 1 ... vaisseau de guerre 5) ne touche que reward_factor du butin. Relancer le serveur après modification. Voir docs/pve.md. 07/12/2026 : paliers 5 à 9 pour les flottes de 4-5 navires (galions, vaisseaux de guerre).",
     "tiers": [
         {
             "label": "Épaves",
@@ -20,9 +20,10 @@
                 "wood": 500
             },
             "ticket_chance": 0.05,
-            "share": 0.4,
+            "share": 0.3,
             "zone_radius": 0,
-            "respawn_minutes": 5
+            "respawn_minutes": 5,
+            "recommended_ship": "sloop"
         },
         {
             "label": "Chasseurs",
@@ -46,9 +47,10 @@
                 "rum": 900
             },
             "ticket_chance": 0.2,
-            "share": 0.3,
+            "share": 0.22,
             "zone_radius": 0,
-            "respawn_minutes": 10
+            "respawn_minutes": 10,
+            "recommended_ship": "brigantine"
         },
         {
             "label": "Flibustiers",
@@ -72,9 +74,10 @@
                 "rum": 1350
             },
             "ticket_chance": 0.3,
-            "share": 0.2,
-            "zone_radius": 550,
-            "respawn_minutes": 20
+            "share": 0.15,
+            "zone_radius": 600,
+            "respawn_minutes": 20,
+            "recommended_ship": "frigate"
         },
         {
             "label": "Armada",
@@ -100,8 +103,149 @@
             },
             "ticket_chance": 0.4,
             "share": 0.1,
+            "zone_radius": 500,
+            "respawn_minutes": 40,
+            "recommended_ship": "galleon"
+        },
+        {
+            "label": "Escadre de guerre",
+            "names": [
+                "Escadre du Corbeau",
+                "Bannière sanglante",
+                "Escadre des Abysses"
+            ],
+            "ships": [
+                "galleon",
+                "galleon",
+                "frigate"
+            ],
+            "morale": 75,
+            "hull_factor": 1.0,
+            "captain_level_min": 66,
+            "captain_level_max": 75,
+            "loot": {
+                "gold": 8400,
+                "wood": 8400,
+                "stone": 5600,
+                "rum": 5600
+            },
+            "ticket_chance": 0.45,
+            "share": 0.08,
+            "zone_radius": 500,
+            "respawn_minutes": 60,
+            "recommended_ship": "galleon"
+        },
+        {
+            "label": "Flotte de ligne",
+            "names": [
+                "Ligne de fer",
+                "Flotte de la Méduse",
+                "Escadre du Léviathan"
+            ],
+            "ships": [
+                "galleon",
+                "galleon",
+                "galleon"
+            ],
+            "morale": 75,
+            "hull_factor": 1.0,
+            "captain_level_min": 71,
+            "captain_level_max": 80,
+            "loot": {
+                "gold": 10800,
+                "wood": 10800,
+                "stone": 7200,
+                "rum": 7200
+            },
+            "ticket_chance": 0.5,
+            "share": 0.06,
+            "zone_radius": 450,
+            "respawn_minutes": 75,
+            "recommended_ship": "galleon"
+        },
+        {
+            "label": "Vaisseau amiral",
+            "names": [
+                "Amiral renégat",
+                "Pavillon noir royal",
+                "Flotte du Trident"
+            ],
+            "ships": [
+                "manowar",
+                "galleon",
+                "galleon"
+            ],
+            "morale": 80,
+            "hull_factor": 1.0,
+            "captain_level_min": 76,
+            "captain_level_max": 80,
+            "loot": {
+                "gold": 14400,
+                "wood": 14400,
+                "stone": 9600,
+                "rum": 9600
+            },
+            "ticket_chance": 0.6,
+            "share": 0.04,
+            "zone_radius": 450,
+            "respawn_minutes": 90,
+            "recommended_ship": "manowar"
+        },
+        {
+            "label": "Flotte impériale",
+            "names": [
+                "Flotte impériale déchue",
+                "Garde de l'Empereur",
+                "Couronne des mers"
+            ],
+            "ships": [
+                "manowar",
+                "manowar",
+                "galleon"
+            ],
+            "morale": 85,
+            "hull_factor": 1.0,
+            "captain_level_min": 80,
+            "captain_level_max": 80,
+            "loot": {
+                "gold": 18000,
+                "wood": 18000,
+                "stone": 12000,
+                "rum": 12000
+            },
+            "ticket_chance": 0.75,
+            "share": 0.03,
             "zone_radius": 400,
-            "respawn_minutes": 40
+            "respawn_minutes": 120,
+            "recommended_ship": "manowar"
+        },
+        {
+            "label": "Armada légendaire",
+            "names": [
+                "Armada des Damnés",
+                "Armada du Kraken ancien",
+                "Armada éternelle"
+            ],
+            "ships": [
+                "manowar",
+                "manowar",
+                "manowar"
+            ],
+            "morale": 90,
+            "hull_factor": 1.0,
+            "captain_level_min": 80,
+            "captain_level_max": 80,
+            "loot": {
+                "gold": 24000,
+                "wood": 24000,
+                "stone": 16000,
+                "rum": 16000
+            },
+            "ticket_chance": 1.0,
+            "share": 0.02,
+            "zone_radius": 400,
+            "respawn_minutes": 180,
+            "recommended_ship": "manowar"
         }
     ],
     "losses": {
@@ -110,9 +254,9 @@
         "sink_on_victory": false
     },
     "sea": {
-        "targets_per_island": 0.5,
-        "min_targets": 12,
-        "max_targets": 30,
+        "targets_per_island": 0.6,
+        "min_targets": 20,
+        "max_targets": 36,
         "half_size": 760,
         "spacing": 200,
         "island_clearance": 90,

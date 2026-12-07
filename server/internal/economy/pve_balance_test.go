@@ -91,8 +91,8 @@ func TestPveConfigRejectsBadValues(t *testing.T) {
 	}
 }
 
-// Chaque palier est battu par la flotte de 3 navires prévue et bat la flotte
-// du dessous (le combat est presque déterministe : on vise 90 % / 10 %).
+// Chaque palier est battu par la flotte prévue (3 navires jusqu'au palier 4,
+// puis 4-5 galions / vaisseaux de guerre) et bat la flotte du dessous (le combat est presque déterministe : on vise 90 % / 10 %).
 func TestPveTiersMatchShipProgression(t *testing.T) {
 	cases := []struct {
 		tier       int
@@ -102,6 +102,12 @@ func TestPveTiersMatchShipProgression(t *testing.T) {
 		{2, []string{"brigantine", "brigantine", "brigantine"}, []string{"sloop", "sloop", "sloop"}},
 		{3, []string{"frigate", "frigate", "frigate"}, []string{"frigate", "brigantine", "brigantine"}},
 		{4, []string{"galleon", "galleon", "galleon"}, []string{"frigate", "frigate", "frigate"}},
+		// Paliers 5 à 9 (07/12/2026) : flottes de 4-5 navires
+		{5, []string{"galleon", "galleon", "galleon", "galleon"}, []string{"galleon", "galleon", "galleon"}},
+		{6, []string{"galleon", "galleon", "galleon", "galleon", "galleon"}, []string{"frigate", "frigate", "frigate", "frigate", "frigate"}},
+		{7, []string{"manowar", "manowar", "manowar"}, []string{"manowar", "manowar", "galleon"}},
+		{8, []string{"manowar", "manowar", "manowar", "manowar"}, []string{"manowar", "manowar", "manowar"}},
+		{9, []string{"manowar", "manowar", "manowar", "manowar", "manowar"}, []string{"manowar", "manowar", "manowar", "manowar"}},
 	}
 	if PveTierCount() != len(cases) {
 		t.Fatalf("%d paliers, attendu %d", PveTierCount(), len(cases))
@@ -119,7 +125,9 @@ func TestPveTiersMatchShipProgression(t *testing.T) {
 }
 
 func TestPveFixedCompositions(t *testing.T) {
-	want := map[int][]string{1: {"sloop"}, 2: {"brigantine", "brigantine"}, 3: {"frigate", "frigate"}, 4: {"galleon", "frigate", "frigate"}}
+	want := map[int][]string{1: {"sloop"}, 2: {"brigantine", "brigantine"}, 3: {"frigate", "frigate"}, 4: {"galleon", "frigate", "frigate"},
+		5: {"galleon", "galleon", "frigate"}, 6: {"galleon", "galleon", "galleon"}, 7: {"manowar", "galleon", "galleon"},
+		8: {"manowar", "manowar", "galleon"}, 9: {"manowar", "manowar", "manowar"}}
 	for tier, types := range want {
 		f := GenerateNpcFleet(tier, "x")
 		var got []string
@@ -133,7 +141,7 @@ func TestPveFixedCompositions(t *testing.T) {
 }
 
 func TestPveLootPerTier(t *testing.T) {
-	want := map[int]float64{1: 1500, 2: 4500, 3: 6750, 4: 20000}
+	want := map[int]float64{1: 1500, 2: 4500, 3: 6750, 4: 20000, 5: 28000, 6: 36000, 7: 48000, 8: 60000, 9: 80000}
 	for tier, total := range want {
 		sum := 0.0
 		loot := PveLoot(tier)

@@ -152,11 +152,12 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 	y += 28
 	drawText(screen, "Ta flotte active contre une flotte ennemie de palier :", bodyFace(13, false), x0, y, themeText, alignLeft)
 	y += 24
-	tierW := 80.0
-	for t := 1; t <= 4; t++ {
+	const simTiers = 9 // paliers PvE (07/12/2026)
+	tierW := (panelW - 40 - gap*(simTiers-1)) / simTiers
+	for t := 1; t <= simTiers; t++ {
 		tx := x0 + float64(t-1)*(tierW+gap)
 		active := g.ui.DevSimTier == t
-		drawTab(screen, tx, y, tierW, btnH, fmt.Sprintf("Palier %d", t), active)
+		drawTab(screen, tx, y, tierW, btnH, fmt.Sprintf("%d", t), active)
 		if isHovered(tx, y, tierW, btnH) && isMouseJustPressed(ebiten.MouseButtonLeft) {
 			g.ui.DevSimTier = t
 		}

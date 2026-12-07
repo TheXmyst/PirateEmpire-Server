@@ -32,6 +32,8 @@ type PveTierConfig struct {
 	Share          float64 `json:"share"`           // part des cibles de la mer dans ce palier
 	ZoneRadius     float64 `json:"zone_radius"`     // distance max au centre de la mer (0 = toute la mer)
 	RespawnMinutes float64 `json:"respawn_minutes"` // délai avant qu'une cible coulée réapparaisse
+	// Navire conseillé (07/12/2026) : sert à la règle « flotte trop forte »
+	RecommendedShip string `json:"recommended_ship"`
 }
 
 // PveSeaConfig : flotte de cibles commune à tous les joueurs d'une mer.
@@ -74,29 +76,59 @@ func defaultPveConfig() PveConfig {
 				Label: "Épaves", Names: []string{"Corsaires égarés", "Pirates solitaires", "Épaves errantes"},
 				Ships: []string{"sloop"}, Morale: 40, HullFactor: 0.8, CaptainLevelMin: 1, CaptainLevelMax: 10,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 1000, domain.Wood: 500},
-				TicketChance: 0.05, Share: 0.40, ZoneRadius: 0, RespawnMinutes: 5,
+				TicketChance: 0.05, Share: 0.30, ZoneRadius: 0, RespawnMinutes: 5, RecommendedShip: "sloop",
 			},
 			{
 				Label: "Chasseurs", Names: []string{"Chasseurs de primes", "Corsaires aguerris", "Raiders expérimentés"},
 				Ships: []string{"brigantine", "brigantine"}, Morale: 55, HullFactor: 1, CaptainLevelMin: 21, CaptainLevelMax: 30,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 1500, domain.Wood: 1200, domain.Stone: 900, domain.Rum: 900},
-				TicketChance: 0.20, Share: 0.30, ZoneRadius: 0, RespawnMinutes: 10,
+				TicketChance: 0.20, Share: 0.22, ZoneRadius: 0, RespawnMinutes: 10, RecommendedShip: "brigantine",
 			},
 			{
 				Label: "Flibustiers", Names: []string{"Escadre fantôme", "Frères de la côte", "Légion noire"},
 				Ships: []string{"frigate", "frigate"}, Morale: 70, HullFactor: 1, CaptainLevelMin: 41, CaptainLevelMax: 50,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 2250, domain.Wood: 1800, domain.Stone: 1350, domain.Rum: 1350},
-				TicketChance: 0.30, Share: 0.20, ZoneRadius: 550, RespawnMinutes: 20,
+				TicketChance: 0.30, Share: 0.15, ZoneRadius: 600, RespawnMinutes: 20, RecommendedShip: "frigate",
 			},
 			{
 				Label: "Armada", Names: []string{"Armada redoutable", "Flotte du Kraken", "Escadre royale déchue"},
 				Ships: []string{"galleon", "frigate", "frigate"}, Morale: 70, HullFactor: 1, CaptainLevelMin: 61, CaptainLevelMax: 70,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 6000, domain.Wood: 6000, domain.Stone: 4000, domain.Rum: 4000},
-				TicketChance: 0.40, Share: 0.10, ZoneRadius: 400, RespawnMinutes: 40,
+				TicketChance: 0.40, Share: 0.10, ZoneRadius: 500, RespawnMinutes: 40, RecommendedShip: "galleon",
+			},
+			{
+				Label: "Escadre de guerre", Names: []string{"Escadre du Corbeau", "Bannière sanglante", "Escadre des Abysses"},
+				Ships: []string{"galleon", "galleon", "frigate"}, Morale: 75, HullFactor: 1, CaptainLevelMin: 66, CaptainLevelMax: 75,
+				Loot:         map[domain.ResourceType]float64{domain.Gold: 8400, domain.Wood: 8400, domain.Stone: 5600, domain.Rum: 5600},
+				TicketChance: 0.45, Share: 0.08, ZoneRadius: 500, RespawnMinutes: 60, RecommendedShip: "galleon",
+			},
+			{
+				Label: "Flotte de ligne", Names: []string{"Ligne de fer", "Flotte de la Méduse", "Escadre du Léviathan"},
+				Ships: []string{"galleon", "galleon", "galleon"}, Morale: 75, HullFactor: 1, CaptainLevelMin: 71, CaptainLevelMax: 80,
+				Loot:         map[domain.ResourceType]float64{domain.Gold: 10800, domain.Wood: 10800, domain.Stone: 7200, domain.Rum: 7200},
+				TicketChance: 0.50, Share: 0.06, ZoneRadius: 450, RespawnMinutes: 75, RecommendedShip: "galleon",
+			},
+			{
+				Label: "Vaisseau amiral", Names: []string{"Amiral renégat", "Pavillon noir royal", "Flotte du Trident"},
+				Ships: []string{"manowar", "galleon", "galleon"}, Morale: 80, HullFactor: 1, CaptainLevelMin: 76, CaptainLevelMax: 80,
+				Loot:         map[domain.ResourceType]float64{domain.Gold: 14400, domain.Wood: 14400, domain.Stone: 9600, domain.Rum: 9600},
+				TicketChance: 0.60, Share: 0.04, ZoneRadius: 450, RespawnMinutes: 90, RecommendedShip: "manowar",
+			},
+			{
+				Label: "Flotte impériale", Names: []string{"Flotte impériale déchue", "Garde de l'Empereur", "Couronne des mers"},
+				Ships: []string{"manowar", "manowar", "galleon"}, Morale: 85, HullFactor: 1, CaptainLevelMin: 80, CaptainLevelMax: 80,
+				Loot:         map[domain.ResourceType]float64{domain.Gold: 18000, domain.Wood: 18000, domain.Stone: 12000, domain.Rum: 12000},
+				TicketChance: 0.75, Share: 0.03, ZoneRadius: 400, RespawnMinutes: 120, RecommendedShip: "manowar",
+			},
+			{
+				Label: "Armada légendaire", Names: []string{"Armada des Damnés", "Armada du Kraken ancien", "Armada éternelle"},
+				Ships: []string{"manowar", "manowar", "manowar"}, Morale: 90, HullFactor: 1, CaptainLevelMin: 80, CaptainLevelMax: 80,
+				Loot:         map[domain.ResourceType]float64{domain.Gold: 24000, domain.Wood: 24000, domain.Stone: 16000, domain.Rum: 16000},
+				TicketChance: 1.00, Share: 0.02, ZoneRadius: 400, RespawnMinutes: 180, RecommendedShip: "manowar",
 			},
 		},
 		Losses: PveLossConfig{DefeatSinkBase: 0.10, DefeatSinkIntensity: 0.40, SinkOnVictory: false},
-		Sea: PveSeaConfig{TargetsPerIsland: 0.5, MinTargets: 12, MaxTargets: 30, HalfSize: 760,
+		Sea: PveSeaConfig{TargetsPerIsland: 0.6, MinTargets: 20, MaxTargets: 36, HalfSize: 760,
 			Spacing: 200, IslandClearance: 90, PatrolRadius: 120},
 		StrongFleet: PveStrongFleetConfig{TierGap: 2, RewardFactor: 0.25},
 	}
@@ -144,6 +176,9 @@ func validatePveConfig(c *PveConfig) error {
 			if _, err := GetShipStats(s); err != nil {
 				return fmt.Errorf("pve config: palier %d, navire inconnu %q", n, s)
 			}
+		}
+		if shipRankOK(t.RecommendedShip) == 0 {
+			return fmt.Errorf("pve config: palier %d, recommended_ship inconnu %q", n, t.RecommendedShip)
 		}
 		if len(t.Names) == 0 {
 			return fmt.Errorf("pve config: palier %d sans nom", n)
@@ -222,6 +257,14 @@ func PveLossRules() LossRules {
 
 // shipRank : rang d'un type de navire (sloop 1 ... vaisseau de guerre 5).
 func shipRank(shipType string) int {
+	if r := shipRankOK(shipType); r > 0 {
+		return r
+	}
+	return 1
+}
+
+// shipRankOK : comme shipRank, mais 0 pour un type inconnu.
+func shipRankOK(shipType string) int {
 	switch shipType {
 	case "sloop":
 		return 1
@@ -234,13 +277,14 @@ func shipRank(shipType string) int {
 	case "manowar":
 		return 5
 	}
-	return 1
+	return 0
 }
 
 // PveRewardFactor : part du butin (et de la chance de ticket) d'une victoire.
-// Une flotte dont le plus gros navire dépasse le palier de tier_gap rangs ou
-// plus (ex. une frégate sur le palier 1) ne touche que reward_factor : les
-// gros joueurs laissent les petites cibles aux débutants.
+// Une flotte dont le plus gros navire dépasse le navire conseillé du palier
+// de tier_gap rangs ou plus (ex. une frégate sur le palier 1, conseillé :
+// sloop) ne touche que reward_factor : les gros joueurs laissent les petites
+// cibles aux débutants.
 func PveRewardFactor(f *domain.Fleet, tier int) float64 {
 	best := 0
 	for _, s := range f.Ships {
@@ -249,7 +293,7 @@ func PveRewardFactor(f *domain.Fleet, tier int) float64 {
 		}
 	}
 	sf := GetPveConfig().StrongFleet
-	if best-tier >= sf.TierGap {
+	if best-shipRank(GetPveTier(tier).RecommendedShip) >= sf.TierGap {
 		return sf.RewardFactor
 	}
 	return 1
