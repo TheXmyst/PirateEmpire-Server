@@ -151,6 +151,7 @@ func (g *Game) IsModalOpen() bool {
 		g.ui.ShowTavernUI ||
 		g.ui.ShowMilitiaUI ||
 		g.ui.ShowInfirmaryUI ||
+		g.forge.open ||
 		g.ui.ShowCaptainUI ||
 		g.ui.ShowCrewModal ||
 		g.ui.ShowCaptainModal || // Added this one explicitly as it was missing in original list but is a modal
@@ -265,6 +266,9 @@ func (g *Game) GetActiveModalName() string {
 	}
 	if g.ui.ShowInfirmaryUI {
 		return "Infirmary"
+	}
+	if g.forge.open {
+		return "Forge"
 	}
 	if g.ui.ShowCaptainUI {
 		return "CaptainUI"

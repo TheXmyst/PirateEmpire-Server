@@ -67,6 +67,7 @@ type Game struct {
 	iconTavern      *ebiten.Image
 	iconMilitia     *ebiten.Image
 	iconInfirmary   *ebiten.Image
+	iconForge       *ebiten.Image
 
 	// Sprites des bâtiments prêts pour l'île (par type), voir island_buildings.go
 	buildingSprites map[string]*buildingSprite
@@ -161,6 +162,7 @@ type Game struct {
 	// Journal de quêtes (quest_ui.go)
 	quest     questUI
 	inv       invUI
+	forge     forgeUI     // fenêtre de la Forge (forge_ui.go)
 	shop      shopUI      // Boutique et récompenses de connexion
 	boost     boostUI     // choix du bâtiment / du boost de production
 	mail      mailUI      // messagerie (mail_ui.go)

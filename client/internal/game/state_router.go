@@ -163,6 +163,11 @@ func (g *Game) updateByState() error {
 			return nil
 		}
 
+		// Fenêtre de la Forge
+		if g.UpdateForgeUI() {
+			return nil
+		}
+
 		// Sync UI State
 		if g.techUI != nil {
 			g.ui.ShowTechUI = g.techUI.Visible

@@ -98,6 +98,10 @@ func main() {
 	if err := economy.LoadTutorialConfig("configs/tutorial.json"); err != nil {
 		panic(err)
 	}
+	// Forge : règles de fusion d'équipement (07/12/2026)
+	if err := economy.LoadForgeConfig("configs/forge.json"); err != nil {
+		panic(err)
+	}
 	// PvE : paliers, butin et pertes (après les navires : compositions vérifiées)
 	if err := economy.LoadPveConfig("configs/pve.json"); err != nil {
 		panic(err)
@@ -251,6 +255,9 @@ func main() {
 		protected.POST("/captains/upgrade-stars", api.UpgradeCaptainStars)
 		protected.POST("/captains/equip", api.EquipCaptain)
 		protected.POST("/captains/unequip", api.UnequipCaptain)
+		// Forge : fusion d'équipement (07/12/2026)
+		protected.GET("/forge", api.GetForge)
+		protected.POST("/forge/fuse", api.FuseEquipment)
 		// Tavern endpoints
 		protected.POST("/tavern/summon-captain", api.SummonCaptain)
 		protected.POST("/tavern/exchange-shards", api.ExchangeShards)
@@ -356,6 +363,7 @@ func main() {
 			devRoutes.POST("/time-skip", api.DevTimeSkip)
 			devRoutes.POST("/grant-captain", api.DevGrantCaptain)
 			devRoutes.POST("/grant-tickets", api.DevGrantTickets)
+			devRoutes.POST("/grant-pearls", api.DevGrantPearls)
 			devRoutes.POST("/simulate-engagement", api.DevSimulateEngagement)
 			devRoutes.POST("/set-ship-militia", api.DevSetShipMilitia)
 			devRoutes.POST("/set-ship-crew", api.DevSetShipMilitia)

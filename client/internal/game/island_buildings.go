@@ -68,6 +68,7 @@ var islandSlots = []Slot{
 	{X: -320, Y: -200, AllowedType: "Tavern"},
 	{X: -80, Y: 520, AllowedType: "Milice"},
 	{X: 240, Y: 440, AllowedType: "Infirmary"},
+	{X: 420, Y: 260, AllowedType: "Forge"},
 }
 
 // buildingGroundPos : position au sol d'un bâtiment. Chaque type n'a qu'un

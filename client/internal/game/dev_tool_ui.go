@@ -100,6 +100,10 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 	if btn(x0+wideW+gap, y, wideW, btnH, "Remise à niveau technos", btnPrimary) {
 		g.ui.DevTechView = true
 	}
+	y += btnH + gap
+	if btn(x0, y, wideW, btnH, "+100 perles de corail", btnSecondary) {
+		g.devGrantPearls(100)
+	}
 	if g.player != nil && g.player.IsAdmin {
 		y += btnH + gap
 		if btn(x0, y, wideW, btnH, "Donner des objets", btnPrimary) {
@@ -321,6 +325,27 @@ func (g *Game) devGrantTickets(amount int) {
 
 		g.addDevLog(fmt.Sprintf("%d tickets ajoutés", amount))
 		g.refreshStatusAfterDevAction()
+	}()
+}
+
+// devGrantPearls : perles de corail pour tester la Forge.
+func (g *Game) devGrantPearls(amount int) {
+	if g.ui.DevActionBusy {
+		return
+	}
+	g.ui.DevActionBusy = true
+	go func() {
+		defer func() { g.ui.DevActionBusy = false }()
+		info, err := g.api.DevGrantPearls(amount)
+		if err != nil {
+			g.addDevLog("Perles de corail : " + friendlyError(err))
+			return
+		}
+		g.forge.info = info
+		if g.inv.data != nil {
+			g.inv.data.CoralPearls = info.Pearls
+		}
+		g.addDevLog(fmt.Sprintf("%d perles de corail ajoutées (total %d)", amount, info.Pearls))
 	}()
 }
 

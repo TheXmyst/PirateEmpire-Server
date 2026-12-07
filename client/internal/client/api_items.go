@@ -38,6 +38,7 @@ type Inventory struct {
 	Items             []InventoryItem `json:"items"`
 	Tickets           int             `json:"tickets"`
 	FreeFinishSeconds int             `json:"free_finish_seconds"`
+	CoralPearls       int             `json:"coral_pearls"`
 }
 
 // UseItemResponse : résultat d'un objet utilisé.

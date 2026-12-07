@@ -187,6 +187,11 @@ func (g *Game) loadAssets() {
 	inf := placeholderBuilding(color.NRGBA{255, 105, 180, 255})
 	g.buildingSprites["Infirmary"] = inf
 	g.iconInfirmary = inf.img
+
+	// Forge : carré rouge en attendant le sprite
+	forge := placeholderBuilding(color.NRGBA{200, 40, 40, 255})
+	g.buildingSprites["Forge"] = forge
+	g.iconForge = forge.img
 	// Draw simple text overlay if possible, or just rely on hovering/building name
 	// Basic pixel "cross" or similar could be added here
 	// Horizontal bar

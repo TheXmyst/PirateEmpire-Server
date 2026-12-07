@@ -19,6 +19,7 @@ const (
 	Food          ResourceType = "food"
 	Rum           ResourceType = "rum"
 	CaptainTicket ResourceType = "captain_ticket"
+	CoralPearl    ResourceType = "coral_pearl" // perles de corail : fusions à la Forge (07/12/2026)
 )
 
 // FleetState defines the possible states of a fleet
