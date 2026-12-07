@@ -19,9 +19,8 @@ import (
 // l'océan.
 
 const (
-	oceanGateRadius   = 60.0 // taille d'un passage (unités de la carte)
-	oceanTargetsEvery = 3 * time.Second
-	oceanInfoEvery    = 30 * time.Second
+	oceanGateRadius = 60.0 // taille d'un passage (unités de la carte)
+	oceanInfoEvery  = 30 * time.Second
 )
 
 // activeFleet : la flotte qui reçoit les ordres en mer (fleet_dispatch.go).
@@ -58,11 +57,8 @@ func (g *Game) updateOcean() {
 	if g.ui.Ocean == nil || time.Since(g.ui.OceanLoadedAt) > oceanInfoEvery {
 		g.loadOceanInfo()
 	}
-	// Dans l'océan, les flottes des autres bougent : on les relit souvent.
-	if g.ui.OceanView && time.Since(g.ui.OceanTargetsAt) > oceanTargetsEvery && !g.ui.PvpTargetsBusy {
-		g.ui.OceanTargetsAt = time.Now()
-		g.loadPvpTargets()
-	}
+	// Les flottes des autres joueurs (mer et océan) sont relues toutes les
+	// 2 s par pollSeaPlayers (sea_players_sync.go).
 
 	// La flotte active vient de franchir un passage : la vue la suit.
 	g.ui.PlayerMutex.RLock()
@@ -97,12 +93,14 @@ func (g *Game) setOceanView(on bool) {
 		return
 	}
 	g.ui.OceanView = on
+	g.ui.PvpTargetsMutex.Lock()
 	g.ui.PvpTargets = nil // les cibles de l'autre vue ne valent plus rien
+	g.ui.SeaFleetsLoaded = false
+	g.ui.PvpTargetsMutex.Unlock()
 	g.ui.HoverPvpTarget = ""
 	g.ui.ShowPvpUI = false
 	g.clearSeaNavMarker()
-	g.ui.OceanTargetsAt = time.Time{}
-	g.loadPvpTargets()
+	g.resetSeaPlayersPoll() // relu à l'image suivante
 }
 
 // centerOceanView : caméra sur la porte de sa mer (océan) ou sur son île.

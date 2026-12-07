@@ -440,6 +440,21 @@ func (w *World) WithPlayerIsland(playerID uuid.UUID, fn func(island *domain.Isla
 	fn(&w.islands[idx], &IslandTools{w: w, islandID: w.islands[idx].ID})
 }
 
+// ReadIslands donne accès en LECTURE à toutes les îles en mémoire, verrou
+// pris : me est l'île du joueur (nil s'il n'en a pas), all toutes les îles.
+// fn ne doit rien modifier ni garder de pointeur après son retour. Pas de
+// sauvegarde ni de rechargement : c'est fait pour les lectures fréquentes
+// (flottes des autres joueurs en mer, toutes les 2 s).
+func (w *World) ReadIslands(playerID uuid.UUID, fn func(me *domain.Island, all []domain.Island)) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var me *domain.Island
+	if idx, ok := w.byPlayer[playerID]; ok {
+		me = &w.islands[idx]
+	}
+	fn(me, w.islands)
+}
+
 // IslandTools : ce qu'un handler a le droit de faire sur une île en mémoire.
 type IslandTools struct {
 	w        *World

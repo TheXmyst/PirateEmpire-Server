@@ -678,18 +678,19 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 
 	// Joueurs : îles et flottes en PvP.
 	var hoverPvp *domain.PveTarget
+	g.ui.PvpTargetsMutex.RLock()
 	for i := range g.ui.PvpTargets {
 		target := g.ui.PvpTargets[i]
-		x, y := float64(target.X), float64(target.Y)
+		x, y := seaTargetPos(&target)
 		if target.IsFleet {
 			dx, dy, moving := 0.0, 0.0, false
 			if target.Speed > 0 && target.TargetX != nil && target.TargetY != nil {
-				dx, dy = *target.TargetX-target.RealX, *target.TargetY-target.RealY
+				dx, dy = *target.TargetX-x, *target.TargetY-y
 				moving = math.Hypot(dx, dy) > 2
 			}
 			hover := !isModalOpen && g.ui.HoverPvpTarget == target.ID
 			head := g.seaHeading("pvp:"+target.ID, dx, dy, moving)
-			g.seaFleet(screen, &items, "pvp:"+target.ID, []string{"frigate", "sloop"}, x, y, head, moving, hover, t)
+			g.seaFleet(screen, &items, "pvp:"+target.ID, seaPlayerFleetTypes(&target), x, y, head, moving, hover, t)
 			name := target.Name
 			if name == "" {
 				name = "Flotte inconnue"
@@ -736,6 +737,7 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 			hoverPvp = &g.ui.PvpTargets[i]
 		}
 	}
+	g.ui.PvpTargetsMutex.RUnlock()
 
 	// Tes flottes en mer (en route ou stationnées).
 	g.ui.PlayerMutex.RLock()
@@ -900,6 +902,7 @@ func (g *Game) seaResyncIfReopened() {
 	}
 	s.snapUntil.Store(now.Add(seaSnapWindow).UnixNano())
 	g.lastPvePoll = time.Time{} // redemande tout au serveur tout de suite
+	g.resetSeaPlayersPoll()
 	if first {
 		return
 	}

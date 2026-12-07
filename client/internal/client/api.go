@@ -1473,6 +1473,45 @@ func (c *APIClient) GetSeaTargets(inOcean bool) ([]domain.PveTarget, error) {
 	return res.Targets, nil
 }
 
+// ErrSeaFleetsUnsupported : le serveur est trop ancien pour /sea/fleets.
+var ErrSeaFleetsUnsupported = errors.New("route /sea/fleets absente du serveur")
+
+// GetSeaFleets : seulement les flottes des autres joueurs au large, à leur
+// position actuelle (ou, inOcean, celles de l'océan primordial). Route
+// légère, relue toutes les 2 s en mer.
+func (c *APIClient) GetSeaFleets(inOcean bool) ([]domain.PveTarget, error) {
+	path := "/sea/fleets"
+	if inOcean {
+		path += "?zone=ocean"
+	}
+	resp, err := c.doAuthorizedRequest("GET", path, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed {
+			var e struct {
+				Error string `json:"error"`
+			}
+			if json.Unmarshal(body, &e) != nil || e.Error == "" {
+				return nil, ErrSeaFleetsUnsupported
+			}
+		}
+		return nil, serverError(resp, body)
+	}
+
+	var res struct {
+		Targets []domain.PveTarget `json:"targets"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
+		return nil, err
+	}
+	return res.Targets, nil
+}
+
 // SetActiveFleet choisit la flotte active de l'île (défense PvP, PvE par défaut).
 func (c *APIClient) SetActiveFleet(fleetID uuid.UUID) error {
 	reqBody, _ := json.Marshal(map[string]string{"fleet_id": fleetID.String()})

@@ -187,6 +187,8 @@ func main() {
 	// Le jeton est vérifié sans requête SQL (RequireToken) : la route reste
 	// aussi légère qu'avant, mais on ne peut lire que son propre état.
 	e.GET("/status", api.GetStatus, auth.RequireToken)
+	// Flottes des autres joueurs en mer : même principe, relue toutes les 2 s.
+	e.GET("/sea/fleets", api.GetSeaFleets, auth.RequireToken)
 
 	// Toutes les autres routes de jeu travaillent encore directement sur la
 	// base : elles passent par world.Middleware, qui sauvegarde la mémoire

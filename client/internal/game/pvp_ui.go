@@ -23,13 +23,8 @@ func (g *Game) loadPvpTargets() {
 			return // la vue a changé pendant la requête
 		}
 
-		g.ui.PvpTargets = targets
-
-		// Phase A1: Diagnostic Log
+		g.applySeaPlayers(targets, false)
 		g.Log("[PVP_TARGETS] count=%d", len(targets))
-		for _, t := range targets {
-			g.Log("  - id=%s owner=\"%s\" th=%d x=%.0f y=%.0f", t.ID, t.Name, t.Tier, t.X, t.Y)
-		}
 	}()
 }
 
