@@ -122,6 +122,13 @@ func GetMaxLevelAllowedByTH(thLevel int) int {
 	return thLevel
 }
 
+// IsSingleLevel : bâtiment à un seul niveau (Taverne, Forge), qui ne
+// s'améliore pas : un seul niveau dans buildings.json.
+func IsSingleLevel(btype string) bool {
+	cfg, ok := GetBuildingConfig(btype)
+	return ok && len(cfg.Levels) == 1
+}
+
 // townHallUpgradeExempt : bâtiments qui ne bloquent pas l'Hôtel de Ville
 // (la Taverne ne s'améliore pas).
 var townHallUpgradeExempt = map[string]bool{"Hôtel de Ville": true, "Tavern": true}
@@ -137,7 +144,7 @@ func TownHallLaggingBuildings(player *domain.Player, target int) []domain.Buildi
 	low := map[string]int{}
 	var order []string
 	for _, b := range player.Islands[0].Buildings {
-		if townHallUpgradeExempt[b.Type] {
+		if townHallUpgradeExempt[b.Type] || IsSingleLevel(b.Type) {
 			continue
 		}
 		// Bâtiment retiré du jeu (Chambre des Plans, Nid du Flibustier) : ignoré.

@@ -313,3 +313,17 @@ func TestEquipmentChests(t *testing.T) {
 		}
 	}
 }
+
+// La Forge, comme la Taverne, n'a qu'un niveau et ne bloque pas l'HdV.
+func TestForgeSingleLevel(t *testing.T) {
+	loadQuestTestConfig(t)
+	if !IsSingleLevel("Forge") || !IsSingleLevel("Tavern") || IsSingleLevel("Scierie") {
+		t.Fatal("Forge et Taverne : un seul niveau ; Scierie : plusieurs")
+	}
+	p := &domain.Player{Islands: []domain.Island{{Buildings: []domain.Building{
+		{Type: "Hôtel de Ville", Level: 5}, {Type: "Scierie", Level: 5}, {Type: "Forge", Level: 1}, {Type: "Tavern", Level: 1},
+	}}}}
+	if lag := TownHallLaggingBuildings(p, 6); len(lag) != 0 {
+		t.Errorf("la Forge niveau 1 ne doit pas bloquer l'HdV 6 : %v", lag)
+	}
+}
