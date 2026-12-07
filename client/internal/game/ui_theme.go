@@ -739,6 +739,10 @@ func drawIcon(screen *ebiten.Image, name string, cx, cy, size float64, clr color
 		l(20.5, 14.5)
 		m(3.5, 14.5)
 		l(8.5, 19.5)
+	case "pearl": // perles de corail : trois perles
+		circle(8, 15, 4.5)
+		circle(16, 15, 4.5)
+		circle(12, 7.5, 4.5)
 	case "crate": // caisse de ressources
 		m(4, 6)
 		l(20, 6)

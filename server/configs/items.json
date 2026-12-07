@@ -715,6 +715,111 @@
             "description": "Un cadeau pour bien démarrer : des ressources et des accélérateurs."
         },
         {
+            "id": "pearls_10",
+            "name": "Bourse de perles (10)",
+            "category": "resource",
+            "sort": 450,
+            "resource": {
+                "resource": "coral_pearl",
+                "amount": 10
+            },
+            "description": "Ajoute 10 perles de corail à ton île, pour les fusions de la Forge."
+        },
+        {
+            "id": "pearls_20",
+            "name": "Bourse de perles (20)",
+            "category": "resource",
+            "sort": 451,
+            "resource": {
+                "resource": "coral_pearl",
+                "amount": 20
+            },
+            "description": "Ajoute 20 perles de corail à ton île, pour les fusions de la Forge."
+        },
+        {
+            "id": "pearls_50",
+            "name": "Bourse de perles (50)",
+            "category": "resource",
+            "sort": 452,
+            "resource": {
+                "resource": "coral_pearl",
+                "amount": 50
+            },
+            "description": "Ajoute 50 perles de corail à ton île, pour les fusions de la Forge."
+        },
+        {
+            "id": "pearls_100",
+            "name": "Bourse de perles (100)",
+            "category": "resource",
+            "sort": 453,
+            "resource": {
+                "resource": "coral_pearl",
+                "amount": 100
+            },
+            "description": "Ajoute 100 perles de corail à ton île, pour les fusions de la Forge."
+        },
+        {
+            "id": "pearls_200",
+            "name": "Bourse de perles (200)",
+            "category": "resource",
+            "sort": 454,
+            "resource": {
+                "resource": "coral_pearl",
+                "amount": 200
+            },
+            "description": "Ajoute 200 perles de corail à ton île, pour les fusions de la Forge."
+        },
+        {
+            "id": "chest_eq_common",
+            "name": "Coffre d'équipement commun",
+            "category": "chest",
+            "sort": 510,
+            "chest": {
+                "loot": "eq_common"
+            },
+            "description": "Contient une pièce d'équipement commun au hasard, pour un de tes capitaines."
+        },
+        {
+            "id": "chest_eq_uncommon",
+            "name": "Coffre d'équipement peu commun",
+            "category": "chest",
+            "sort": 511,
+            "chest": {
+                "loot": "eq_uncommon"
+            },
+            "description": "Contient une pièce d'équipement peu commun au hasard, pour un de tes capitaines."
+        },
+        {
+            "id": "chest_eq_rare",
+            "name": "Coffre d'équipement rare",
+            "category": "chest",
+            "sort": 512,
+            "chest": {
+                "loot": "eq_rare"
+            },
+            "description": "Contient une pièce d'équipement rare au hasard, pour un de tes capitaines."
+        },
+        {
+            "id": "chest_eq_epic",
+            "name": "Coffre d'équipement épique",
+            "category": "chest",
+            "sort": 513,
+            "chest": {
+                "loot": "eq_epic"
+            },
+            "description": "Contient une pièce d'équipement épique au hasard, pour un de tes capitaines."
+        },
+        {
+            "id": "chest_eq_legendary",
+            "name": "Coffre d'équipement légendaire",
+            "category": "chest",
+            "sort": 514,
+            "chest": {
+                "loot": "eq_legendary"
+            },
+            "description": "Contient une pièce d'équipement légendaire au hasard, pour un de tes capitaines."
+        },
+        {
             "id": "eq_common_weapon",
             "name": "Sabre rouillé",
             "category": "equipment",
@@ -2536,6 +2641,561 @@
                         {
                             "item": "speed_heal_10min",
                             "qty": 2
+                        }
+                    ]
+                }
+            ]
+        },
+        "eq_common": {
+            "brackets": [
+                {
+                    "max_townhall": 30,
+                    "grants": [],
+                    "picks": 1,
+                    "random": [
+                        {
+                            "item": "eq_common_weapon",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_weapon_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_weapon_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_weapon_4",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_weapon_5",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_weapon_6",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_arms",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_arms_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_arms_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_arms_4",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_arms_5",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_arms_6",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_legs",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_legs_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_legs_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_legs_4",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_legs_5",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_legs_6",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_necklace",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_necklace_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_necklace_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_necklace_4",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_necklace_5",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_necklace_6",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_earrings",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_earrings_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_earrings_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_earrings_4",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_earrings_5",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_common_earrings_6",
+                            "qty": 1,
+                            "weight": 1
+                        }
+                    ]
+                }
+            ]
+        },
+        "eq_uncommon": {
+            "brackets": [
+                {
+                    "max_townhall": 30,
+                    "grants": [],
+                    "picks": 1,
+                    "random": [
+                        {
+                            "item": "eq_uncommon_weapon_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_weapon_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_weapon_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_weapon_4",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_weapon_5",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_arms_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_arms_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_arms_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_arms_4",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_arms_5",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_legs_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_legs_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_legs_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_legs_4",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_legs_5",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_necklace_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_necklace_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_necklace_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_necklace_4",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_necklace_5",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_earrings_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_earrings_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_earrings_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_earrings_4",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_uncommon_earrings_5",
+                            "qty": 1,
+                            "weight": 1
+                        }
+                    ]
+                }
+            ]
+        },
+        "eq_rare": {
+            "brackets": [
+                {
+                    "max_townhall": 30,
+                    "grants": [],
+                    "picks": 1,
+                    "random": [
+                        {
+                            "item": "eq_rare_weapon_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_weapon_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_weapon_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_weapon_4",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_arms_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_arms_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_arms_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_arms_4",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_legs_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_legs_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_legs_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_legs_4",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_necklace_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_necklace_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_necklace_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_necklace_4",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_earrings_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_earrings_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_earrings_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_rare_earrings_4",
+                            "qty": 1,
+                            "weight": 1
+                        }
+                    ]
+                }
+            ]
+        },
+        "eq_epic": {
+            "brackets": [
+                {
+                    "max_townhall": 30,
+                    "grants": [],
+                    "picks": 1,
+                    "random": [
+                        {
+                            "item": "eq_epic_weapon_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_epic_weapon_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_epic_weapon_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_epic_arms_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_epic_arms_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_epic_arms_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_epic_legs_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_epic_legs_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_epic_legs_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_epic_necklace_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_epic_necklace_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_epic_necklace_3",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_epic_earrings_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_epic_earrings_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_epic_earrings_3",
+                            "qty": 1,
+                            "weight": 1
+                        }
+                    ]
+                }
+            ]
+        },
+        "eq_legendary": {
+            "brackets": [
+                {
+                    "max_townhall": 30,
+                    "grants": [],
+                    "picks": 1,
+                    "random": [
+                        {
+                            "item": "eq_legendary_weapon_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_legendary_weapon_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_legendary_arms_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_legendary_arms_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_legendary_legs_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_legendary_legs_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_legendary_necklace_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_legendary_necklace_2",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_legendary_earrings_1",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "eq_legendary_earrings_2",
+                            "qty": 1,
+                            "weight": 1
                         }
                     ]
                 }

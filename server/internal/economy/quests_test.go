@@ -29,11 +29,12 @@ func TestQuestConfigShape(t *testing.T) {
 		tickets += d.Reward.Tickets
 	}
 	// Bâtiments : 30 niveaux pour 10 bâtiments, 1 seul pour la Taverne (Chambre des Plans pas encore constructible).
-	if count[QuestFamilyStory] != 15 || count[QuestFamilyBuilding] != 301 || count[QuestFamilyChallenge] != 24 {
-		t.Errorf("familles : %v (attendu 15 / 301 / 24)", count)
+	// 07/12/2026 : + chapitre 3 de l'Histoire (10) et 64 défis.
+	if count[QuestFamilyStory] != 25 || count[QuestFamilyBuilding] != 301 || count[QuestFamilyChallenge] != 88 {
+		t.Errorf("familles : %v (attendu 25 / 301 / 88)", count)
 	}
-	if tickets != 13 {
-		t.Errorf("tickets : %d (attendu 13)", tickets)
+	if tickets != 39 {
+		t.Errorf("tickets : %d (attendu 39)", tickets)
 	}
 	// Remboursement Bâtiments : 60 % jusqu'au niveau 5, 15 % ensuite.
 	d, ok := GetQuestDef("bld:Hôtel de Ville:2")
@@ -243,5 +244,72 @@ func TestBuildingsLevelAllIgnoresCappedTavern(t *testing.T) {
 	d := QuestDef{Objective: QuestObjective{Type: "buildings_level", Buildings: []string{"all"}, Level: 5}}
 	if p, tgt := QuestProgress(d, s); p != tgt || tgt != 10 {
 		t.Errorf("tous au niveau 5 + Taverne 1 : %v/%v, attendu 10/10 (Taverne exclue)", p, tgt)
+	}
+}
+
+// Objectifs ajoutés le 07/12/2026 (équipement, boss, flottes, amis).
+func TestQuestObjectivesDecember(t *testing.T) {
+	loadQuestTestConfig(t)
+	s := newQuestState()
+	s.Captains = []domain.Captain{
+		{Equipment: map[string]string{"weapon": "eq_common_weapon", "arms": "eq_common_arms", "legs": "eq_common_legs"}},
+		{Equipment: map[string]string{"weapon": "eq_rare_weapon_1"}},
+	}
+	s.BagEquipment = map[string]int{"eq_epic_arms_1": 1}
+	s.BossAttacks = 4
+	s.BossBestPct = 62.7
+	s.Friends = 2
+	s.Techs = []string{"nav_fleet_1"}
+	s.Counters[QuestCounterDuelsWon] = 7
+
+	cases := []struct {
+		obj  QuestObjective
+		want float64
+	}{
+		{QuestObjective{Type: "equipped_count", Count: 5}, 4},
+		{QuestObjective{Type: "captain_equipped_full", Count: 5}, 3},
+		{QuestObjective{Type: "equipment_rarity", Rarity: "rare"}, 1},
+		{QuestObjective{Type: "equipment_rarity", Rarity: "epic"}, 1}, // dans le Sac
+		{QuestObjective{Type: "equipment_rarity", Rarity: "legendary"}, 0},
+		{QuestObjective{Type: "boss_attacks", Count: 10}, 4},
+		{QuestObjective{Type: "boss_pct", Level: 50}, 50},
+		{QuestObjective{Type: "boss_pct", Level: 75}, 62},
+		{QuestObjective{Type: "fleets_unlocked", Count: 3}, 2},
+		{QuestObjective{Type: "friends", Count: 5}, 2},
+		{QuestObjective{Type: "counter", Counter: QuestCounterDuelsWon, Count: 10}, 7},
+	}
+	for _, c := range cases {
+		got, _ := QuestProgress(QuestDef{Objective: c.obj}, s)
+		if got != c.want {
+			t.Errorf("%+v : progression %.0f, attendu %.0f", c.obj, got, c.want)
+		}
+	}
+}
+
+// Les nouveaux objets (bourses de perles, coffres d'équipement) existent et
+// un coffre d'équipement donne bien une pièce de sa rareté.
+func TestEquipmentChests(t *testing.T) {
+	loadQuestTestConfig(t)
+	for _, id := range []string{"pearls_10", "pearls_20", "pearls_50", "pearls_100", "pearls_200"} {
+		d, ok := GetItemDef(id)
+		if !ok || d.Resource == nil || d.Resource.Resource != string(domain.CoralPearl) {
+			t.Errorf("%s : %+v", id, d)
+		}
+	}
+	for _, r := range EquipmentRarities {
+		d, ok := GetItemDef("chest_eq_" + r)
+		if !ok || d.Chest == nil {
+			t.Fatalf("chest_eq_%s manquant", r)
+		}
+		for i := 0; i < 20; i++ {
+			gs, err := OpenChest(d.Chest.Loot, 10, func(n float64) float64 { return float64(i) * n / 20 })
+			if err != nil || len(gs) != 1 {
+				t.Fatalf("%s : %v %v", r, gs, err)
+			}
+			eq, ok := EquipmentOf(gs[0].Item)
+			if !ok || eq.Equipment.Rarity != r {
+				t.Errorf("%s a donné %s", r, gs[0].Item)
+			}
+		}
 	}
 }

@@ -773,6 +773,19 @@ func (PlayerQuestClaim) TableName() string {
 	return "player_quest_claims"
 }
 
+// PlayerCounter : compteur d'événements d'un joueur pour les quêtes (fusions,
+// duels gagnés, chargements de rhum…). Les plus anciens compteurs sont des
+// colonnes quest_* de players ; les nouveaux vont ici, un par ligne.
+type PlayerCounter struct {
+	PlayerID uuid.UUID `json:"player_id" gorm:"type:uuid;primaryKey"`
+	Counter  string    `json:"counter" gorm:"primaryKey"`
+	Value    float64   `json:"value" gorm:"not null;default:0"`
+}
+
+func (PlayerCounter) TableName() string {
+	return "player_counters"
+}
+
 // PvEVictory records a player's victory against a PvE target (monster/NPC)
 type PvEVictory struct {
 	ID             uuid.UUID `json:"id" gorm:"type:uuid;primaryKey"`

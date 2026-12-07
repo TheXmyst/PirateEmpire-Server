@@ -385,6 +385,8 @@ func handleChasingPvE(db *gorm.DB, fleet *domain.Fleet) {
 			return
 		}
 
+		countDuelWon(db, playerID, combatResult.Duel)
+
 		// Victoire PvE : comptée pour les quêtes et la réputation.
 		if combatResult.Winner == "fleet_a" {
 			if _, err := RecordPvEVictory(db, playerID, target.Tier); err != nil {

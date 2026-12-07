@@ -190,11 +190,17 @@ func rewardItemsText(items []client.ItemGrant) string {
 	if t := crateTotalText(items); t != "" {
 		parts = append(parts, t)
 	}
+	if t := pearlsChestsText(items); t != "" {
+		parts = append(parts, t)
+	}
 	others := 0
 	for _, it := range items {
 		_, _, isSpeed := speedupFromID(it.Item)
 		_, _, isCrate := crateFromID(it.Item)
-		if !isSpeed && !isCrate {
+		_, isPearls := pearlsFromID(it.Item)
+		_, isEqChest := eqChestFromID(it.Item)
+		_, isSpecial := rewardSpecialNames[it.Item]
+		if !isSpeed && !isCrate && !isPearls && !isEqChest && !isSpecial {
 			others += int(it.Qty)
 		}
 	}
@@ -203,6 +209,49 @@ func rewardItemsText(items []client.ItemGrant) string {
 		parts = append(parts, "+1 objet")
 	case others > 1:
 		parts = append(parts, fmt.Sprintf("+%d objets", others))
+	}
+	return strings.Join(parts, ", ")
+}
+
+// rewardSpecialNames : objets nommés en clair dans les récompenses.
+var rewardSpecialNames = map[string]string{
+	"ticket_legendary": "ticket légendaire",
+	"ticket_ultra":     "ticket ultra-légendaire",
+	"boost_prod_24h":   "boost 24 h",
+	"boost_prod_48h":   "boost 48 h",
+	"shield_8h":        "bouclier 8 h",
+	"shield_24h":       "bouclier 24 h",
+}
+
+// pearlsChestsText : perles et coffres d'équipement en bref
+// (« 50 perles, ticket légendaire, coffre rare »).
+func pearlsChestsText(items []client.ItemGrant) string {
+	pearls := 0
+	var parts []string
+	for _, it := range items {
+		if n, ok := pearlsFromID(it.Item); ok {
+			pearls += n * int(it.Qty)
+		}
+	}
+	if pearls > 0 {
+		parts = append(parts, fmt.Sprintf("%d perles", pearls))
+	}
+	for _, it := range items {
+		if name, ok := rewardSpecialNames[it.Item]; ok {
+			if it.Qty > 1 {
+				name = fmt.Sprintf("%d x %s", int(it.Qty), name)
+			}
+			parts = append(parts, name)
+		}
+	}
+	for _, it := range items {
+		if r, ok := eqChestFromID(it.Item); ok {
+			s := "coffre " + strings.ToLower(rarityLabel(r))
+			if it.Qty > 1 {
+				s = fmt.Sprintf("%d coffres %s", int(it.Qty), strings.ToLower(rarityLabel(r)))
+			}
+			parts = append(parts, s)
+		}
 	}
 	return strings.Join(parts, ", ")
 }
@@ -507,11 +556,18 @@ func (g *Game) drawQuestReward(screen *ebiten.Image, rw client.QuestReward, x, y
 		x += textWidth(s, f) + 10
 	}
 	if s := rewardItemsText(rw.Items); s != "" && x+40 < maxX {
-		icon := "bag"
+		icon, clr := "bag", color.Color(themeGold)
 		if speedupTotalText(rw.Items) != "" {
 			icon = "clock"
+		} else if t := pearlsChestsText(rw.Items); t != "" && t == s {
+			icon, clr = "pearl", pearlColor
+			for _, it := range rw.Items {
+				if r, ok := eqChestFromID(it.Item); ok {
+					icon, clr = "chest", rarityColor(r)
+				}
+			}
 		}
-		drawIcon(screen, icon, x+9, y+9, 18, themeGold)
+		drawIcon(screen, icon, x+9, y+9, 18, clr)
 		drawText(screen, ellipsize(s, f, maxX-x-22), f, x+22, y+1, themeGold, alignLeft)
 	}
 }

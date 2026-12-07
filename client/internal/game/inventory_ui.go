@@ -245,6 +245,12 @@ func (g *Game) itemShortName(id string) string {
 		}
 		return "Accélérateur " + humanDuration(secs)
 	}
+	if n, ok := pearlsFromID(id); ok {
+		return fmt.Sprintf("Bourse de %d perles", n)
+	}
+	if r, ok := eqChestFromID(id); ok {
+		return "Coffre d'équipement " + strings.ToLower(rarityLabel(r))
+	}
 	parts := strings.Split(id, "_")
 	switch {
 	case len(parts) == 3 && parts[0] == "crate":
@@ -255,6 +261,23 @@ func (g *Game) itemShortName(id string) string {
 		return "Coffre"
 	}
 	return id
+}
+
+// pearlsFromID : "pearls_50" -> 50 perles de corail.
+func pearlsFromID(id string) (int, bool) {
+	if !strings.HasPrefix(id, "pearls_") {
+		return 0, false
+	}
+	n, err := strconv.Atoi(strings.TrimPrefix(id, "pearls_"))
+	return n, err == nil && n > 0
+}
+
+// eqChestFromID : "chest_eq_rare" -> "rare" (coffre d'équipement).
+func eqChestFromID(id string) (string, bool) {
+	if !strings.HasPrefix(id, "chest_eq_") {
+		return "", false
+	}
+	return strings.TrimPrefix(id, "chest_eq_"), true
 }
 
 // crateFromID : "crate_wood_5k" -> ("wood", 5000). Faux si ce n'est pas
@@ -471,6 +494,10 @@ func (g *Game) drawInvRow(screen *ebiten.Image, row invRow, busy bool) {
 	}[it.Resource]
 	if icon != nil {
 		drawImgScaled(screen, icon, r.x+14, r.y+20, 34, 34)
+	} else if it.Resource == "coral_pearl" {
+		drawIcon(screen, "pearl", r.x+31, r.y+37, 32, pearlColor)
+	} else if rar, ok := eqChestFromID(it.ID); ok {
+		drawIcon(screen, "chest", r.x+31, r.y+37, 32, rarityColor(rar))
 	} else {
 		clr := color.Color(themeGold)
 		if it.Category == "summon_ticket" {

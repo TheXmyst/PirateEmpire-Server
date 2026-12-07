@@ -33,7 +33,8 @@ func setupQuestDB(t *testing.T) (*domain.Player, *domain.Island) {
 		t.Fatal(err)
 	}
 	if err := db.AutoMigrate(&domain.Player{}, &domain.Island{}, &domain.Building{}, &domain.Ship{}, &domain.Fleet{},
-		&domain.Captain{}, &domain.PvEVictory{}, &domain.PlayerQuestClaim{}, &domain.PlayerItem{}); err != nil {
+		&domain.Captain{}, &domain.PvEVictory{}, &domain.PlayerQuestClaim{}, &domain.PlayerItem{},
+		&domain.PlayerCounter{}, &domain.EventInstance{}, &domain.EventAttempt{}, &domain.Friend{}); err != nil {
 		t.Fatal(err)
 	}
 	old := repository.DB
@@ -180,5 +181,54 @@ func TestQuestCounters(t *testing.T) {
 	}
 	if !found {
 		t.Error("le défi du chat doit être terminé")
+	}
+}
+
+// Compteurs de la table player_counters (07/12/2026) : ajoutés, relus par le
+// journal, et une quête qui donne des objets (bourse de perles) se réclame.
+func TestQuestCountersTable(t *testing.T) {
+	p, island := setupQuestDB(t)
+	BumpQuestCounter(repository.DB, p.ID, economy.QuestCounterRumLoads, 1)
+	BumpQuestCounter(repository.DB, p.ID, economy.QuestCounterRumLoads, 2)
+	BumpQuestCounter(repository.DB, p.ID, economy.QuestCounterFlagshipChanges, 1)
+	var row domain.PlayerCounter
+	if err := repository.DB.First(&row, "player_id = ? AND counter = ?", p.ID, economy.QuestCounterRumLoads).Error; err != nil || row.Value != 3 {
+		t.Fatalf("rum_loads = %+v (%v)", row, err)
+	}
+	_, st, err := loadQuestState(repository.DB, p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Counters[economy.QuestCounterRumLoads] != 3 || st.Counters[economy.QuestCounterFlagshipChanges] != 1 {
+		t.Errorf("compteurs relus : %v", st.Counters)
+	}
+	// Record de flottes en mer : 2 flottes parties, le journal le retient.
+	for _, state := range []domain.FleetState{domain.FleetStateMoving, domain.FleetStateStationed, domain.FleetStateIdle} {
+		f := domain.Fleet{ID: uuid.New(), IslandID: island.ID, Name: "F", State: state}
+		if err := repository.DB.Create(&f).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, st, _ = loadQuestState(repository.DB, p.ID)
+	repository.DB.Model(&domain.Fleet{}).Where("island_id = ?", island.ID).Update("state", domain.FleetStateIdle)
+	_, st, _ = loadQuestState(repository.DB, p.ID)
+	if st.Counters[economy.QuestCounterMaxFleetsAtSea] != 2 {
+		t.Errorf("max_fleets_at_sea = %v, attendu 2 (gardé après le retour)", st.Counters[economy.QuestCounterMaxFleetsAtSea])
+	}
+	// Une quête à récompense en objets : ajout dans le Sac.
+	d, ok := economy.GetQuestDef("ch_flagship")
+	if !ok {
+		t.Fatal("ch_flagship introuvable")
+	}
+	// ch_flagship demande l'HdV 3 : on monte l'HdV pour la débloquer.
+	repository.DB.Model(&domain.Building{}).Where("island_id = ? AND type = ?", island.ID, "Hôtel de Ville").Update("level", 3)
+	code, out := questCall(t, ClaimQuest, p, `{"id":"ch_flagship"}`)
+	if code != 200 {
+		t.Fatalf("réclamer ch_flagship : %d %v", code, out)
+	}
+	var item domain.PlayerItem
+	want := d.Reward.Items[0]
+	if err := repository.DB.First(&item, "player_id = ? AND item_id = ?", p.ID, want.Item).Error; err != nil || item.Qty != int(want.Qty) {
+		t.Errorf("objet %s : %+v (%v)", want.Item, item, err)
 	}
 }

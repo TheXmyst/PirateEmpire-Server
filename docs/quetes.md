@@ -1,13 +1,20 @@
 # Les quêtes de progression
 
 Le journal de quêtes guide le joueur du premier bâtiment jusqu'à ses premières
-victoires en mer. Il y a **370 quêtes** en trois familles :
+victoires en mer. Il y a **414 quêtes** en trois familles :
 
 | Famille | Combien | Comment elles s'ouvrent |
 |---|---|---|
-| Histoire | 15 | une à la fois, dans l'ordre du fichier |
-| Bâtiments | 331 | une par niveau (1 à 30) de chaque bâtiment (la Taverne : 1) ; on voit les niveaux atteints et le suivant |
-| Défis | 24 | selon le niveau d'Hôtel de Ville (`min_townhall`) et/ou une autre quête (`after`) |
+| Histoire | 25 | une à la fois, dans l'ordre du fichier (chapitre 3 « Le Capitaine des brumes » ajouté le 07/12/2026) |
+| Bâtiments | 301 | une par niveau (1 à 30) de chaque bâtiment (la Taverne : 1) ; on voit les niveaux atteints et le suivant |
+| Défis | 88 | selon le niveau d'Hôtel de Ville (`min_townhall`) et/ou une autre quête (`after`) |
+
+Le 07/12/2026, 74 quêtes ont été ajoutées autour de la Forge, de l'équipement,
+des duels, du boss, des paliers PvE 3 à 9, des flottes, des amis et du calendrier.
+Elles donnent surtout des objets : bourses de perles de corail (`pearls_10` à
+`pearls_200`), coffres d'équipement (`chest_eq_common` à `chest_eq_legendary`,
+une pièce au hasard de la rareté), accélérateurs, tickets. Ce sont pour
+l'instant les seules sources de perles et de pièces hors menu F1.
 
 ## Où ça se règle
 
@@ -34,9 +41,20 @@ Tout est dans `server/configs/quests.json` (relancer le serveur après une modif
 Types d'objectifs possibles : `building_level`, `buildings_level` (liste ou `["all"]`),
 `buildings_built`, `tech_count`, `tech`, `ships_owned` (avec `ship_type` en option),
 `fleet_size`, `ship_crewed`, `militia_all_types`, `captains_owned`, `captain_rarity`,
-`captain_stars`, `pve_wins` (avec `tier` en option), `counter`, `guild`.
+`captain_stars`, `pve_wins` (avec `tier` en option), `counter`, `guild`,
+et depuis le 07/12/2026 : `equipped_count` (pièces portées au total),
+`captain_equipped_full` (pièces portées par un même capitaine), `equipment_rarity`
+(une pièce de cette rareté ou mieux, Sac ou portée), `boss_attacks`, `boss_pct`
+(`level` = % de PV retirés sur un boss que le joueur a attaqué), `fleets_unlocked`,
+`friends`.
 Les compteurs (`counter`) : `captain_pulls`, `militia_recruited`, `fleets_sent`,
-`fleets_stationed`, `chat_messages`, `harvested`.
+`fleets_stationed`, `chat_messages`, `harvested`, `speedups_used` (colonnes
+`quest_*` de `players`), et dans la table `player_counters` : `forge_fusions`,
+`forge_successes`, `forge_epic_plus`, `duels_won` (PvE et boss), `heal_speedups`,
+`boosts_used`, `rum_loads`, `flagship_changes`, `calendar_weeks` (case 7 prise),
+`login_days` (cases du calendrier prises), `max_fleets_at_sea` (record, relevé à
+chaque ouverture du journal). Un compteur commence à zéro le jour de sa mise en
+ligne : ce qui a été fait avant ne compte pas.
 
 **Attention** : ne change pas l'`id` d'une quête déjà en ligne, sinon les joueurs
 pourraient la réclamer une deuxième fois.
@@ -45,7 +63,8 @@ pourraient la réclamer une deuxième fois.
 
 - L'avancement est recalculé à partir de l'état réel du joueur (bâtiments,
   recherches, navires, capitaines, victoires PvE…) : une quête ne peut pas être « ratée ».
-  Seuls les événements ci-dessus sont comptés à part (colonnes `quest_*` de `players`).
+  Seuls les événements ci-dessus sont comptés à part (colonnes `quest_*` de `players`
+  et table `player_counters`, voir `server/internal/counters`).
 - `GET /quests` donne les quêtes proposées ; `POST /quests/claim` avec `{"id": "..."}`
   ou `{"all": true}` donne la récompense. Une quête réclamée est notée dans
   `player_quest_claims` (une seule fois par joueur).

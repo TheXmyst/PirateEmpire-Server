@@ -43,6 +43,19 @@ const (
 	QuestCounterChatMessages     = "chat_messages"
 	QuestCounterHarvested        = "harvested"
 	QuestCounterSpeedupsUsed     = "speedups_used"
+
+	// Compteurs de la table player_counters (07/12/2026).
+	QuestCounterForgeFusions    = "forge_fusions"     // fusions tentées
+	QuestCounterForgeSuccesses  = "forge_successes"   // fusions réussies
+	QuestCounterForgeEpicPlus   = "forge_epic_plus"   // fusions réussies vers épique ou légendaire
+	QuestCounterDuelsWon        = "duels_won"         // duels de capitaines gagnés (PvE et boss)
+	QuestCounterHealSpeedups    = "heal_speedups"     // soins accélérés à l'Infirmerie
+	QuestCounterBoostsUsed      = "boosts_used"       // boosts de production utilisés
+	QuestCounterRumLoads        = "rum_loads"         // chargements de rhum à bord
+	QuestCounterFlagshipChanges = "flagship_changes"  // changements de navire amiral
+	QuestCounterCalendarWeeks   = "calendar_weeks"    // calendrier de connexion complété (case 7)
+	QuestCounterLoginDays       = "login_days"        // cases du calendrier prises (= jours de connexion)
+	QuestCounterMaxFleetsAtSea  = "max_fleets_at_sea" // record de flottes en mer en même temps
 )
 
 var knownQuestCounters = map[string]bool{
@@ -53,6 +66,17 @@ var knownQuestCounters = map[string]bool{
 	QuestCounterChatMessages:     true,
 	QuestCounterHarvested:        true,
 	QuestCounterSpeedupsUsed:     true,
+	QuestCounterForgeFusions:     true,
+	QuestCounterForgeSuccesses:   true,
+	QuestCounterForgeEpicPlus:    true,
+	QuestCounterDuelsWon:         true,
+	QuestCounterHealSpeedups:     true,
+	QuestCounterBoostsUsed:       true,
+	QuestCounterRumLoads:         true,
+	QuestCounterFlagshipChanges:  true,
+	QuestCounterCalendarWeeks:    true,
+	QuestCounterLoginDays:        true,
+	QuestCounterMaxFleetsAtSea:   true,
 }
 
 // Types d'objectifs reconnus.
@@ -72,6 +96,14 @@ var knownObjectiveTypes = map[string]bool{
 	"pve_wins":          true, // count victoires PvE de ce tier ou plus (0 = tous)
 	"counter":           true, // counter + count
 	"guild":             true, // membre d'une guilde
+	// 07/12/2026
+	"equipped_count":        true, // count pièces portées par tous les capitaines
+	"captain_equipped_full": true, // un capitaine qui porte au moins count pièces
+	"equipment_rarity":      true, // une pièce (Sac ou portée) de rareté >= rarity
+	"boss_attacks":          true, // count attaques du Capitaine des brumes
+	"boss_pct":              true, // level = % de PV retirés atteint sur un boss attaqué
+	"fleets_unlocked":       true, // count flottes utilisables (technos)
+	"friends":               true, // count amis
 }
 
 // QuestReward : ce que rapporte une quête.
@@ -378,6 +410,15 @@ type QuestPlayerState struct {
 	Counters map[string]float64
 	InGuild  bool
 	Claimed  map[string]bool
+
+	// 07/12/2026
+	// BagEquipment : pièces d'équipement du Sac (id -> quantité).
+	BagEquipment map[string]int
+	// BossAttacks : attaques du boss quotidien, tous jours confondus.
+	BossAttacks int
+	// BossBestPct : meilleur % de PV retirés sur un boss que le joueur a attaqué.
+	BossBestPct float64
+	Friends     int
 }
 
 // QuestStatus : une quête telle qu'envoyée au client.
@@ -559,8 +600,60 @@ func QuestProgress(d QuestDef, s *QuestPlayerState) (progress, target float64) {
 			return 1, 1
 		}
 		return 0, 1
+	case "equipped_count":
+		n := 0
+		for _, c := range s.Captains {
+			n += equippedPieces(c)
+		}
+		return math.Min(float64(n), count), count
+	case "captain_equipped_full":
+		best := 0
+		for _, c := range s.Captains {
+			if n := equippedPieces(c); n > best {
+				best = n
+			}
+		}
+		return math.Min(float64(best), count), count
+	case "equipment_rarity":
+		want := EquipmentRarityRank(o.Rarity)
+		has := func(id string) bool {
+			d, ok := EquipmentOf(id)
+			return ok && EquipmentRarityRank(d.Equipment.Rarity) >= want
+		}
+		for _, c := range s.Captains {
+			for _, id := range c.Equipment {
+				if has(id) {
+					return 1, 1
+				}
+			}
+		}
+		for id, q := range s.BagEquipment {
+			if q > 0 && has(id) {
+				return 1, 1
+			}
+		}
+		return 0, 1
+	case "boss_attacks":
+		return math.Min(float64(s.BossAttacks), count), count
+	case "boss_pct":
+		return math.Min(math.Floor(s.BossBestPct), float64(o.Level)), float64(o.Level)
+	case "fleets_unlocked":
+		return math.Min(float64(GetMaxFleets(s.Techs)), count), count
+	case "friends":
+		return math.Min(float64(s.Friends), count), count
 	}
 	return 0, 1
+}
+
+// equippedPieces : nombre de pièces portées par un capitaine.
+func equippedPieces(c domain.Captain) int {
+	n := 0
+	for _, id := range c.Equipment {
+		if id != "" {
+			n++
+		}
+	}
+	return n
 }
 
 func rarityRank(r string) int {
