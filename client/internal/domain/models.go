@@ -433,6 +433,8 @@ type CombatResult struct {
 	CaptainInjuredA *uuid.UUID    `json:"captain_injured_a,omitempty"`
 	CaptainInjuredB *uuid.UUID    `json:"captain_injured_b,omitempty"`
 	Applied         []string      `json:"applied,omitempty"`
+	// Duel des capitaines avant la bataille (nil : pas de duel)
+	Duel *DuelReport `json:"duel,omitempty"`
 
 	ReasonMessage string `json:"reason_message,omitempty"`
 	ReasonCode    string `json:"reason_code,omitempty"`
@@ -467,6 +469,34 @@ type CombatAttack struct {
 }
 
 // FleetCombatReport : dernier combat d'une flotte (envoyé par le serveur).
+// DuelReport : duel des capitaines (score du point de vue de A = nous).
+type DuelReport struct {
+	NameA  string `json:"name_a,omitempty"`
+	NameB  string `json:"name_b,omitempty"`
+	StatsA struct {
+		HP int `json:"hp"`
+	} `json:"stats_a"`
+	StatsB struct {
+		HP int `json:"hp"`
+	} `json:"stats_b"`
+	HPLeftA int `json:"hp_left_a"`
+	HPLeftB int `json:"hp_left_b"`
+	Rounds  []struct {
+		Number int `json:"number"`
+		Hits   []struct {
+			Attacker string `json:"attacker"`
+			Damage   int    `json:"damage"`
+			Crit     bool   `json:"crit,omitempty"`
+			Dodged   bool   `json:"dodged,omitempty"`
+		} `json:"hits"`
+	} `json:"rounds,omitempty"`
+	KO           string  `json:"ko,omitempty"`
+	Score        float64 `json:"score"`
+	DamageBonusA float64 `json:"damage_bonus_a"`
+	DamageBonusB float64 `json:"damage_bonus_b"`
+	Note         string  `json:"note,omitempty"`
+}
+
 type FleetCombatReport struct {
 	At     time.Time          `json:"at"`
 	Kind   string             `json:"kind"` // "pve" ou "pvp"

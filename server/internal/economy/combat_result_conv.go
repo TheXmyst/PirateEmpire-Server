@@ -68,5 +68,29 @@ func (cr *CombatResult) ToDTO() *dto.CombatResultDTO {
 		CaptainInjuredA: captainInjuredA,
 		CaptainInjuredB: captainInjuredB,
 		Applied:         cr.Applied,
+		Duel:            duelToDTO(cr.Duel),
 	}
+}
+
+// duelToDTO : déroulé du duel pour le rapport.
+func duelToDTO(d *DuelResult) *dto.DuelReportDTO {
+	if d == nil {
+		return nil
+	}
+	st := func(s StatBlock) dto.DuelStatsDTO {
+		return dto.DuelStatsDTO{HP: s.HP, Atk: s.Atk, Def: s.Def, Spd: s.Spd, Crit: s.Crit}
+	}
+	out := &dto.DuelReportDTO{
+		NameA: d.NameA, NameB: d.NameB, StatsA: st(d.StatsA), StatsB: st(d.StatsB),
+		HPLeftA: d.HPLeftA, HPLeftB: d.HPLeftB, KO: d.KO, Score: d.Score,
+		DamageBonusA: d.DamageBonusA, DamageBonusB: d.DamageBonusB, Note: d.Note,
+	}
+	for _, r := range d.Rounds {
+		dr := dto.DuelRoundDTO{Number: r.Number}
+		for _, h := range r.Hits {
+			dr.Hits = append(dr.Hits, dto.DuelHitDTO{Attacker: h.Attacker, Damage: h.Damage, Crit: h.Crit, Dodged: h.Dodged, HPAfter: h.HPAfter})
+		}
+		out.Rounds = append(out.Rounds, dr)
+	}
+	return out
 }
