@@ -112,6 +112,9 @@ type Player struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	Role      string    `json:"role"`
 	IsAdmin   bool      `json:"is_admin" gorm:"default:false"`
+	// IsDev : accès au menu développeur (triches sur son propre compte), donné
+	// par un admin depuis le F1. Aucun autre droit admin (handlers_dev_access.go).
+	IsDev bool `json:"is_dev" gorm:"default:false"`
 
 	// Unlocked Technologies (JSON Array of IDs)
 	UnlockedTechsJSON []byte   `json:"-" gorm:"column:unlocked_techs"`

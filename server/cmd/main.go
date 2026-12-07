@@ -338,9 +338,12 @@ func main() {
 		// Boss quotidien : dégâts attendus d'une flotte
 		protected.GET("/events/boss/estimate", api.BossEstimate)
 		protected.POST("/admin/give-items", api.AdminGiveItems)
+		// Accès développeur donné par l'admin (handlers_dev_access.go)
+		protected.GET("/admin/devs", api.AdminListDevs)
+		protected.POST("/admin/devs", api.AdminSetDev)
 	}
 
-	// Dev Routes (require authentication + admin check is done in handlers)
+	// Dev Routes (require authentication + admin-or-dev check is done in handlers)
 	// Only enabled if DEV_ROUTES_ENABLED env var is set to "1", "true", or "TRUE"
 	devRoutesEnabled := envBool("DEV_ROUTES_ENABLED")
 	logger.Info("[BOOT] dev routes enabled", "enabled", devRoutesEnabled)

@@ -342,12 +342,12 @@ func GetLeaderboardGuilds(c echo.Context) error {
 	return c.JSON(http.StatusOK, out)
 }
 
-// AdminGuildTicket : POST /admin/guild-ticket — l'admin se rend un ticket de
+// AdminGuildTicket : POST /admin/guild-ticket — l'admin (ou un dev) se rend un ticket de
 // guilde (pour tester la fondation). Remplace l'ancien bouton local du F1.
 func AdminGuildTicket(c echo.Context) error {
 	p := auth.GetAuthenticatedPlayer(c)
-	if err := checkDevAdmin(p); err != nil {
-		return c.JSON(http.StatusForbidden, map[string]string{"error": "Accès refusé: admin uniquement"})
+	if err := checkDevAccess(p); err != nil {
+		return c.JSON(http.StatusForbidden, map[string]string{"error": msgDevOnly})
 	}
 	db := repository.GetDB()
 	if err := db.Table("players").Where("id = ? AND guild_ticket < 1", p.ID).Update("guild_ticket", 1).Error; err != nil {

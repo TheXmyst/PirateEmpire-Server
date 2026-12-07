@@ -171,6 +171,7 @@ type LoginResponse struct {
 	IslandID uuid.UUID `json:"island_id"`
 	Role     string    `json:"role"`
 	IsAdmin  bool      `json:"is_admin"`
+	IsDev    bool      `json:"is_dev"`
 	Token    string    `json:"token,omitempty"` // Auth token for Bearer authentication
 }
 

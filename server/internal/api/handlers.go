@@ -51,6 +51,7 @@ type LoginResponse struct {
 	IslandID uuid.UUID `json:"island_id"` // Simplified: Assume 1 island for now
 	Role     string    `json:"role"`
 	IsAdmin  bool      `json:"is_admin"`
+	IsDev    bool      `json:"is_dev"`
 	Token    string    `json:"token,omitempty"` // Optional: auth token for Bearer authentication
 	// Tickets de gacha gagnés à cette connexion (quotidien + niveaux d'HdV)
 	TicketsGranted int `json:"tickets_granted,omitempty"`
@@ -365,6 +366,7 @@ func loginSuccess(c echo.Context, db *gorm.DB, player *domain.Player, ttl time.D
 		IslandID: island.ID,
 		Role:     player.Role,
 		IsAdmin:  player.IsAdmin,
+		IsDev:    player.IsDev,
 		Token:    token,
 
 		TicketsGranted: ticketRewards.Total(),
@@ -1840,7 +1842,7 @@ func DevAddResources(c echo.Context) error {
 	// Get authenticated player from context (set by RequireAuth middleware)
 	// Do NOT trust req.PlayerID from client - use authenticated player only
 	player := auth.GetAuthenticatedPlayer(c)
-	if err := checkDevAdmin(player); err != nil {
+	if err := checkDevAccess(player); err != nil {
 		return c.JSON(http.StatusForbidden, map[string]string{"error": err.Error()})
 	}
 	playerID := player.ID
@@ -1887,7 +1889,7 @@ func DevFinishBuilding(c echo.Context) error {
 	// Get authenticated player from context (set by RequireAuth middleware)
 	// Do NOT trust req.PlayerID from client - use authenticated player only
 	player := auth.GetAuthenticatedPlayer(c)
-	if err := checkDevAdmin(player); err != nil {
+	if err := checkDevAccess(player); err != nil {
 		return c.JSON(http.StatusForbidden, map[string]string{"error": err.Error()})
 	}
 	playerID := player.ID
@@ -1926,7 +1928,7 @@ func DevFinishResearch(c echo.Context) error {
 	// Get authenticated player from context (set by RequireAuth middleware)
 	// Do NOT trust req.PlayerID from client - use authenticated player only
 	player := auth.GetAuthenticatedPlayer(c)
-	if err := checkDevAdmin(player); err != nil {
+	if err := checkDevAccess(player); err != nil {
 		return c.JSON(http.StatusForbidden, map[string]string{"error": err.Error()})
 	}
 
@@ -1949,7 +1951,7 @@ func DevFinishShip(c echo.Context) error {
 	// Get authenticated player from context (set by RequireAuth middleware)
 	// Do NOT trust req.PlayerID from client - use authenticated player only
 	player := auth.GetAuthenticatedPlayer(c)
-	if err := checkDevAdmin(player); err != nil {
+	if err := checkDevAccess(player); err != nil {
 		return c.JSON(http.StatusForbidden, map[string]string{"error": err.Error()})
 	}
 	playerID := player.ID
@@ -1979,7 +1981,7 @@ func DevTimeSkip(c echo.Context) error {
 	// Get authenticated player from context (set by RequireAuth middleware)
 	// Do NOT trust req.PlayerID from client - use authenticated player only
 	player := auth.GetAuthenticatedPlayer(c)
-	if err := checkDevAdmin(player); err != nil {
+	if err := checkDevAccess(player); err != nil {
 		return c.JSON(http.StatusForbidden, map[string]string{"error": err.Error()})
 	}
 	playerID := player.ID
@@ -2047,7 +2049,7 @@ func DevGrantCaptain(c echo.Context) error {
 
 	// Get authenticated player from context
 	player := auth.GetAuthenticatedPlayer(c)
-	if err := checkDevAdmin(player); err != nil {
+	if err := checkDevAccess(player); err != nil {
 		return c.JSON(http.StatusForbidden, map[string]string{"error": "Accès refusé: admin uniquement"})
 	}
 	playerID := player.ID
@@ -2100,7 +2102,7 @@ func DevGrantTickets(c echo.Context) error {
 
 	// Get authenticated player from context
 	player := auth.GetAuthenticatedPlayer(c)
-	if err := checkDevAdmin(player); err != nil {
+	if err := checkDevAccess(player); err != nil {
 		return c.JSON(http.StatusForbidden, map[string]string{"error": "Accès refusé: admin uniquement"})
 	}
 	playerID := player.ID
@@ -3023,7 +3025,7 @@ func DevSimulateEngagement(c echo.Context) error {
 
 	// Get authenticated player from context
 	player := auth.GetAuthenticatedPlayer(c)
-	if err := checkDevAdmin(player); err != nil {
+	if err := checkDevAccess(player); err != nil {
 		return c.JSON(http.StatusForbidden, map[string]string{"error": "Accès refusé: admin uniquement"})
 	}
 	playerID := player.ID
@@ -3307,7 +3309,7 @@ type DevSetShipMilitiaResponse struct {
 func DevSetShipMilitia(c echo.Context) error {
 	// Get authenticated player from context
 	player := auth.GetAuthenticatedPlayer(c)
-	if err := checkDevAdmin(player); err != nil {
+	if err := checkDevAccess(player); err != nil {
 		return c.JSON(http.StatusForbidden, map[string]string{"error": "Accès refusé: admin uniquement"})
 	}
 	playerID := player.ID

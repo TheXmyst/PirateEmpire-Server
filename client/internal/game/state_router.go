@@ -46,15 +46,18 @@ func (g *Game) updateByState() error {
 		return g.UpdateLogin()
 	}
 
-	// Toggle Dev Menu with F1 (now allowed for any logged-in player)
-	if isKeyJustPressed(ebiten.KeyF1) {
-		if g.player != nil {
-			g.showDevMenu = !g.showDevMenu
-		}
+	// Menu dev (F1) : admins et joueurs à qui un admin a donné l'accès dev.
+	// Le serveur revérifie chaque triche ; ici on ne fait que cacher le menu.
+	if isKeyJustPressed(ebiten.KeyF1) && g.hasDevMenu() {
+		g.showDevMenu = !g.showDevMenu
+	}
+	if g.showDevMenu && !g.hasDevMenu() {
+		g.showDevMenu = false // accès retiré pendant la partie
 	}
 	g.updateDevTechInput()
 	g.updateMailAdminInput()
 	g.updateGiveAdminInput()
+	g.updateDevAccessInput()
 
 	// Play island music during gameplay (NOT during world map if using DMS)
 	if g.state == StatePlaying && g.audioManager != nil {

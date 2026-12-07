@@ -11,6 +11,7 @@ type PlayerDTO struct {
 	UpdatedAt                    time.Time  `json:"updated_at"`
 	Role                         string     `json:"role"`
 	IsAdmin                      bool       `json:"is_admin"`
+	IsDev                        bool       `json:"is_dev"`
 	UnlockedTechs                []string   `json:"unlocked_techs"`
 	ResearchingTechID            string     `json:"researching_tech_id"`
 	ResearchFinishTime           time.Time  `json:"research_finish_time"`

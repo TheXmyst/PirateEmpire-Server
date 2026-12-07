@@ -218,6 +218,7 @@ func (g *Game) attemptLogin() {
 		g.player.ID = resp.PlayerID
 		g.player.Username = username
 		g.player.IsAdmin = resp.IsAdmin
+		g.player.IsDev = resp.IsDev
 		if resp.Role != "" {
 			g.player.Role = resp.Role
 		}
