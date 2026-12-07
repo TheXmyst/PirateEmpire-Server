@@ -179,7 +179,7 @@ func (g *Game) DrawShipList(screen *ebiten.Image, x, y, w, h float64) {
 			if j > 0 {
 				clr = themeMuted
 				line = strings.ReplaceAll(strings.ReplaceAll(line, " | ", " · "), "PV:", "PV")
-				line = strings.ReplaceAll(line, "Cargo:", "Cargaison")
+				line = strings.ReplaceAll(strings.ReplaceAll(line, "Cargo:", "Cargaison"), "Récolte:", "Récolte x")
 			}
 			drawText(view, line, bodyFace(13, false), textX, cardTop+40+float64(j)*18, clr, alignLeft)
 		}

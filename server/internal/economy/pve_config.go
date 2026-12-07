@@ -10,6 +10,7 @@ package economy
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"sync"
 
@@ -27,6 +28,28 @@ type PveTierConfig struct {
 	CaptainLevelMax int                             `json:"captain_level_max"`
 	Loot            map[domain.ResourceType]float64 `json:"loot"`          // butin en cas de victoire
 	TicketChance    float64                         `json:"ticket_chance"` // chance d'un ticket de gacha
+	// Cibles partagées par mer (06/12/2026)
+	Share          float64 `json:"share"`           // part des cibles de la mer dans ce palier
+	ZoneRadius     float64 `json:"zone_radius"`     // distance max au centre de la mer (0 = toute la mer)
+	RespawnMinutes float64 `json:"respawn_minutes"` // délai avant qu'une cible coulée réapparaisse
+}
+
+// PveSeaConfig : flotte de cibles commune à tous les joueurs d'une mer.
+type PveSeaConfig struct {
+	TargetsPerIsland float64 `json:"targets_per_island"` // 0,5 = 1 cible pour 2 îles
+	MinTargets       int     `json:"min_targets"`
+	MaxTargets       int     `json:"max_targets"`
+	HalfSize         float64 `json:"half_size"`        // demi-largeur de la zone jouable (mer = ±800)
+	Spacing          float64 `json:"spacing"`          // écart minimum entre deux cibles
+	IslandClearance  float64 `json:"island_clearance"` // écart minimum avec une île
+	PatrolRadius     float64 `json:"patrol_radius"`    // une cible patrouille autour de son point
+}
+
+// PveStrongFleetConfig : une flotte bien trop forte pour le palier ne touche
+// qu'une part du butin (et de la chance de ticket).
+type PveStrongFleetConfig struct {
+	TierGap      int     `json:"tier_gap"`      // écart de rang navire - palier à partir duquel on réduit
+	RewardFactor float64 `json:"reward_factor"` // part du butin gardée
 }
 
 // PveLossConfig : pertes du joueur après un combat PvE.
@@ -38,41 +61,44 @@ type PveLossConfig struct {
 
 // PveConfig : contenu de configs/pve.json.
 type PveConfig struct {
-	TargetsPerTier int             `json:"targets_per_tier"`
-	Tiers          []PveTierConfig `json:"tiers"` // palier 1 = Tiers[0]
-	Losses         PveLossConfig   `json:"losses"`
+	Tiers       []PveTierConfig      `json:"tiers"` // palier 1 = Tiers[0]
+	Losses      PveLossConfig        `json:"losses"`
+	Sea         PveSeaConfig         `json:"sea"`
+	StrongFleet PveStrongFleetConfig `json:"strong_fleet"`
 }
 
 func defaultPveConfig() PveConfig {
 	return PveConfig{
-		TargetsPerTier: 3,
 		Tiers: []PveTierConfig{
 			{
 				Label: "Épaves", Names: []string{"Corsaires égarés", "Pirates solitaires", "Épaves errantes"},
 				Ships: []string{"sloop"}, Morale: 40, HullFactor: 0.8, CaptainLevelMin: 1, CaptainLevelMax: 10,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 1000, domain.Wood: 500},
-				TicketChance: 0.05,
+				TicketChance: 0.05, Share: 0.40, ZoneRadius: 0, RespawnMinutes: 5,
 			},
 			{
 				Label: "Chasseurs", Names: []string{"Chasseurs de primes", "Corsaires aguerris", "Raiders expérimentés"},
 				Ships: []string{"brigantine", "brigantine"}, Morale: 55, HullFactor: 1, CaptainLevelMin: 21, CaptainLevelMax: 30,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 1500, domain.Wood: 1200, domain.Stone: 900, domain.Rum: 900},
-				TicketChance: 0.20,
+				TicketChance: 0.20, Share: 0.30, ZoneRadius: 0, RespawnMinutes: 10,
 			},
 			{
 				Label: "Flibustiers", Names: []string{"Escadre fantôme", "Frères de la côte", "Légion noire"},
 				Ships: []string{"frigate", "frigate"}, Morale: 70, HullFactor: 1, CaptainLevelMin: 41, CaptainLevelMax: 50,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 2250, domain.Wood: 1800, domain.Stone: 1350, domain.Rum: 1350},
-				TicketChance: 0.30,
+				TicketChance: 0.30, Share: 0.20, ZoneRadius: 550, RespawnMinutes: 20,
 			},
 			{
 				Label: "Armada", Names: []string{"Armada redoutable", "Flotte du Kraken", "Escadre royale déchue"},
 				Ships: []string{"galleon", "frigate", "frigate"}, Morale: 70, HullFactor: 1, CaptainLevelMin: 61, CaptainLevelMax: 70,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 6000, domain.Wood: 6000, domain.Stone: 4000, domain.Rum: 4000},
-				TicketChance: 0.40,
+				TicketChance: 0.40, Share: 0.10, ZoneRadius: 400, RespawnMinutes: 40,
 			},
 		},
 		Losses: PveLossConfig{DefeatSinkBase: 0.10, DefeatSinkIntensity: 0.40, SinkOnVictory: false},
+		Sea: PveSeaConfig{TargetsPerIsland: 0.5, MinTargets: 12, MaxTargets: 30, HalfSize: 760,
+			Spacing: 200, IslandClearance: 90, PatrolRadius: 120},
+		StrongFleet: PveStrongFleetConfig{TierGap: 2, RewardFactor: 0.25},
 	}
 }
 
@@ -106,9 +132,6 @@ func LoadPveConfigData(data []byte) error {
 }
 
 func validatePveConfig(c *PveConfig) error {
-	if c.TargetsPerTier < 1 {
-		return fmt.Errorf("pve config: targets_per_tier doit être au moins 1")
-	}
 	if len(c.Tiers) == 0 {
 		return fmt.Errorf("pve config: aucun palier")
 	}
@@ -131,6 +154,9 @@ func validatePveConfig(c *PveConfig) error {
 		if t.CaptainLevelMin < 1 || t.CaptainLevelMax < t.CaptainLevelMin {
 			return fmt.Errorf("pve config: palier %d, niveaux de capitaine invalides", n)
 		}
+		if t.Share < 0 || t.ZoneRadius < 0 || t.RespawnMinutes <= 0 {
+			return fmt.Errorf("pve config: palier %d, share/zone_radius >= 0 et respawn_minutes > 0", n)
+		}
 		if t.TicketChance < 0 || t.TicketChance > 1 {
 			return fmt.Errorf("pve config: palier %d, ticket_chance hors de [0, 1]", n)
 		}
@@ -139,6 +165,14 @@ func validatePveConfig(c *PveConfig) error {
 				return fmt.Errorf("pve config: palier %d, butin %q invalide", n, res)
 			}
 		}
+	}
+	sc := c.Sea
+	if sc.MinTargets < len(c.Tiers) || sc.MaxTargets < sc.MinTargets || sc.TargetsPerIsland < 0 ||
+		sc.HalfSize <= 0 || sc.Spacing < 0 || sc.IslandClearance < 0 || sc.PatrolRadius < 0 {
+		return fmt.Errorf("pve config: section sea invalide")
+	}
+	if c.StrongFleet.TierGap < 1 || c.StrongFleet.RewardFactor < 0 || c.StrongFleet.RewardFactor > 1 {
+		return fmt.Errorf("pve config: strong_fleet invalide (tier_gap >= 1, reward_factor entre 0 et 1)")
 	}
 	l := c.Losses
 	if l.DefeatSinkBase < 0 || l.DefeatSinkIntensity < 0 || l.DefeatSinkBase+l.DefeatSinkIntensity > 1 {
@@ -184,4 +218,53 @@ func PveLoot(tier int) map[domain.ResourceType]float64 {
 func PveLossRules() LossRules {
 	l := GetPveConfig().Losses
 	return LossRules{SinkBase: l.DefeatSinkBase, SinkIntensity: l.DefeatSinkIntensity, SinkOnVictory: l.SinkOnVictory}
+}
+
+// shipRank : rang d'un type de navire (sloop 1 ... vaisseau de guerre 5).
+func shipRank(shipType string) int {
+	switch shipType {
+	case "sloop":
+		return 1
+	case "brigantine":
+		return 2
+	case "frigate":
+		return 3
+	case "galleon":
+		return 4
+	case "manowar":
+		return 5
+	}
+	return 1
+}
+
+// PveRewardFactor : part du butin (et de la chance de ticket) d'une victoire.
+// Une flotte dont le plus gros navire dépasse le palier de tier_gap rangs ou
+// plus (ex. une frégate sur le palier 1) ne touche que reward_factor : les
+// gros joueurs laissent les petites cibles aux débutants.
+func PveRewardFactor(f *domain.Fleet, tier int) float64 {
+	best := 0
+	for _, s := range f.Ships {
+		if r := shipRank(s.Type); r > best {
+			best = r
+		}
+	}
+	sf := GetPveConfig().StrongFleet
+	if best-tier >= sf.TierGap {
+		return sf.RewardFactor
+	}
+	return 1
+}
+
+// ScaleLoot : multiplie les ressources d'un butin (arrondi vers le bas, les
+// tickets ne sont pas touchés).
+func ScaleLoot(loot map[domain.ResourceType]float64, f float64) {
+	if f == 1 {
+		return
+	}
+	for res, v := range loot {
+		if res == domain.CaptainTicket {
+			continue
+		}
+		loot[res] = math.Floor(v * f)
+	}
 }

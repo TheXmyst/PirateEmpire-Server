@@ -3,7 +3,8 @@
         "sloop": {
             "name": "Sloop",
             "max_health": 100,
-            "cargo_capacity": 500,
+            "cargo_capacity": 1000,
+            "harvest_power": 0.6,
             "base_speed": 1.2,
             "build_time": 3600,
             "cost": {
@@ -20,7 +21,8 @@
         "brigantine": {
             "name": "Brigantin",
             "max_health": 250,
-            "cargo_capacity": 1200,
+            "cargo_capacity": 1800,
+            "harvest_power": 0.7,
             "base_speed": 1.0,
             "build_time": 7200,
             "cost": {
@@ -39,7 +41,8 @@
         "frigate": {
             "name": "Frégate",
             "max_health": 500,
-            "cargo_capacity": 1500,
+            "cargo_capacity": 2500,
+            "harvest_power": 0.85,
             "base_speed": 0.9,
             "build_time": 14400,
             "cost": {
@@ -59,6 +62,7 @@
             "name": "Galion",
             "max_health": 1200,
             "cargo_capacity": 5000,
+            "harvest_power": 1.0,
             "base_speed": 0.7,
             "build_time": 28800,
             "cost": {
@@ -78,6 +82,7 @@
             "name": "Vaisseau de Guerre",
             "max_health": 3000,
             "cargo_capacity": 8000,
+            "harvest_power": 1.4,
             "base_speed": 0.6,
             "build_time": 86400,
             "cost": {

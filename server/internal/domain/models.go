@@ -409,46 +409,6 @@ func (f *Fleet) AfterFind(tx *gorm.DB) (err error) {
 	return nil
 }
 
-// ComputePayload calculates transient cargo stats.
-// Logic moved here to avoid circular dependency with economy package.
-func (f *Fleet) ComputePayload() {
-	capacity := 0.0
-	for _, s := range f.Ships {
-		cap := 0.0
-		switch s.Type {
-		case "sloop":
-			cap = 500
-		case "brigantine":
-			cap = 1500
-		case "frigate":
-			cap = 3000
-		case "galleon":
-			cap = 8000
-		case "manowar":
-			cap = 12000
-		default:
-			cap = 500 // Fallback
-		}
-		capacity += cap
-	}
-
-	used := 0.0
-	if f.Cargo != nil {
-		for _, amount := range f.Cargo {
-			used += amount
-		}
-	}
-
-	free := capacity - used
-	if free < 0 {
-		free = 0
-	}
-
-	f.CargoCapacity = capacity
-	f.CargoUsed = used
-	f.CargoFree = free
-}
-
 // CargoLoaded returns the total amount of resources currently in cargo.
 func (f *Fleet) CargoLoaded() float64 {
 	used := 0.0

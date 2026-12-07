@@ -15,13 +15,8 @@ func ComputeFleetPayload(f *domain.Fleet) (capacity, used, free float64) {
 		capacity += cap
 	}
 
-	// 2. Calculate Used Space
-	used = 0.0
-	if f.Cargo != nil {
-		for _, amount := range f.Cargo {
-			used += amount
-		}
-	}
+	// 2. Calculate Used Space (le rhum de réserve ne compte pas, cf. CargoUsed)
+	used = CargoUsed(f)
 
 	// 3. Calculate Free Space
 	free = capacity - used
@@ -30,6 +25,36 @@ func ComputeFleetPayload(f *domain.Fleet) (capacity, used, free float64) {
 	}
 
 	return capacity, used, free
+}
+
+// CargoUsed : place occupée dans la cale. Le rhum de réserve (jusqu'à
+// RumReserveHours heures de consommation) est rangé à part, dans la soute à
+// rhum, et ne prend pas de place (choix de Kevin, 06/12/2026).
+func CargoUsed(f *domain.Fleet) float64 {
+	used := 0.0
+	for res, amount := range f.Cargo {
+		if res == domain.CaptainTicket {
+			continue
+		}
+		used += amount
+	}
+	if f.Cargo != nil {
+		reserve := math.Min(f.Cargo[domain.Rum], RumReserveCap(len(f.Ships)))
+		used -= reserve
+	}
+	if used < 0 {
+		used = 0
+	}
+	return used
+}
+
+// FillPayload remplit les champs d'affichage de la cale (capacité réelle de
+// configs/ships.json, place utilisée hors rhum de réserve, place libre).
+func FillPayload(f *domain.Fleet) {
+	capacity, used, free := ComputeFleetPayload(f)
+	f.CargoCapacity = capacity
+	f.CargoUsed = used
+	f.CargoFree = free
 }
 
 // CalculateRumConsumptionPerMinute returns the amount of Rum consumed per minute by the fleet.

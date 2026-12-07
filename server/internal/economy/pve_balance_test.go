@@ -132,26 +132,6 @@ func TestPveFixedCompositions(t *testing.T) {
 	}
 }
 
-func TestPveTargetsCoverAllTiers(t *testing.T) {
-	targets := generatePveTargets(uuid.New(), 0, 0)
-	count := map[int]int{}
-	for _, tg := range targets {
-		count[tg.Tier]++
-		if len(tg.Ships) == 0 {
-			t.Errorf("cible %q sans composition", tg.Name)
-		}
-		tc := GetPveTier(tg.Tier)
-		if tg.Captain.Level < tc.CaptainLevelMin || tg.Captain.Level > tc.CaptainLevelMax {
-			t.Errorf("palier %d : capitaine niveau %d", tg.Tier, tg.Captain.Level)
-		}
-	}
-	for tier := 1; tier <= 4; tier++ {
-		if count[tier] != 3 {
-			t.Errorf("palier %d : %d cibles, attendu 3", tier, count[tier])
-		}
-	}
-}
-
 func TestPveLootPerTier(t *testing.T) {
 	want := map[int]float64{1: 1500, 2: 4500, 3: 6750, 4: 20000}
 	for tier, total := range want {

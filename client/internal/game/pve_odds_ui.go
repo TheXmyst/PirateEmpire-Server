@@ -149,6 +149,9 @@ func (g *Game) drawPveOddsBlock(screen *ebiten.Image, x, y, w float64) float64 {
 	drawText(screen, fmt.Sprintf("%s · %d %% de victoires sur 20 combats simulés", word, o.WinPct), bodyFace(14, true), x+w/2, y+8, color.NRGBA{255, 250, 235, 255}, alignCenter)
 	y += h + 10
 	y = seaWrap(screen, pveLootText(o), x, y, w, 13, themeGold)
+	if o.RewardPct > 0 && o.RewardPct < 100 {
+		y = seaWrap(screen, fmt.Sprintf("Butin réduit à %d %% : ta flotte est trop forte pour ce palier.", o.RewardPct), x, y, w, 13, themeMuted)
+	}
 	if o.TicketPct > 0 {
 		y = seaWrap(screen, fmt.Sprintf("Ticket de capitaine : %d %% de chance", o.TicketPct), x, y, w, 13, themeGold)
 	}

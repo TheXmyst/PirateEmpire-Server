@@ -87,20 +87,26 @@ func TransferToFleet(c echo.Context) error {
 		}
 
 		// SSOT: Compute Capacity immediately
-		fleet.ComputePayload()
+		economy.FillPayload(&fleet)
 
 		// Check Capacity
-		if fleet.CargoLoaded()+req.Amount > fleet.CargoCapacity {
+		if fleet.Cargo == nil {
+			fleet.Cargo = make(map[domain.ResourceType]float64)
+		}
+		fleet.Cargo[req.Resource] += req.Amount
+		usedAfter := economy.CargoUsed(&fleet)
+		fleet.Cargo[req.Resource] -= req.Amount
+		if usedAfter > fleet.CargoCapacity+0.001 {
 			// Debug Log (Requested for diagnosis)
 			logger.Warn("[CARGO] transfer refused",
 				"fleet", fleet.Name,
 				"ships", len(fleet.Ships),
 				"cap", fleet.CargoCapacity,
 				"used", fleet.CargoLoaded(),
-				"free", fleet.CargoCapacity-fleet.CargoLoaded(),
+				"free", fleet.CargoFree,
 				"need", req.Amount,
 				"cargo", fleet.Cargo)
-			return fmt.Errorf("Pas assez de place dans la cale : %.0f de libre, il en faut %.0f", fleet.CargoCapacity-fleet.CargoLoaded(), req.Amount)
+			return fmt.Errorf("Pas assez de place dans la cale : %.0f de libre, il en faut %.0f", fleet.CargoFree, req.Amount)
 		}
 
 		// EXECUTE TRANSFER
@@ -108,7 +114,7 @@ func TransferToFleet(c echo.Context) error {
 		fleet.Cargo[req.Resource] += req.Amount
 
 		// Update transient fields for response
-		fleet.ComputePayload()
+		economy.FillPayload(&fleet)
 
 		// Save hook handles JSON serialization
 		if err := tx.Save(&island).Error; err != nil {
@@ -213,7 +219,7 @@ func TransferToIsland(c echo.Context) error {
 		}
 
 		// SSOT: Compute Capacity and update fields
-		fleet.ComputePayload()
+		economy.FillPayload(&fleet)
 
 		if err := tx.Save(&fleet).Error; err != nil {
 			return err

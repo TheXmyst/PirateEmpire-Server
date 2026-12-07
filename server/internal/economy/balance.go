@@ -45,7 +45,7 @@ const (
 	// NodeRateWoodStone, NodeRateRum, NodeRateGold : débit de base (par seconde).
 	NodeRateWoodStone = 0.3
 	NodeRateRum       = 0.2
-	NodeRateGold      = 0.1
+	NodeRateGold      = 0.2 // x2 le 06/12/2026 (l'or reste la ressource qui bloque)
 	// NodeDurationBonusPerMinute : bonus de débit par minute passée sur le nœud,
 	// plafonné à NodeMaxDurationBonus (x2 après 100 min).
 	NodeDurationBonusPerMinute = 0.01
@@ -73,6 +73,21 @@ func NodeHarvestRatePerSec(res domain.ResourceType, richness, minutesStationed f
 		bonus = 1.0
 	}
 	return base * richness * bonus
+}
+
+// FleetHarvestPower renvoie la force de récolte d'une flotte : somme des
+// harvest_power de ses navires (configs/ships.json). Elle multiplie le débit
+// des spots : plus de navires (ou de plus gros) = récolte plus rapide.
+func FleetHarvestPower(f *domain.Fleet) float64 {
+	power := 0.0
+	for _, s := range f.Ships {
+		if cfg, err := GetShipStats(s.Type); err == nil && cfg.HarvestPower > 0 {
+			power += cfg.HarvestPower
+		} else {
+			power += 0.6 // valeur de secours (force du Sloop)
+		}
+	}
+	return power
 }
 
 // FleetCargoCapacity renvoie la capacité totale de cale d'une flotte.
@@ -191,7 +206,7 @@ func ShipCargoCapacity(shipType string) float64 {
 	if cfg, err := GetShipStats(shipType); err == nil && cfg.CargoCapacity > 0 {
 		return cfg.CargoCapacity
 	}
-	return 500 // Valeur de secours (capacité du Sloop)
+	return 1000 // Valeur de secours (capacité du Sloop)
 }
 
 // TicketRewards décrit les tickets gagnés lors d'une réclamation.
