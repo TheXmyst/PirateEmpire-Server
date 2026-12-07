@@ -24,18 +24,9 @@ const (
 	oceanInfoEvery    = 30 * time.Second
 )
 
-// activeFleet : la flotte active du joueur (nil s'il n'en a pas).
+// activeFleet : la flotte qui reçoit les ordres en mer (fleet_dispatch.go).
 func (g *Game) activeFleet() *domain.Fleet {
-	if g.player == nil || len(g.player.Islands) == 0 || g.player.Islands[0].ActiveFleetID == nil {
-		return nil
-	}
-	is := &g.player.Islands[0]
-	for i := range is.Fleets {
-		if is.Fleets[i].ID == *is.ActiveFleetID {
-			return &is.Fleets[i]
-		}
-	}
-	return nil
+	return g.commandFleet()
 }
 
 // fleetInView : la flotte navigue dans la zone affichée (sa mer ou l'océan).
@@ -246,15 +237,15 @@ func (g *Game) gateHit(mx, my float64) (float64, float64, bool) {
 func (g *Game) handleGateClick(gx, gy float64) {
 	f := g.activeFleet()
 	if f == nil {
-		g.showToast("Choisis d'abord une flotte active dans le menu Flotte.")
+		g.showToast("Aucune flotte en mer : attaque une cible pour en faire partir une.")
 		return
 	}
 	if !g.ui.OceanView && f.InOcean() {
-		g.showToast("Ta flotte active est déjà dans l'océan primordial.")
+		g.showToast(f.Name + " est déjà dans l'océan primordial.")
 		return
 	}
 	if g.ui.OceanView && !f.InOcean() {
-		g.showToast("Ta flotte active est dans ta mer : fais-la passer par le passage au nord de ta mer.")
+		g.showToast(f.Name + " est dans ta mer : fais-la passer par le passage au nord de ta mer.")
 		return
 	}
 	switch f.State {

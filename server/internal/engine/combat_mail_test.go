@@ -23,7 +23,7 @@ func TestDefenseReportIsMirrored(t *testing.T) {
 		ShipsDestroyedA: []uuid.UUID{sunk},
 		Rounds:          []economy.CombatRound{{RoundNumber: 1, ShipsAliveA: 3, ShipsAliveB: 1}},
 	}
-	sendDefenseReport(db, defender, "Barbe_Noire", res, map[domain.ResourceType]float64{domain.Gold: 50})
+	sendDefenseReport(db, defender, "Barbe_Noire", res, map[domain.ResourceType]float64{domain.Gold: 50}, 0)
 
 	var m domain.Mail
 	if err := db.First(&m, "player_id = ?", defender).Error; err != nil {

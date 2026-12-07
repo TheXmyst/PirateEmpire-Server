@@ -160,11 +160,9 @@ func (g *Game) drawPveOddsBlock(screen *ebiten.Image, x, y, w float64) float64 {
 }
 
 // activeFleetID : la flotte active du joueur (celle qui part attaquer).
+// activeFleetID : la flotte qui partirait sur une cible (fleet_dispatch.go).
 func (g *Game) activeFleetID() string {
-	if g.player == nil || len(g.player.Islands) == 0 || g.player.Islands[0].ActiveFleetID == nil {
-		return ""
-	}
-	return g.player.Islands[0].ActiveFleetID.String()
+	return g.nextFreeFleetID()
 }
 
 // seaDangerRating : composition et pastille sous l'étiquette d'une flotte
@@ -176,7 +174,7 @@ func (g *Game) seaDangerRating(screen *ebiten.Image, target domain.PveTarget, cx
 	fleetID := g.activeFleetID()
 	switch e := g.pveOdds(target.ID, fleetID, false); {
 	case fleetID == "":
-		line = "Aucune flotte active"
+		line = "Aucune flotte au port"
 	case e == nil || (e.odds == nil && e.err == ""):
 		line = "Estimation…"
 	case e.odds == nil:

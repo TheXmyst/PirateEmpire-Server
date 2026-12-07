@@ -106,17 +106,13 @@ func (g *Game) recallButtonRect() (x, y, w, h float64) {
 	return float64(g.screenWidth) - w - 12, 190, w, h
 }
 
-// recallButtonVisible : la flotte active est en mer et peut rentrer.
+// recallButtonVisible : la flotte choisie est en mer et peut rentrer.
 func (g *Game) recallButtonVisible() bool {
-	if g.player == nil || len(g.player.Islands) == 0 || g.player.Islands[0].ActiveFleetID == nil {
+	f := g.commandFleet()
+	if f == nil {
 		return false
 	}
-	for _, f := range g.player.Islands[0].Fleets {
-		if f.ID == *g.player.Islands[0].ActiveFleetID {
-			return !(f.State == domain.FleetStateIdle || f.State == domain.FleetStateReturning || f.State == domain.FleetStateReturningFromAttack)
-		}
-	}
-	return false
+	return !(f.State == domain.FleetStateIdle || f.State == domain.FleetStateReturning || f.State == domain.FleetStateReturningFromAttack)
 }
 
 func (g *Game) DrawRecallButton(screen *ebiten.Image) {
