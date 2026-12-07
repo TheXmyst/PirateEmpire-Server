@@ -62,8 +62,9 @@ func fleetOwnerID(db *gorm.DB, fleet *domain.Fleet) uuid.UUID {
 
 // sendDefenseReport : le joueur attaqué reçoit lui aussi son rapport, vu de
 // son côté (A = sa défense, B = l'attaquant). Ses navires ne coulent pas en
-// défense (voir executePvpCombat) : ses pertes restent donc à zéro.
-func sendDefenseReport(db *gorm.DB, defenderID uuid.UUID, attackerName string, res *economy.CombatResult, loot map[domain.ResourceType]float64) {
+// défense (voir executePvpCombat) ; seule la garnison perd des hommes
+// (garrisonLost, retirés de la réserve de milice).
+func sendDefenseReport(db *gorm.DB, defenderID uuid.UUID, attackerName string, res *economy.CombatResult, loot map[domain.ResourceType]float64, garrisonLost int) {
 	if db == nil || res == nil || defenderID == uuid.Nil {
 		return
 	}
@@ -86,11 +87,12 @@ func sendDefenseReport(db *gorm.DB, defenderID uuid.UUID, attackerName string, r
 	}
 	mirrored.Applied = nil
 	rep := dto.FleetCombatReportDTO{
-		At:     time.Now().UTC(),
-		Kind:   "pvp",
-		Side:   "defense",
-		Enemy:  attackerName,
-		Result: &mirrored,
+		At:          time.Now().UTC(),
+		Kind:        "pvp",
+		Side:        "defense",
+		Enemy:       attackerName,
+		Result:      &mirrored,
+		MilitiaLost: garrisonLost,
 	}
 	if r.Winner == "fleet_a" && len(loot) > 0 {
 		rep.Loot = map[string]float64{}

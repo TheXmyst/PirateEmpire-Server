@@ -14,6 +14,9 @@ type ShipBaseStats struct {
 
 // GetShipBaseStats returns the base combat stats for a given ship type
 // These are placeholder values that can be tuned later
+// GarrisonShipType : type des unités de garnison qui défendent une île.
+const GarrisonShipType = "garrison"
+
 func GetShipBaseStats(shipType string) (ShipBaseStats, error) {
 	switch shipType {
 	case "sloop":
@@ -50,6 +53,16 @@ func GetShipBaseStats(shipType string) (ShipBaseStats, error) {
 			Speed:           0.6,
 			DamageReduction: 0.20, // 20% base reduction
 			RumConsumption:  80.0,
+		}, nil
+	case GarrisonShipType:
+		// Garnison du port (défense d'île, voir economy/island_defense.go) :
+		// pas un navire. 20 dégâts par tir, abritée derrière le quai, tire
+		// après les navires. Ses PV réels dépendent des hommes engagés.
+		return ShipBaseStats{
+			HP:              200.0,
+			Speed:           0.5,
+			DamageReduction: 0.15,
+			RumConsumption:  0,
 		}, nil
 	default:
 		return ShipBaseStats{}, fmt.Errorf("unknown ship type: %s", shipType)

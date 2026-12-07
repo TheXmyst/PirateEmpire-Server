@@ -58,6 +58,7 @@ func (g *Game) sendPvpAttack(fleetID, targetID string, load int) {
 			g.ui.PvpAttackError = friendlyError(err)
 			return
 		}
+		g.selectSeaFleet(fleetID)
 
 		// Close dialogs and show travel confirmation
 		g.ui.ShowPvpUI = false

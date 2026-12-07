@@ -198,6 +198,7 @@ type UIState struct {
 	ShowPvpUI          bool                 // Show PvP target selection modal
 	PvpSelectedTarget  *domain.PveTarget    // Currently selected target for attack
 	PvpSelectedFleetID string               // Fleet ID selected for attack
+	SeaFleetID         string               // flotte qui reçoit les ordres en mer (fleet_dispatch.go)
 	ShowPvpFleetSelect bool                 // Show fleet selection dialog
 	ShowPvpConfirm     bool                 // Show final confirmation dialog
 	LoadChoice         int                  // chargement choisi à l'envoi : 100, 125 ou 150

@@ -224,38 +224,15 @@ func AttackPvp(c echo.Context) error {
 	// Attaquer un joueur fait perdre sa propre protection débutant
 	forfeitBeginnerProtection(tx, player)
 
-	// 4. Determine Defender Logic
-	// Check for Active Fleet docked at home
-	var defenderFleet domain.Fleet
-	var defenderCaptain *domain.Captain
-	hasDefenderFleet := false
-
-	if targetIsland.ActiveFleetID != nil {
-		var f domain.Fleet
-		if err := tx.Preload("Ships").First(&f, "id = ?", *targetIsland.ActiveFleetID).Error; err == nil {
-			// Check if fleet is available (not locked, not away)
-			if f.LockedUntil == nil || time.Now().After(*f.LockedUntil) {
-				// Fleet defends!
-				defenderFleet = f
-				hasDefenderFleet = true
-
-				// Get Captain
-				var caps []domain.Captain
-				tx.Where("player_id = ?", targetIsland.PlayerID).Find(&caps)
-				defenderCaptain = economy.FleetCaptain(&f, caps)
-			}
-		}
-	}
-
-	// If no fleet, generate Militia Fleet (Abstract representation)
-	if !hasDefenderFleet {
-		// Verify militia count
-		// For now simple implementation: Tier 1 NPC Fleet equivalent if Militia > 0
-		// Better: Generate Militia Fleet based on targetIsland.MilitiaWarriors...
-		// V1 Simplification: Generate Weak Militia Fleet based on TH level
-		defenderFleet = economy.GenerateNpcFleet(1, "militia_"+targetIslandID.String())
-		defenderFleet.Name = "Milice locale"
-	}
+	// 4. Défenseurs : toutes les flottes au port + la garnison de milice
+	// (même règle que le raid avec trajet, economy.BuildIslandDefense).
+	var defCaps []domain.Captain
+	tx.Where("player_id = ?", targetIsland.PlayerID).Find(&defCaps)
+	var homeFleets []domain.Fleet
+	tx.Preload("Ships").Where("island_id = ?", targetIsland.ID).Find(&homeFleets)
+	def := economy.BuildIslandDefense(&targetIsland, homeFleets, defCaps, time.Now())
+	defenderFleet := def.Fleet
+	defenderCaptain := def.Captain
 
 	// 5. Execute Combat
 	// Get Attacker Captain
@@ -278,10 +255,16 @@ func AttackPvp(c echo.Context) error {
 	for _, id := range combatRes.ShipsDestroyedA {
 		economy.DestroyShipHard(tx, id)
 	}
-	if hasDefenderFleet {
-		for _, id := range combatRes.ShipsDestroyedB {
+	for _, id := range combatRes.ShipsDestroyedB {
+		if !def.IsGarrison(id) {
 			economy.DestroyShipHard(tx, id)
 		}
+	}
+	for k, n := range def.GarrisonLosses(combatRes.ShipsDestroyedB) {
+		if n > targetIsland.Crew[k] {
+			n = targetIsland.Crew[k]
+		}
+		targetIsland.Crew[k] -= n
 	}
 
 	// 7. Loot Logic (Winner = Fleet A)

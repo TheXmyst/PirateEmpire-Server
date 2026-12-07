@@ -193,6 +193,10 @@ func (g *Game) IsHoveringAnyButton() bool {
 				return true
 			}
 		}
+		// Barre des flottes (à gauche)
+		if g.fleetBarVisible() && g.fleetBarIndexAt(cmx, cmy) >= 0 {
+			return true
+		}
 		// Boussole du vent
 		if cx, cy, r := g.windRect(); math.Hypot(cmx-cx, cmy-cy) <= r {
 			return true

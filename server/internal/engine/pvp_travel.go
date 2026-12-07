@@ -522,7 +522,7 @@ func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.
 
 // executePvpCombat triggers the PvP combat logic (simplified version)
 // Returns combat result and loot
-func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID uuid.UUID) (*economy.CombatResult, map[domain.ResourceType]float64, error) {
+func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID uuid.UUID, chased *domain.Fleet) (*economy.CombatResult, map[domain.ResourceType]float64, error) {
 	// Load target island with buildings
 	var targetIsland domain.Island
 	if err := db.Preload("Buildings").Preload("Player").First(&targetIsland, "id = ?", targetIslandID).Error; err != nil {
@@ -535,33 +535,24 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 		return nil, nil, fmt.Errorf("attacker island not found: %v", err)
 	}
 
-	// Get defender fleet (use active fleet or militia)
-	var defenderFleet domain.Fleet
-	hasDefenderFleet := false
-
-	if targetIsland.ActiveFleetID != nil {
-		if err := db.Preload("Ships").Where("id = ?", *targetIsland.ActiveFleetID).First(&defenderFleet).Error; err == nil {
-			hasDefenderFleet = true
-		}
+	// Défenseurs : toutes les flottes au port + la garnison de milice
+	// (economy.BuildIslandDefense). Pour une interception en mer, seule la
+	// flotte poursuivie se défend.
+	defenderCaps := loadPlayerCaptains(db, targetIsland.PlayerID)
+	var def economy.IslandDefense
+	if chased != nil {
+		def = economy.IslandDefense{Fleet: *chased, Fleets: []domain.Fleet{*chased}}
+		def.Captain = economy.FleetCaptain(&def.Fleet, defenderCaps)
+	} else {
+		var homeFleets []domain.Fleet
+		db.Preload("Ships").Where("island_id = ?", targetIsland.ID).Find(&homeFleets)
+		def = economy.BuildIslandDefense(&targetIsland, homeFleets, defenderCaps, time.Now())
 	}
+	defenderFleet := def.Fleet
+	defenderCaptain := def.Captain
 
-	// If no active fleet, create militia fleet (simplified)
-	if !hasDefenderFleet {
-		defenderFleet = domain.Fleet{
-			ID:       uuid.New(),
-			IslandID: targetIsland.ID,
-			Name:     "Militia",
-			State:    domain.FleetStateIdle,
-			Ships:    []domain.Ship{}, // Empty fleet = militia uses island garrison
-		}
-	}
-
-	// Capitaines des deux navires amiraux
+	// Capitaine du navire amiral de l'attaquant
 	attackerCaptain := economy.FleetCaptain(attackerFleet, fleetPlayerCaptains(db, attackerFleet))
-	var defenderCaptain *domain.Captain
-	if hasDefenderFleet {
-		defenderCaptain = economy.FleetCaptain(&defenderFleet, loadPlayerCaptains(db, targetIsland.PlayerID))
-	}
 
 	// Compute engagement
 	engResult := economy.ComputeEngagementMorale(*attackerFleet, defenderFleet, attackerCaptain, defenderCaptain)
@@ -570,6 +561,23 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 	combatRes, err := economy.ExecuteNavalCombat(attackerFleet, &defenderFleet, attackerCaptain, defenderCaptain, engResult, time.Now().UnixNano())
 	if err != nil {
 		return nil, nil, err
+	}
+
+	// Garnison : les hommes des unités détruites quittent la réserve de l'île.
+	garrisonLost := 0
+	for k, n := range def.GarrisonLosses(combatRes.ShipsDestroyedB) {
+		if targetIsland.Crew == nil {
+			targetIsland.Crew = map[domain.UnitType]int{}
+		}
+		if n > targetIsland.Crew[k] {
+			n = targetIsland.Crew[k]
+		}
+		targetIsland.Crew[k] -= n
+		garrisonLost += n
+	}
+	if garrisonLost > 0 {
+		_ = targetIsland.BeforeSave(db)
+		db.Model(&domain.Island{}).Where("id = ?", targetIsland.ID).Update("crew", targetIsland.CrewJSON)
 	}
 
 	// Calculate loot if attacker won
@@ -613,15 +621,18 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 		lost:      combatRes.Winner == "fleet_b",
 		winXP:     economy.CaptainXPPvPVictory,
 	})
-	if hasDefenderFleet {
+	// Défenseurs : moral et XP de chaque flotte engagée (leurs navires ne
+	// coulent pas en défense, comme avant).
+	for i := range def.Fleets {
+		f := &def.Fleets[i]
 		applyCombatOutcome(db, combatSide{
-			fleet:   &defenderFleet,
-			captain: defenderCaptain,
+			fleet:   f,
+			captain: economy.FleetCaptain(f, defenderCaps),
 			won:     combatRes.Winner == "fleet_b",
 			lost:    combatRes.Winner == "fleet_a",
 			winXP:   economy.CaptainXPPvPVictory,
 		})
-		db.Model(&domain.Fleet{}).Where("id = ?", defenderFleet.ID).Update("morale_cruise", economy.FleetMorale(&defenderFleet))
+		db.Model(&domain.Fleet{}).Where("id = ?", f.ID).Update("morale_cruise", economy.FleetMorale(f))
 	}
 
 	// Destroy ships (attacker only in this simplified version)
@@ -631,7 +642,7 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 	dropDestroyedShips(attackerFleet, combatRes.ShipsDestroyedA)
 
 	// Le joueur attaqué reçoit son rapport dans sa messagerie.
-	sendDefenseReport(db, targetIsland.PlayerID, islandOwnerName(db, attackerFleet.IslandID), &combatRes, loot)
+	sendDefenseReport(db, targetIsland.PlayerID, islandOwnerName(db, attackerFleet.IslandID), &combatRes, loot, garrisonLost)
 
 	return &combatRes, loot, nil
 }
@@ -713,7 +724,7 @@ func handleTravelingToAttack(db *gorm.DB, fleet *domain.Fleet) {
 		}
 
 		// Trigger combat
-		combatResult, loot, err := executePvpCombat(db, fleet, *fleet.TargetIslandID)
+		combatResult, loot, err := executePvpCombat(db, fleet, *fleet.TargetIslandID, nil)
 		if err != nil {
 			logger.Error("[PVP_TRAVEL] Combat error", "error", err)
 			fleet.State = domain.FleetStateIdle
@@ -954,7 +965,7 @@ func handleChasingPvP(db *gorm.DB, fleet *domain.Fleet) {
 
 		// Load target island ID for loot/shield logic (ExecutePvpCombat requires it)
 		// Trigger combat using existing SSOT path
-		combatRes, loot, err := executePvpCombat(db, fleet, target.IslandID)
+		combatRes, loot, err := executePvpCombat(db, fleet, target.IslandID, &target)
 		if err != nil {
 			fmt.Printf("[PVP_INTERCEPT] combat error: %v\n", err)
 			returnHome(db, fleet)

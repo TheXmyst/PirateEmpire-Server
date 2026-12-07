@@ -339,17 +339,22 @@ func (g *Game) devSimulateEngagement() {
 		return
 	}
 
-	if g.player == nil || len(g.player.Islands) == 0 || g.player.Islands[0].ActiveFleetID == nil {
-		g.addDevLog("Échec : aucune flotte active")
+	simFleet := g.commandFleet()
+	if simFleet == nil {
+		simFleet, _, _ = g.nextFreeFleet()
+	}
+	if simFleet == nil {
+		g.addDevLog("Échec : aucune flotte disponible")
 		return
 	}
+	simFleetID := simFleet.ID.String()
 
 	g.ui.DevActionBusy = true
 
 	go func() {
 		defer func() { g.ui.DevActionBusy = false }()
 
-		result, err := g.api.DevSimulateEngagement(g.player.Islands[0].ActiveFleetID.String(), g.ui.DevSimTier)
+		result, err := g.api.DevSimulateEngagement(simFleetID, g.ui.DevSimTier)
 		if err != nil {
 			g.addDevLog(fmt.Sprintf("Échec simulation : %v", err))
 			return

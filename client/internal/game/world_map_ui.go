@@ -125,6 +125,11 @@ func (g *Game) drawWorldMapTop(screen *ebiten.Image, ov seaOverlay) {
 	// Draw Recall Button (Below Wind Indicator)
 	g.DrawRecallButton(screen)
 
+	// Barre des flottes (à gauche) : qui est où, et qui reçoit les ordres.
+	if g.fleetBarVisible() {
+		g.drawFleetBar(screen)
+	}
+
 	g.DrawHUD(screen)
 
 	// Draw PvP Button (dans sa mer ; dans l'océan, on intercepte les flottes en cliquant dessus)
@@ -449,6 +454,8 @@ func (g *Game) UpdateWorldMapInteraction() {
 							go func() {
 								if err := g.api.StationFleet(fleetID, nodeID); err != nil {
 									g.Log("Failed to station: %v", err)
+								} else {
+									g.selectSeaFleet(fleetID)
 								}
 								g.loadPlayerData()
 							}()
@@ -560,9 +567,8 @@ func (g *Game) UpdateWorldMapInteraction() {
 	if isMouseJustPressed(ebiten.MouseButtonLeft) && g.recallButtonVisible() {
 		btnX, btnY, btnW, btnH := g.recallButtonRect()
 		if g.isMovingToReturn(btnX, btnY, btnW, btnH) {
-			activeFleetID := g.player.Islands[0].ActiveFleetID
-			if activeFleetID != nil {
-				fid := activeFleetID.String()
+			if cf := g.commandFleet(); cf != nil {
+				fid := cf.ID.String()
 				go func() {
 					err := g.api.RecallFleet(fid)
 					if err != nil {
@@ -575,6 +581,12 @@ func (g *Game) UpdateWorldMapInteraction() {
 				return
 			}
 		}
+	}
+
+	// Barre des flottes : choisir la flotte qui reçoit les ordres.
+	if isMouseJustPressed(ebiten.MouseButtonLeft) && g.fleetBarVisible() && g.fleetBarClick(fmx, fmy) {
+		g.ui.SeaPressOnMap = false
+		return
 	}
 
 	// Bandeau du boss de l'événement : la caméra va au boss.
@@ -658,28 +670,16 @@ func (g *Game) handleNavFreeClick(fmx, fmy float64) {
 	if g.player == nil || len(g.player.Islands) == 0 {
 		return
 	}
-	activeFleetID := g.player.Islands[0].ActiveFleetID
-	if activeFleetID == nil {
-		return
-	}
-
-	// Find the fleet
-	var activeFleet *domain.Fleet
-	for i := range g.player.Islands[0].Fleets {
-		if g.player.Islands[0].Fleets[i].ID == *activeFleetID {
-			activeFleet = &g.player.Islands[0].Fleets[i]
-			break
-		}
-	}
+	activeFleet := g.commandFleet()
 	if activeFleet == nil {
 		return
 	}
 	// La flotte active doit être sur la carte affichée.
 	if activeFleet.State != domain.FleetStateIdle && activeFleet.State != "" && !g.fleetInView(activeFleet) {
 		if activeFleet.InOcean() {
-			g.showToast("Ta flotte active est dans l'océan primordial : passe sur la vue de l'océan pour la diriger.")
+			g.showToast(activeFleet.Name + " est dans l'océan primordial : passe sur la vue de l'océan pour la diriger.")
 		} else {
-			g.showToast("Ta flotte active est dans ta mer : fais-la passer par la porte (tourbillon doré) pour venir ici.")
+			g.showToast(activeFleet.Name + " est dans ta mer : fais-la passer par la porte (tourbillon doré) pour venir ici.")
 		}
 		return
 	}
@@ -713,12 +713,12 @@ func (g *Game) confirmNavFree() {
 	if g.player == nil || len(g.player.Islands) == 0 {
 		return
 	}
-	activeFleetID := g.player.Islands[0].ActiveFleetID
-	if activeFleetID == nil {
+	cf := g.commandFleet()
+	if cf == nil {
 		return
 	}
 
-	fid := activeFleetID.String()
+	fid := cf.ID.String()
 	tx, ty := g.ui.NavFreeConfirmTargetX, g.ui.NavFreeConfirmTargetY
 
 	g.clearSeaNavMarker()
@@ -894,29 +894,10 @@ func (g *Game) engagePveTarget(targetID string) {
 		}
 	}
 
-	// Use active fleet
-	var fleet *domain.Fleet
-	if island.ActiveFleetID != nil {
-		for i := range island.Fleets {
-			if island.Fleets[i].ID == *island.ActiveFleetID {
-				fleet = &island.Fleets[i]
-				break
-			}
-		}
-	}
-
+	// Première flotte libre dans l'ordre 1, 2, 3 (fleet_dispatch.go).
+	fleet, reasonCode, reasonMsg := g.nextFreeFleet()
 	if fleet == nil {
-		g.Log("[PVE] No active fleet selected")
-		g.ui.PveEngageError = "Veuillez activer une flotte dans le menu Gestion des Flottes"
-		g.ui.PveEngageErrorCode = "NO_ACTIVE_FLEET"
-		g.ui.ShowPveEngageError = true
-		return
-	}
-
-	// Pre-validate fleet before engaging
-	isValid, reasonCode, reasonMsg := g.validateFleetForCombat(fleet)
-	if !isValid {
-		g.Log("[PVE] Pre-validation failed: %s (%s)", reasonMsg, reasonCode)
+		g.Log("[PVE] No free fleet: %s (%s)", reasonMsg, reasonCode)
 		g.ui.PveEngageError = reasonMsg
 		g.ui.PveEngageErrorCode = reasonCode
 		g.ui.ShowPveEngageError = true
@@ -1012,6 +993,7 @@ func (g *Game) sendPveChase(fleetID, targetID string, load int) {
 		}
 
 		g.Log("[PVE] Chase started successfully")
+		g.selectSeaFleet(fleetID) // les prochains ordres en mer vont à cette flotte
 
 		// Refresh status
 		g.refreshStatusAfterDevAction()
@@ -1026,8 +1008,6 @@ func (g *Game) engagePvpTarget(targetID string) {
 	if g.player == nil || len(g.player.Islands) == 0 {
 		return
 	}
-
-	island := g.player.Islands[0]
 
 	// Find the target in the list to check if it's a fleet
 	var target *domain.PveTarget
@@ -1059,23 +1039,23 @@ func (g *Game) engagePvpTarget(targetID string) {
 		return
 	}
 
-	// Use active fleet
+	// Interception : la flotte choisie en mer si elle y est, sinon la
+	// première flotte libre. Raid sur une île : la première flotte libre
+	// (elle part du port), voir fleet_dispatch.go.
 	var fleet *domain.Fleet
-	if island.ActiveFleetID != nil {
-		for i := range island.Fleets {
-			if island.Fleets[i].ID == *island.ActiveFleetID {
-				fleet = &island.Fleets[i]
-				break
-			}
-		}
+	if target.IsFleet {
+		fleet = g.commandFleet()
 	}
-
 	if fleet == nil {
-		g.Log("[PVP] No active fleet selected")
-		g.ui.PveEngageError = "Veuillez activer une flotte dans le menu Gestion des Flottes"
-		g.ui.PveEngageErrorCode = "NO_ACTIVE_FLEET"
-		g.ui.ShowPveEngageError = true
-		return
+		var code, msg string
+		fleet, code, msg = g.nextFreeFleet()
+		if fleet == nil {
+			g.Log("[PVP] No free fleet: %s (%s)", msg, code)
+			g.ui.PveEngageError = msg
+			g.ui.PveEngageErrorCode = code
+			g.ui.ShowPveEngageError = true
+			return
+		}
 	}
 
 	// Case 1: Interception (Fleet vs Fleet at Sea)
@@ -1132,6 +1112,7 @@ func (g *Game) sendPvpIslandAttack(fleetID uuid.UUID, targetID string) {
 		}
 
 		g.Log("[PVP] Flotte envoyée ! Distance: %.0f, Temps: %.1f min", distance, travelTime)
+		g.selectSeaFleet(fleetID.String())
 		g.loadPlayerData()
 		g.loadPvpTargets()
 	}()

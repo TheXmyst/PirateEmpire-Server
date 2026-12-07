@@ -269,22 +269,10 @@ func (g *Game) UpdateFleetUI() {
 
 			if selectedFleet != nil {
 				// Re-verify active status and filtered ships
-				island := g.player.Islands[0]
-				isActive := island.ActiveFleetID != nil && *island.ActiveFleetID == selectedFleet.ID
-
-				// Button A: ACTIVER
-				// Position: startX + 200, startY + 15, 100x30
-				btnX := detailsX + 200
 				btnY := contentY + 15
 				btnW, btnH := 100.0, 30.0
 
-				if !isActive {
-					if fmx >= btnX && fmx <= btnX+btnW && fmy >= btnY && fmy <= btnY+btnH {
-						fid := selectedFleet.ID
-						g.fleetAction("Flotte activée", func() error { return g.api.SetActiveFleet(fid) })
-						return
-					}
-				} else if selectedFleet.State == domain.FleetStateChasingPvP {
+				if selectedFleet.State == domain.FleetStateChasingPvP {
 					// ABORT Button logic
 					btnAbortX := detailsX + 400
 					if fmx >= btnAbortX && fmx <= btnAbortX+btnW && fmy >= btnY && fmy <= btnY+btnH {
@@ -544,11 +532,6 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 		uiPrint(screen, "Île non trouvée pour cette flotte.", int(startX)+20, int(startY)+20)
 		return
 	}
-	isActive := false
-	if island.ActiveFleetID != nil && *island.ActiveFleetID == fleet.ID {
-		isActive = true
-	}
-
 	// Flotte verrouillée : même règle que le serveur (fleet_unlock.go)
 	fleetNum := 0
 	fmt.Sscanf(fleet.Name, "Flotte %d", &fleetNum)
@@ -557,36 +540,16 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 		return // Stop drawing details if locked
 	}
 
-	if isActive {
-		statusText := "✅ FLOTTE ACTIVE (PvE)"
-		if !docked {
-			statusText = "EN MER"
-		}
-		if fleet.State == domain.FleetStateChasingPvP {
-			statusText = "🏹 EN POURSUITE (PvP)"
-		}
-		uiPrint(screen, statusText, int(startX)+200, int(startY)+20)
-
-		if fleet.State == domain.FleetStateChasingPvP {
-			// Abort Button
-			btnX := startX + 400
-			btnY := startY + 15
-			btnW := 100.0
-			btnH := 30.0
-			drawButton(screen, float64(btnX), float64(btnY), float64(btnW), float64(btnH), "Abandon", kindFromColor(color.RGBA{150, 0, 0, 255}))
-		}
+	// Plus de bouton « Activer » : la flotte libre part toute seule
+	// (fleet_dispatch.go). On affiche juste où elle est.
+	if fleet.State == domain.FleetStateChasingPvP {
+		uiPrint(screen, "🏹 EN POURSUITE (PvP)", int(startX)+200, int(startY)+20)
+		btnX, btnY, btnW, btnH := startX+400, startY+15, 100.0, 30.0
+		drawButton(screen, float64(btnX), float64(btnY), float64(btnW), float64(btnH), "Abandon", kindFromColor(color.RGBA{150, 0, 0, 255}))
+	} else if docked {
+		drawLabel(screen, "Au port", startX+200, startY+18, 14, true, themeGreen)
 	} else {
-		// Activate Button
-		btnX := startX + 200
-		btnY := startY + 15
-		btnW := 100.0
-		btnH := 30.0
-		drawButton(screen, float64(btnX), float64(btnY), float64(btnW), float64(btnH), "Activer", kindFromColor(color.RGBA{0, 100, 200, 255}))
-
-		// Handle Activate Click
-		// Note: Logic is usually in Update, but handling simple clicks here for UI context is common in immediate mode GUIs
-		// though strict separation would put it in UpdateFleetUI.
-		// For this refactor, we just render here. Click logic in UpdateFleetUI is safer to avoid multiple triggers.
+		drawLabel(screen, "En mer · "+fleetStateLabel(fleet), startX+200, startY+18, 14, true, themeGold)
 	}
 
 	// Flotte partie : on le dit, et les boutons qui la modifient sont grisés.
@@ -1225,13 +1188,7 @@ func (g *Game) DrawManagementFleetList(screen *ebiten.Image, startX, startY, w, 
 		bgColor := color.RGBA{40, 50, 60, 255}
 		borderColor := color.RGBA{80, 80, 80, 255}
 
-		isActive := false
-		if g.player != nil && len(g.player.Islands) > 0 {
-			island := g.player.Islands[0]
-			if island.ActiveFleetID != nil && *island.ActiveFleetID == fleet.ID {
-				isActive = true
-			}
-		}
+		isActive := !shipDocked(&fleet) // en mer : on l'affiche à la place du nombre de navires
 
 		if g.ui.SelectedFleetID == fleet.ID.String() {
 			bgColor = color.RGBA{60, 70, 90, 255}
@@ -1247,7 +1204,7 @@ func (g *Game) DrawManagementFleetList(screen *ebiten.Image, startX, startY, w, 
 
 		// Active Icon
 		if isActive {
-			drawLabel(screen, "Active", startX+10, itemY+34, 12.5, true, themeGreen)
+			drawLabel(screen, "En mer", startX+10, itemY+34, 12.5, true, themeGold)
 		} else {
 			// Count ships
 			activeShips := 0
@@ -1462,6 +1419,8 @@ func shipTypeLabel(t string) string {
 		return "Galion"
 	case "manowar":
 		return "Vaisseau de guerre"
+	case "garrison":
+		return "Garnison du port"
 	}
 	return t
 }
