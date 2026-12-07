@@ -32,6 +32,8 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 		admin := "non admin"
 		if g.player.IsAdmin {
 			admin = "admin"
+		} else if g.player.IsDev {
+			admin = "dev"
 		}
 		stats += fmt.Sprintf(" · %s (%s)", g.player.Username, admin)
 	}
@@ -55,6 +57,10 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 	}
 	if g.giveAdmin.open {
 		g.drawGiveAdmin(screen, panelX, panelY, panelW, panelH, btn)
+		return
+	}
+	if g.devAccess.open {
+		g.drawDevAccess(screen, panelX, panelY, panelW, panelH, btn)
 		return
 	}
 
@@ -97,7 +103,8 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 	if btn(x0, y, wideW, btnH, "+1 ticket de guilde", btnSecondary) {
 		g.devGrantGuildTicket()
 	}
-	if btn(x0+wideW+gap, y, wideW, btnH, "Remise à niveau technos", btnPrimary) {
+	// Admin seulement (touche les comptes des autres joueurs).
+	if g.player != nil && g.player.IsAdmin && btn(x0+wideW+gap, y, wideW, btnH, "Remise à niveau technos", btnPrimary) {
 		g.ui.DevTechView = true
 	}
 	if g.player != nil && g.player.IsAdmin {
@@ -110,14 +117,15 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 			if btn(x0+wideW+gap, y, wideW, btnH, "Faire apparaître le boss", btnDanger) {
 				g.devBoss("spawn", 0)
 			}
-		} else {
-			if btn(x0+wideW+gap, y, wideW, btnH, "Terminer le boss", btnDanger) {
-				g.devBoss("end", 0)
-			}
-			y += btnH + gap
-			if btn(x0+wideW+gap, y, wideW, btnH, "Boss : PV à 1 000", btnSecondary) {
-				g.devBoss("set_hp", 1000)
-			}
+		} else if btn(x0+wideW+gap, y, wideW, btnH, "Terminer le boss", btnDanger) {
+			g.devBoss("end", 0)
+		}
+		y += btnH + gap
+		if btn(x0, y, wideW, btnH, "Accès développeur", btnPrimary) {
+			g.openDevAccess()
+		}
+		if g.currentBoss() != nil && btn(x0+wideW+gap, y, wideW, btnH, "Boss : PV à 1 000", btnSecondary) {
+			g.devBoss("set_hp", 1000)
 		}
 	}
 

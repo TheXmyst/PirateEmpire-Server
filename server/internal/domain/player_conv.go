@@ -32,6 +32,7 @@ func (p *Player) ToDTO() *dto.PlayerDTO {
 		UpdatedAt:                    p.UpdatedAt,
 		Role:                         p.Role,
 		IsAdmin:                      p.IsAdmin,
+		IsDev:                        p.IsDev,
 		UnlockedTechs:                unlockedTechs,
 		ResearchingTechID:            p.ResearchingTechID,
 		ResearchFinishTime:           p.ResearchFinishTime,

@@ -123,3 +123,31 @@ func (c *APIClient) AdminAnnounce(to, subject, body string) (int, error) {
 	}
 	return out.Sent, nil
 }
+
+// AdminListDevs : les joueurs qui ont l'accès dev (admin seulement).
+func (c *APIClient) AdminListDevs() ([]string, error) {
+	var out struct {
+		Devs []struct {
+			Username string `json:"username"`
+		} `json:"devs"`
+	}
+	if err := c.getJSON("/admin/devs", &out); err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(out.Devs))
+	for _, d := range out.Devs {
+		names = append(names, d.Username)
+	}
+	return names, nil
+}
+
+// AdminSetDev : donne (grant=true) ou retire l'accès dev à un joueur.
+func (c *APIClient) AdminSetDev(username string, grant bool) (string, error) {
+	var out struct {
+		Message string `json:"message"`
+	}
+	if err := c.postJSON("/admin/devs", map[string]interface{}{"username": username, "grant": grant}, &out); err != nil {
+		return "", err
+	}
+	return out.Message, nil
+}

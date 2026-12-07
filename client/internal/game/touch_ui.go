@@ -178,7 +178,7 @@ func (g *Game) touchButtons() []touchButton {
 			}
 		})
 	}
-	if g.state != StateLogin && g.player != nil && g.player.IsAdmin {
+	if g.state != StateLogin && g.hasDevMenu() {
 		add("code", "Menu dev", false, func() { pressVirtualKey(ebiten.KeyF1) })
 	}
 	return btns

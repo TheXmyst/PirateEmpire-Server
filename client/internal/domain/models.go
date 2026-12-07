@@ -90,6 +90,7 @@ type Player struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	Role      string    `json:"role"`
 	IsAdmin   bool      `json:"is_admin"`
+	IsDev     bool      `json:"is_dev"` // menu dev (triches sur son compte), donné par un admin
 	// Boutique : abonnement VIP (couronne) et passe de combat premium.
 	VipUntil         *time.Time `json:"vip_until,omitempty"`
 	PassPremiumUntil *time.Time `json:"pass_premium_until,omitempty"`
