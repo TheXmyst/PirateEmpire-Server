@@ -91,6 +91,12 @@ func (g *Game) getConstructionItems() []ConstructionItem {
 			Icon:       g.iconInfirmary,
 			ReqThLevel: 3,
 		},
+		{
+			Type: "Forge", Name: "Forge", Desc: "Fusionne les pièces d'équipement.",
+			Cost:       map[domain.ResourceType]float64{domain.Wood: 70, domain.Stone: 70, domain.Gold: 70},
+			Icon:       g.iconForge,
+			ReqThLevel: 4,
+		},
 	}
 
 	// Debug: Log building count and check for gold mine

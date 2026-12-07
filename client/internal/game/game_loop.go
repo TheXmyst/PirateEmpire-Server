@@ -228,6 +228,7 @@ func (g *Game) drawGame(screen *ebiten.Image) {
 	g.DrawMilitiaUI(screen)
 	g.DrawCaptainUI(screen)
 	g.DrawInfirmaryUI(screen)
+	g.DrawForgeUI(screen)
 	g.DrawBuildingTooltips(screen)
 	g.DrawBuildingModal(screen)
 	g.DrawBuildButton(screen)
@@ -336,6 +337,10 @@ func (g *Game) handleBuildingClick() {
 			g.openInfirmaryUI()
 			return
 		}
+	}
+	if b.Type == "Forge" && b.Level >= 1 {
+		g.openForgeUI()
+		return
 	}
 	g.selectedBuilding = &b
 	return

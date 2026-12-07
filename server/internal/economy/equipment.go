@@ -80,7 +80,7 @@ type EquipmentFleetBonus struct {
 // EquipmentDef : partie « équipement » d'un objet du catalogue.
 type EquipmentDef struct {
 	Slot   string              `json:"slot"`
-	Rarity string              `json:"rarity"` // common, rare, legendary, ultra
+	Rarity string              `json:"rarity"` // common, uncommon, rare, epic, legendary
 	Stats  StatBlock           `json:"stats"`
 	Fleet  EquipmentFleetBonus `json:"fleet"`
 }
@@ -92,10 +92,43 @@ func validateEquipment(id string, e *EquipmentDef) error {
 	if !IsEquipmentSlot(e.Slot) {
 		return fmt.Errorf("item %q: unknown equipment slot %q", id, e.Slot)
 	}
-	if !IsValidRarity(domain.CaptainRarity(e.Rarity)) {
+	if EquipmentRarityRank(e.Rarity) < 0 {
 		return fmt.Errorf("item %q: unknown equipment rarity %q", id, e.Rarity)
 	}
 	return nil
+}
+
+// Raretés d'équipement (07/12/2026), de la plus faible à la plus forte :
+// gris, vert, bleu, violet, or. Ce ne sont pas les raretés des capitaines
+// (pas de peu commun ni d'épique chez eux, pas d'UL en équipement).
+const (
+	EquipCommon    = "common"
+	EquipUncommon  = "uncommon"
+	EquipRare      = "rare"
+	EquipEpic      = "epic"
+	EquipLegendary = "legendary"
+)
+
+// EquipmentRarities : ordre des raretés d'équipement.
+var EquipmentRarities = []string{EquipCommon, EquipUncommon, EquipRare, EquipEpic, EquipLegendary}
+
+// EquipmentRarityRank : rang de la rareté (0 = commun), -1 si inconnue.
+func EquipmentRarityRank(r string) int {
+	for i, x := range EquipmentRarities {
+		if x == r {
+			return i
+		}
+	}
+	return -1
+}
+
+// NextEquipmentRarity : la rareté au-dessus ("" pour légendaire ou inconnue).
+func NextEquipmentRarity(r string) string {
+	i := EquipmentRarityRank(r)
+	if i < 0 || i+1 >= len(EquipmentRarities) {
+		return ""
+	}
+	return EquipmentRarities[i+1]
 }
 
 // EquipmentOf : définition de la pièce id (false si ce n'est pas un équipement).

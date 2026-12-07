@@ -57,7 +57,7 @@ func localBuildingCost(bType string, level int) map[domain.ResourceType]float64 
 	case "Tavern":
 		growth = 1.40
 		baseCost = map[domain.ResourceType]float64{domain.Wood: 300, domain.Stone: 200, domain.Gold: 500}
-	case "Infirmary":
+	case "Infirmary", "Forge":
 		growth = 1.40
 		baseCost = map[domain.ResourceType]float64{domain.Wood: 300, domain.Stone: 300, domain.Gold: 300}
 	}

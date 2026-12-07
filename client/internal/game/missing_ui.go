@@ -29,7 +29,7 @@ func (g *Game) anyWindowOpen() bool {
 	u := &g.ui
 	return u.ShowConstruction || u.ShowShipyard || u.ShowTechUI || u.ShowFleetUI ||
 		u.ShowCaptainUI || u.ShowSocialUI || u.ShowTavernUI || u.ShowMilitiaUI ||
-		u.ShowInfirmaryUI || u.ShowPrereqModal || u.ShowCrewModal || u.ShowCaptainModal ||
+		u.ShowInfirmaryUI || g.forge.open || u.ShowPrereqModal || u.ShowCrewModal || u.ShowCaptainModal ||
 		g.selectedBuilding != nil || (g.techUI != nil && g.techUI.Visible) || g.quest.open || g.inv.open || g.shop.open
 }
 

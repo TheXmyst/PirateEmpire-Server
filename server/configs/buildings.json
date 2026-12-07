@@ -702,6 +702,59 @@
                 {"level": 29, "cost": {"wood": 1300000, "stone": 1300000, "gold": 1300000}, "time": 286800},
                 {"level": 30, "cost": {"wood": 1600000, "stone": 1600000, "gold": 1600000}, "time": 311100}
             ]
+        },
+        "Forge": {
+            "category": "utility",
+            "base_cost": {
+                "wood": 300,
+                "stone": 300,
+                "gold": 300
+            },
+            "cost_growth": 1.4,
+            "base_build_time": 10,
+            "time_growth": 1.12,
+            "base_production": 0,
+            "production_growth": 0,
+            "base_storage": {},
+            "storage_growth": {},
+            "prerequisites": [
+                {
+                    "level": 1,
+                    "req_townhall": 4
+                }
+            ],
+            "levels": [
+                {"level": 1, "cost": {"wood": 70, "stone": 70, "gold": 70}, "time": 5},
+                {"level": 2, "cost": {"wood": 90, "stone": 90, "gold": 90}, "time": 20},
+                {"level": 3, "cost": {"wood": 110, "stone": 110, "gold": 110}, "time": 35},
+                {"level": 4, "cost": {"wood": 150, "stone": 150, "gold": 150}, "time": 110},
+                {"level": 5, "cost": {"wood": 190, "stone": 190, "gold": 190}, "time": 240},
+                {"level": 6, "cost": {"wood": 830, "stone": 830, "gold": 830}, "time": 720},
+                {"level": 7, "cost": {"wood": 2600, "stone": 2600, "gold": 2600}, "time": 1620},
+                {"level": 8, "cost": {"wood": 3000, "stone": 3000, "gold": 3000}, "time": 3240},
+                {"level": 9, "cost": {"wood": 3900, "stone": 3900, "gold": 3900}, "time": 6480},
+                {"level": 10, "cost": {"wood": 5600, "stone": 5600, "gold": 5600}, "time": 12960},
+                {"level": 11, "cost": {"wood": 9600, "stone": 9600, "gold": 9600}, "time": 18300},
+                {"level": 12, "cost": {"wood": 15000, "stone": 15000, "gold": 15000}, "time": 25800},
+                {"level": 13, "cost": {"wood": 21000, "stone": 21000, "gold": 21000}, "time": 34500},
+                {"level": 14, "cost": {"wood": 29000, "stone": 29000, "gold": 29000}, "time": 45600},
+                {"level": 15, "cost": {"wood": 39000, "stone": 39000, "gold": 39000}, "time": 60600},
+                {"level": 16, "cost": {"wood": 58000, "stone": 58000, "gold": 58000}, "time": 72300},
+                {"level": 17, "cost": {"wood": 82000, "stone": 82000, "gold": 82000}, "time": 86400},
+                {"level": 18, "cost": {"wood": 100000, "stone": 100000, "gold": 100000}, "time": 99000},
+                {"level": 19, "cost": {"wood": 140000, "stone": 140000, "gold": 140000}, "time": 113100},
+                {"level": 20, "cost": {"wood": 180000, "stone": 180000, "gold": 180000}, "time": 129600},
+                {"level": 21, "cost": {"wood": 230000, "stone": 230000, "gold": 230000}, "time": 142500},
+                {"level": 22, "cost": {"wood": 300000, "stone": 300000, "gold": 300000}, "time": 156300},
+                {"level": 23, "cost": {"wood": 380000, "stone": 380000, "gold": 380000}, "time": 171900},
+                {"level": 24, "cost": {"wood": 470000, "stone": 470000, "gold": 470000}, "time": 188700},
+                {"level": 25, "cost": {"wood": 590000, "stone": 590000, "gold": 590000}, "time": 207300},
+                {"level": 26, "cost": {"wood": 730000, "stone": 730000, "gold": 730000}, "time": 225000},
+                {"level": 27, "cost": {"wood": 900000, "stone": 900000, "gold": 900000}, "time": 243900},
+                {"level": 28, "cost": {"wood": 1100000, "stone": 1100000, "gold": 1100000}, "time": 264600},
+                {"level": 29, "cost": {"wood": 1300000, "stone": 1300000, "gold": 1300000}, "time": 286800},
+                {"level": 30, "cost": {"wood": 1600000, "stone": 1600000, "gold": 1600000}, "time": 311100}
+            ]
         }
     }
 }

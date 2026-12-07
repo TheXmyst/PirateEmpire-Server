@@ -1,0 +1,11 @@
+{
+    "_doc": "Forge (07/12/2026). building = type du bâtiment, min_level = niveau requis. fusions : pour chaque rareté de départ, la chance de réussite (0 à 1) et le coût en perles de corail. Une fusion prend 2 exemplaires de la même pièce du Sac et donne une pièce du même emplacement, tirée au hasard dans la rareté au-dessus. En cas d'échec, seules les perles sont perdues (choix de Kevin) : les 2 pièces restent. Relancer le serveur après modification. Voir docs/forge.md.",
+    "building": "Forge",
+    "min_level": 1,
+    "fusions": [
+        {"from": "common", "chance": 1.0, "pearls": 10},
+        {"from": "uncommon", "chance": 0.9, "pearls": 30},
+        {"from": "rare", "chance": 0.75, "pearls": 90},
+        {"from": "epic", "chance": 0.15, "pearls": 270}
+    ]
+}

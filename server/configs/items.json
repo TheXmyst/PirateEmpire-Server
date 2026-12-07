@@ -1,5 +1,5 @@
 {
-    "_comment": "Catalogue des objets (Sac). Catégories : speedup (scope any/building/research), resource, chest (loot = table de butin), shield, production_boost (boost.percent / boost.seconds : bonus de production d'un bâtiment producteur), summon_ticket (summon.rarity = legendary/ultra : un recrutement garanti à la Taverne), equipment (équipement de capitaine : equipment.slot = weapon/arms/legs/necklace/earrings, equipment.rarity, equipment.stats = hp/atk/def/spd/crit pour le duel, equipment.fleet = damage_pct/damage_taken_pct/speed_pct/hp_pct/loot_pct/harvest_pct en fractions). Les tables de butin ont des tranches par niveau d'Hôtel de Ville (max_townhall) : la première tranche qui convient est utilisée. Une récompense s'écrit {\"item\": id, \"qty\": n} ou {\"res\": wood|stone|gold|rum|tickets, \"qty\": n}. Ne change jamais l'id d'un objet déjà distribué.",
+    "_comment": "Catalogue des objets (Sac). Catégories : speedup (scope any/building/research), resource, chest (loot = table de butin), shield, production_boost (boost.percent / boost.seconds : bonus de production d'un bâtiment producteur), summon_ticket (summon.rarity = legendary/ultra : un recrutement garanti à la Taverne), equipment (équipement de capitaine : equipment.slot = weapon/arms/legs/necklace/earrings, equipment.rarity = common/uncommon/rare/epic/legendary (gris/vert/bleu/violet/or ; fusion à la Forge, voir configs/forge.json), equipment.stats = hp/atk/def/spd/crit pour le duel, equipment.fleet = damage_pct/damage_taken_pct/speed_pct/hp_pct/loot_pct/harvest_pct en fractions). Les tables de butin ont des tranches par niveau d'Hôtel de Ville (max_townhall) : la première tranche qui convient est utilisée. Une récompense s'écrit {\"item\": id, \"qty\": n} ou {\"res\": wood|stone|gold|rum|tickets, \"qty\": n}. Ne change jamais l'id d'un objet déjà distribué.",
     "free_finish_seconds": 300,
     "items": [
         {
@@ -718,7 +718,7 @@
             "id": "eq_common_weapon",
             "name": "Sabre rouillé",
             "category": "equipment",
-            "sort": 700,
+            "sort": 701,
             "equipment": {
                 "slot": "weapon",
                 "rarity": "common",
@@ -732,10 +732,99 @@
             "description": "Un vieux sabre de pont. Il coupe encore !"
         },
         {
+            "id": "eq_common_weapon_2",
+            "name": "Gourdin de cale",
+            "category": "equipment",
+            "sort": 702,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "common",
+                "stats": {
+                    "atk": 10
+                },
+                "fleet": {
+                    "damage_pct": 0.02
+                }
+            },
+            "description": "Arme commune. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_weapon_3",
+            "name": "Coutelas ébréché",
+            "category": "equipment",
+            "sort": 703,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "common",
+                "stats": {
+                    "atk": 7,
+                    "crit": 1
+                },
+                "fleet": {
+                    "damage_pct": 0.02
+                }
+            },
+            "description": "Arme commune. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_weapon_4",
+            "name": "Pistolet à silex usé",
+            "category": "equipment",
+            "sort": 704,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "common",
+                "stats": {
+                    "atk": 7,
+                    "crit": 1
+                },
+                "fleet": {
+                    "damage_pct": 0.02
+                }
+            },
+            "description": "Arme commune. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_weapon_5",
+            "name": "Hache d'abordage",
+            "category": "equipment",
+            "sort": 705,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "common",
+                "stats": {
+                    "hp": 25,
+                    "atk": 7
+                },
+                "fleet": {
+                    "damage_pct": 0.02
+                }
+            },
+            "description": "Arme commune. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_weapon_6",
+            "name": "Dague de pont",
+            "category": "equipment",
+            "sort": 706,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "common",
+                "stats": {
+                    "atk": 7,
+                    "spd": 4
+                },
+                "fleet": {
+                    "damage_pct": 0.02
+                }
+            },
+            "description": "Arme commune. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
             "id": "eq_common_arms",
             "name": "Brassard de cuir",
             "category": "equipment",
-            "sort": 701,
+            "sort": 711,
             "equipment": {
                 "slot": "arms",
                 "rarity": "common",
@@ -749,10 +838,99 @@
             "description": "Du cuir épais qui encaisse les coups."
         },
         {
+            "id": "eq_common_arms_2",
+            "name": "Bracelet de corde",
+            "category": "equipment",
+            "sort": 712,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "common",
+                "stats": {
+                    "def": 8
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.02
+                }
+            },
+            "description": "Brassard commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_arms_3",
+            "name": "Brassard clouté",
+            "category": "equipment",
+            "sort": 713,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "common",
+                "stats": {
+                    "atk": 2,
+                    "def": 6
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.02
+                }
+            },
+            "description": "Brassard commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_arms_4",
+            "name": "Brassard rapiécé",
+            "category": "equipment",
+            "sort": 714,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "common",
+                "stats": {
+                    "atk": 2,
+                    "def": 6
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.02
+                }
+            },
+            "description": "Brassard commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_arms_5",
+            "name": "Manchette de toile",
+            "category": "equipment",
+            "sort": 715,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "common",
+                "stats": {
+                    "hp": 20,
+                    "def": 6
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.02
+                }
+            },
+            "description": "Brassard commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_arms_6",
+            "name": "Garde-bras de mousse",
+            "category": "equipment",
+            "sort": 716,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "common",
+                "stats": {
+                    "hp": 20,
+                    "def": 6
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.02
+                }
+            },
+            "description": "Brassard commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
             "id": "eq_common_legs",
             "name": "Jambières de matelot",
             "category": "equipment",
-            "sort": 702,
+            "sort": 721,
             "equipment": {
                 "slot": "legs",
                 "rarity": "common",
@@ -766,10 +944,99 @@
             "description": "Légères, pour courir sur le pont."
         },
         {
+            "id": "eq_common_legs_2",
+            "name": "Bottes de pont",
+            "category": "equipment",
+            "sort": 722,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "common",
+                "stats": {
+                    "spd": 8
+                },
+                "fleet": {
+                    "speed_pct": 0.02
+                }
+            },
+            "description": "Jambières communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_legs_3",
+            "name": "Guêtres de toile",
+            "category": "equipment",
+            "sort": 723,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "common",
+                "stats": {
+                    "def": 2,
+                    "spd": 6
+                },
+                "fleet": {
+                    "speed_pct": 0.02
+                }
+            },
+            "description": "Jambières communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_legs_4",
+            "name": "Chausses de mousse",
+            "category": "equipment",
+            "sort": 724,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "common",
+                "stats": {
+                    "def": 2,
+                    "spd": 6
+                },
+                "fleet": {
+                    "speed_pct": 0.02
+                }
+            },
+            "description": "Jambières communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_legs_5",
+            "name": "Bottes trouées",
+            "category": "equipment",
+            "sort": 725,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "common",
+                "stats": {
+                    "spd": 6,
+                    "crit": 0.5
+                },
+                "fleet": {
+                    "speed_pct": 0.02
+                }
+            },
+            "description": "Jambières communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_legs_6",
+            "name": "Sandales de plage",
+            "category": "equipment",
+            "sort": 726,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "common",
+                "stats": {
+                    "spd": 6,
+                    "crit": 0.5
+                },
+                "fleet": {
+                    "speed_pct": 0.02
+                }
+            },
+            "description": "Jambières communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
             "id": "eq_common_necklace",
             "name": "Collier de coquillages",
             "category": "equipment",
-            "sort": 703,
+            "sort": 731,
             "equipment": {
                 "slot": "necklace",
                 "rarity": "common",
@@ -783,10 +1050,99 @@
             "description": "Un porte-bonheur qui donne du courage."
         },
         {
+            "id": "eq_common_necklace_2",
+            "name": "Chaîne de cuivre",
+            "category": "equipment",
+            "sort": 732,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "common",
+                "stats": {
+                    "hp": 100
+                },
+                "fleet": {
+                    "hp_pct": 0.03
+                }
+            },
+            "description": "Collier commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_necklace_3",
+            "name": "Amulette de corde",
+            "category": "equipment",
+            "sort": 733,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "common",
+                "stats": {
+                    "hp": 70,
+                    "def": 4
+                },
+                "fleet": {
+                    "hp_pct": 0.03
+                }
+            },
+            "description": "Collier commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_necklace_4",
+            "name": "Médaillon terni",
+            "category": "equipment",
+            "sort": 734,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "common",
+                "stats": {
+                    "hp": 70,
+                    "def": 4
+                },
+                "fleet": {
+                    "hp_pct": 0.03
+                }
+            },
+            "description": "Collier commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_necklace_5",
+            "name": "Pendentif de dent de requin",
+            "category": "equipment",
+            "sort": 735,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "common",
+                "stats": {
+                    "hp": 70,
+                    "atk": 4
+                },
+                "fleet": {
+                    "hp_pct": 0.03
+                }
+            },
+            "description": "Collier commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_necklace_6",
+            "name": "Collier d'os",
+            "category": "equipment",
+            "sort": 736,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "common",
+                "stats": {
+                    "hp": 70,
+                    "atk": 4
+                },
+                "fleet": {
+                    "hp_pct": 0.03
+                }
+            },
+            "description": "Collier commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
             "id": "eq_common_earrings",
             "name": "Anneaux de cuivre",
             "category": "equipment",
-            "sort": 704,
+            "sort": 741,
             "equipment": {
                 "slot": "earrings",
                 "rarity": "common",
@@ -799,6 +1155,1352 @@
                 }
             },
             "description": "Les vieux loups de mer disent qu'ils portent chance."
+        },
+        {
+            "id": "eq_common_earrings_2",
+            "name": "Clou d'oreille en fer",
+            "category": "equipment",
+            "sort": 742,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "common",
+                "stats": {
+                    "crit": 3
+                },
+                "fleet": {
+                    "loot_pct": 0.03,
+                    "harvest_pct": 0.03
+                }
+            },
+            "description": "Boucles d'oreilles communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_earrings_3",
+            "name": "Anneau de laiton",
+            "category": "equipment",
+            "sort": 743,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "common",
+                "stats": {
+                    "spd": 5,
+                    "crit": 2
+                },
+                "fleet": {
+                    "loot_pct": 0.03,
+                    "harvest_pct": 0.03
+                }
+            },
+            "description": "Boucles d'oreilles communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_earrings_4",
+            "name": "Créole de mousse",
+            "category": "equipment",
+            "sort": 744,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "common",
+                "stats": {
+                    "spd": 5,
+                    "crit": 2
+                },
+                "fleet": {
+                    "loot_pct": 0.03,
+                    "harvest_pct": 0.03
+                }
+            },
+            "description": "Boucles d'oreilles communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_earrings_5",
+            "name": "Boucle en os",
+            "category": "equipment",
+            "sort": 745,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "common",
+                "stats": {
+                    "atk": 4,
+                    "crit": 2
+                },
+                "fleet": {
+                    "loot_pct": 0.03,
+                    "harvest_pct": 0.03
+                }
+            },
+            "description": "Boucles d'oreilles communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_common_earrings_6",
+            "name": "Perle fêlée",
+            "category": "equipment",
+            "sort": 746,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "common",
+                "stats": {
+                    "atk": 4,
+                    "crit": 2
+                },
+                "fleet": {
+                    "loot_pct": 0.03,
+                    "harvest_pct": 0.03
+                }
+            },
+            "description": "Boucles d'oreilles communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_weapon_1",
+            "name": "Sabre de quartier-maître",
+            "category": "equipment",
+            "sort": 801,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "uncommon",
+                "stats": {
+                    "atk": 15
+                },
+                "fleet": {
+                    "damage_pct": 0.03
+                }
+            },
+            "description": "Arme peu commune. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_weapon_2",
+            "name": "Rapière de corsaire",
+            "category": "equipment",
+            "sort": 802,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "uncommon",
+                "stats": {
+                    "atk": 10,
+                    "crit": 1
+                },
+                "fleet": {
+                    "damage_pct": 0.03
+                }
+            },
+            "description": "Arme peu commune. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_weapon_3",
+            "name": "Hache de boucanier",
+            "category": "equipment",
+            "sort": 803,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "uncommon",
+                "stats": {
+                    "hp": 35,
+                    "atk": 10
+                },
+                "fleet": {
+                    "damage_pct": 0.03
+                }
+            },
+            "description": "Arme peu commune. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_weapon_4",
+            "name": "Pistolet double",
+            "category": "equipment",
+            "sort": 804,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "uncommon",
+                "stats": {
+                    "atk": 10,
+                    "spd": 6
+                },
+                "fleet": {
+                    "damage_pct": 0.03
+                }
+            },
+            "description": "Arme peu commune. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_weapon_5",
+            "name": "Coutelas de gabier",
+            "category": "equipment",
+            "sort": 805,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "uncommon",
+                "stats": {
+                    "atk": 10,
+                    "crit": 1
+                },
+                "fleet": {
+                    "damage_pct": 0.03
+                }
+            },
+            "description": "Arme peu commune. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_arms_1",
+            "name": "Brassard de cuir bouilli",
+            "category": "equipment",
+            "sort": 811,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "uncommon",
+                "stats": {
+                    "def": 12
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.03
+                }
+            },
+            "description": "Brassard peu commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_arms_2",
+            "name": "Brassard à pointes",
+            "category": "equipment",
+            "sort": 812,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "uncommon",
+                "stats": {
+                    "atk": 4,
+                    "def": 8
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.03
+                }
+            },
+            "description": "Brassard peu commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_arms_3",
+            "name": "Canon d'avant-bras",
+            "category": "equipment",
+            "sort": 813,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "uncommon",
+                "stats": {
+                    "hp": 30,
+                    "def": 8
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.03
+                }
+            },
+            "description": "Brassard peu commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_arms_4",
+            "name": "Garde-poignet de gabier",
+            "category": "equipment",
+            "sort": 814,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "uncommon",
+                "stats": {
+                    "hp": 30,
+                    "def": 8
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.03
+                }
+            },
+            "description": "Brassard peu commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_arms_5",
+            "name": "Brassard de corne",
+            "category": "equipment",
+            "sort": 815,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "uncommon",
+                "stats": {
+                    "atk": 4,
+                    "def": 8
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.03
+                }
+            },
+            "description": "Brassard peu commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_legs_1",
+            "name": "Bottes de gabier",
+            "category": "equipment",
+            "sort": 821,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "uncommon",
+                "stats": {
+                    "spd": 12
+                },
+                "fleet": {
+                    "speed_pct": 0.03
+                }
+            },
+            "description": "Jambières peu communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_legs_2",
+            "name": "Jambières renforcées",
+            "category": "equipment",
+            "sort": 822,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "uncommon",
+                "stats": {
+                    "def": 3,
+                    "spd": 8
+                },
+                "fleet": {
+                    "speed_pct": 0.03
+                }
+            },
+            "description": "Jambières peu communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_legs_3",
+            "name": "Cuissardes de pêcheur",
+            "category": "equipment",
+            "sort": 823,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "uncommon",
+                "stats": {
+                    "def": 3,
+                    "spd": 8
+                },
+                "fleet": {
+                    "speed_pct": 0.03
+                }
+            },
+            "description": "Jambières peu communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_legs_4",
+            "name": "Bottes de contrebandier",
+            "category": "equipment",
+            "sort": 824,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "uncommon",
+                "stats": {
+                    "spd": 8,
+                    "crit": 0.5
+                },
+                "fleet": {
+                    "speed_pct": 0.03
+                }
+            },
+            "description": "Jambières peu communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_legs_5",
+            "name": "Bottes de voltigeur",
+            "category": "equipment",
+            "sort": 825,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "uncommon",
+                "stats": {
+                    "spd": 8,
+                    "crit": 0.5
+                },
+                "fleet": {
+                    "speed_pct": 0.03
+                }
+            },
+            "description": "Jambières peu communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_necklace_1",
+            "name": "Chaîne d'argent",
+            "category": "equipment",
+            "sort": 831,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "uncommon",
+                "stats": {
+                    "hp": 150
+                },
+                "fleet": {
+                    "hp_pct": 0.045
+                }
+            },
+            "description": "Collier peu commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_necklace_2",
+            "name": "Amulette de corail",
+            "category": "equipment",
+            "sort": 832,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "uncommon",
+                "stats": {
+                    "hp": 105,
+                    "def": 6
+                },
+                "fleet": {
+                    "hp_pct": 0.045
+                }
+            },
+            "description": "Collier peu commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_necklace_3",
+            "name": "Médaillon de marin",
+            "category": "equipment",
+            "sort": 833,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "uncommon",
+                "stats": {
+                    "hp": 105,
+                    "def": 6
+                },
+                "fleet": {
+                    "hp_pct": 0.045
+                }
+            },
+            "description": "Collier peu commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_necklace_4",
+            "name": "Croc de requin-tigre",
+            "category": "equipment",
+            "sort": 834,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "uncommon",
+                "stats": {
+                    "hp": 105,
+                    "atk": 6
+                },
+                "fleet": {
+                    "hp_pct": 0.045
+                }
+            },
+            "description": "Collier peu commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_necklace_5",
+            "name": "Collier de nacre",
+            "category": "equipment",
+            "sort": 835,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "uncommon",
+                "stats": {
+                    "hp": 150
+                },
+                "fleet": {
+                    "hp_pct": 0.045
+                }
+            },
+            "description": "Collier peu commun. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_earrings_1",
+            "name": "Anneaux d'argent",
+            "category": "equipment",
+            "sort": 841,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "uncommon",
+                "stats": {
+                    "crit": 4.5
+                },
+                "fleet": {
+                    "loot_pct": 0.045,
+                    "harvest_pct": 0.045
+                }
+            },
+            "description": "Boucles d'oreilles peu communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_earrings_2",
+            "name": "Boucle de vigie",
+            "category": "equipment",
+            "sort": 842,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "uncommon",
+                "stats": {
+                    "spd": 7,
+                    "crit": 3
+                },
+                "fleet": {
+                    "loot_pct": 0.045,
+                    "harvest_pct": 0.045
+                }
+            },
+            "description": "Boucles d'oreilles peu communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_earrings_3",
+            "name": "Perle grise",
+            "category": "equipment",
+            "sort": 843,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "uncommon",
+                "stats": {
+                    "spd": 7,
+                    "crit": 3
+                },
+                "fleet": {
+                    "loot_pct": 0.045,
+                    "harvest_pct": 0.045
+                }
+            },
+            "description": "Boucles d'oreilles peu communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_earrings_4",
+            "name": "Créoles de canonnier",
+            "category": "equipment",
+            "sort": 844,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "uncommon",
+                "stats": {
+                    "atk": 5,
+                    "crit": 3
+                },
+                "fleet": {
+                    "loot_pct": 0.045,
+                    "harvest_pct": 0.045
+                }
+            },
+            "description": "Boucles d'oreilles peu communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_uncommon_earrings_5",
+            "name": "Anneaux de bronze",
+            "category": "equipment",
+            "sort": 845,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "uncommon",
+                "stats": {
+                    "crit": 4.5
+                },
+                "fleet": {
+                    "loot_pct": 0.045,
+                    "harvest_pct": 0.045
+                }
+            },
+            "description": "Boucles d'oreilles peu communes. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_weapon_1",
+            "name": "Lame de Tortuga",
+            "category": "equipment",
+            "sort": 901,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "rare",
+                "stats": {
+                    "atk": 20
+                },
+                "fleet": {
+                    "damage_pct": 0.04
+                }
+            },
+            "description": "Arme rare. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_weapon_2",
+            "name": "Rapière d'escrimeur",
+            "category": "equipment",
+            "sort": 902,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "rare",
+                "stats": {
+                    "atk": 14,
+                    "crit": 1.5
+                },
+                "fleet": {
+                    "damage_pct": 0.04
+                }
+            },
+            "description": "Arme rare. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_weapon_3",
+            "name": "Tromblon de capitaine",
+            "category": "equipment",
+            "sort": 903,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "rare",
+                "stats": {
+                    "hp": 50,
+                    "atk": 14
+                },
+                "fleet": {
+                    "damage_pct": 0.04
+                }
+            },
+            "description": "Arme rare. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_weapon_4",
+            "name": "Sabre de Port-Royal",
+            "category": "equipment",
+            "sort": 904,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "rare",
+                "stats": {
+                    "atk": 14,
+                    "spd": 8
+                },
+                "fleet": {
+                    "damage_pct": 0.04
+                }
+            },
+            "description": "Arme rare. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_arms_1",
+            "name": "Brassard d'acier",
+            "category": "equipment",
+            "sort": 911,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "rare",
+                "stats": {
+                    "def": 16
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.04
+                }
+            },
+            "description": "Brassard rare. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_arms_2",
+            "name": "Brassard du maître d'armes",
+            "category": "equipment",
+            "sort": 912,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "rare",
+                "stats": {
+                    "atk": 5,
+                    "def": 11
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.04
+                }
+            },
+            "description": "Brassard rare. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_arms_3",
+            "name": "Garde-bras de flibustier",
+            "category": "equipment",
+            "sort": 913,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "rare",
+                "stats": {
+                    "hp": 40,
+                    "def": 11
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.04
+                }
+            },
+            "description": "Brassard rare. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_arms_4",
+            "name": "Bracelet de bronze",
+            "category": "equipment",
+            "sort": 914,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "rare",
+                "stats": {
+                    "hp": 40,
+                    "def": 11
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.04
+                }
+            },
+            "description": "Brassard rare. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_legs_1",
+            "name": "Bottes de corsaire",
+            "category": "equipment",
+            "sort": 921,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "rare",
+                "stats": {
+                    "spd": 16
+                },
+                "fleet": {
+                    "speed_pct": 0.04
+                }
+            },
+            "description": "Jambières rares. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_legs_2",
+            "name": "Jambières d'abordage",
+            "category": "equipment",
+            "sort": 922,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "rare",
+                "stats": {
+                    "def": 4,
+                    "spd": 11
+                },
+                "fleet": {
+                    "speed_pct": 0.04
+                }
+            },
+            "description": "Jambières rares. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_legs_3",
+            "name": "Bottes du vent",
+            "category": "equipment",
+            "sort": 923,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "rare",
+                "stats": {
+                    "spd": 11,
+                    "crit": 1
+                },
+                "fleet": {
+                    "speed_pct": 0.04
+                }
+            },
+            "description": "Jambières rares. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_legs_4",
+            "name": "Bottes ferrées",
+            "category": "equipment",
+            "sort": 924,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "rare",
+                "stats": {
+                    "def": 4,
+                    "spd": 11
+                },
+                "fleet": {
+                    "speed_pct": 0.04
+                }
+            },
+            "description": "Jambières rares. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_necklace_1",
+            "name": "Collier de perles noires",
+            "category": "equipment",
+            "sort": 931,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "rare",
+                "stats": {
+                    "hp": 200
+                },
+                "fleet": {
+                    "hp_pct": 0.06
+                }
+            },
+            "description": "Collier rare. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_necklace_2",
+            "name": "Amulette du bosco",
+            "category": "equipment",
+            "sort": 932,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "rare",
+                "stats": {
+                    "hp": 140,
+                    "def": 8
+                },
+                "fleet": {
+                    "hp_pct": 0.06
+                }
+            },
+            "description": "Collier rare. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_necklace_3",
+            "name": "Pendentif de Tortuga",
+            "category": "equipment",
+            "sort": 933,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "rare",
+                "stats": {
+                    "hp": 140,
+                    "atk": 8
+                },
+                "fleet": {
+                    "hp_pct": 0.06
+                }
+            },
+            "description": "Collier rare. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_necklace_4",
+            "name": "Chaîne de doublons",
+            "category": "equipment",
+            "sort": 934,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "rare",
+                "stats": {
+                    "hp": 140,
+                    "def": 8
+                },
+                "fleet": {
+                    "hp_pct": 0.06
+                }
+            },
+            "description": "Collier rare. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_earrings_1",
+            "name": "Anneaux d'or",
+            "category": "equipment",
+            "sort": 941,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "rare",
+                "stats": {
+                    "crit": 6
+                },
+                "fleet": {
+                    "loot_pct": 0.06,
+                    "harvest_pct": 0.06
+                }
+            },
+            "description": "Boucles d'oreilles rares. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_earrings_2",
+            "name": "Boucles de l'œil de lynx",
+            "category": "equipment",
+            "sort": 942,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "rare",
+                "stats": {
+                    "spd": 10,
+                    "crit": 4
+                },
+                "fleet": {
+                    "loot_pct": 0.06,
+                    "harvest_pct": 0.06
+                }
+            },
+            "description": "Boucles d'oreilles rares. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_earrings_3",
+            "name": "Perle de sang",
+            "category": "equipment",
+            "sort": 943,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "rare",
+                "stats": {
+                    "atk": 7,
+                    "crit": 4
+                },
+                "fleet": {
+                    "loot_pct": 0.06,
+                    "harvest_pct": 0.06
+                }
+            },
+            "description": "Boucles d'oreilles rares. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_rare_earrings_4",
+            "name": "Créoles de corsaire",
+            "category": "equipment",
+            "sort": 944,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "rare",
+                "stats": {
+                    "atk": 7,
+                    "crit": 4
+                },
+                "fleet": {
+                    "loot_pct": 0.06,
+                    "harvest_pct": 0.06
+                }
+            },
+            "description": "Boucles d'oreilles rares. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_epic_weapon_1",
+            "name": "Sabre d'abordage royal",
+            "category": "equipment",
+            "sort": 1001,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "epic",
+                "stats": {
+                    "atk": 28
+                },
+                "fleet": {
+                    "damage_pct": 0.055
+                }
+            },
+            "description": "Arme épique. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_epic_weapon_2",
+            "name": "Rapière de la Tempête",
+            "category": "equipment",
+            "sort": 1002,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "epic",
+                "stats": {
+                    "atk": 19,
+                    "crit": 2
+                },
+                "fleet": {
+                    "damage_pct": 0.055
+                }
+            },
+            "description": "Arme épique. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_epic_weapon_3",
+            "name": "Espingole du bosco",
+            "category": "equipment",
+            "sort": 1003,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "epic",
+                "stats": {
+                    "hp": 65,
+                    "atk": 19
+                },
+                "fleet": {
+                    "damage_pct": 0.055
+                }
+            },
+            "description": "Arme épique. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_epic_arms_1",
+            "name": "Brassard de l'Armada",
+            "category": "equipment",
+            "sort": 1011,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "epic",
+                "stats": {
+                    "def": 22
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.055
+                }
+            },
+            "description": "Brassard épique. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_epic_arms_2",
+            "name": "Garde-bras du Grand Bosco",
+            "category": "equipment",
+            "sort": 1012,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "epic",
+                "stats": {
+                    "hp": 55,
+                    "def": 15
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.055
+                }
+            },
+            "description": "Brassard épique. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_epic_arms_3",
+            "name": "Brassard de fer noir",
+            "category": "equipment",
+            "sort": 1013,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "epic",
+                "stats": {
+                    "atk": 7,
+                    "def": 15
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.055
+                }
+            },
+            "description": "Brassard épique. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_epic_legs_1",
+            "name": "Bottes de l'écume",
+            "category": "equipment",
+            "sort": 1021,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "epic",
+                "stats": {
+                    "spd": 22
+                },
+                "fleet": {
+                    "speed_pct": 0.055
+                }
+            },
+            "description": "Jambières épiques. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_epic_legs_2",
+            "name": "Jambières de l'Armada",
+            "category": "equipment",
+            "sort": 1022,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "epic",
+                "stats": {
+                    "def": 5,
+                    "spd": 15
+                },
+                "fleet": {
+                    "speed_pct": 0.055
+                }
+            },
+            "description": "Jambières épiques. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_epic_legs_3",
+            "name": "Bottes de la tempête",
+            "category": "equipment",
+            "sort": 1023,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "epic",
+                "stats": {
+                    "spd": 15,
+                    "crit": 1
+                },
+                "fleet": {
+                    "speed_pct": 0.055
+                }
+            },
+            "description": "Jambières épiques. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_epic_necklace_1",
+            "name": "Amulette des profondeurs",
+            "category": "equipment",
+            "sort": 1031,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "epic",
+                "stats": {
+                    "hp": 275
+                },
+                "fleet": {
+                    "hp_pct": 0.08
+                }
+            },
+            "description": "Collier épique. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_epic_necklace_2",
+            "name": "Collier de perles de sang",
+            "category": "equipment",
+            "sort": 1032,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "epic",
+                "stats": {
+                    "hp": 190,
+                    "def": 10
+                },
+                "fleet": {
+                    "hp_pct": 0.08
+                }
+            },
+            "description": "Collier épique. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_epic_necklace_3",
+            "name": "Talisman vaudou",
+            "category": "equipment",
+            "sort": 1033,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "epic",
+                "stats": {
+                    "hp": 190,
+                    "atk": 10
+                },
+                "fleet": {
+                    "hp_pct": 0.08
+                }
+            },
+            "description": "Collier épique. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_epic_earrings_1",
+            "name": "Anneaux d'émeraude",
+            "category": "equipment",
+            "sort": 1041,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "epic",
+                "stats": {
+                    "crit": 8
+                },
+                "fleet": {
+                    "loot_pct": 0.08,
+                    "harvest_pct": 0.08
+                }
+            },
+            "description": "Boucles d'oreilles épiques. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_epic_earrings_2",
+            "name": "Boucles de la vigie royale",
+            "category": "equipment",
+            "sort": 1042,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "epic",
+                "stats": {
+                    "spd": 13,
+                    "crit": 6
+                },
+                "fleet": {
+                    "loot_pct": 0.08,
+                    "harvest_pct": 0.08
+                }
+            },
+            "description": "Boucles d'oreilles épiques. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_epic_earrings_3",
+            "name": "Perles des abysses",
+            "category": "equipment",
+            "sort": 1043,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "epic",
+                "stats": {
+                    "atk": 10,
+                    "crit": 6
+                },
+                "fleet": {
+                    "loot_pct": 0.08,
+                    "harvest_pct": 0.08
+                }
+            },
+            "description": "Boucles d'oreilles épiques. Deux pièces identiques se fusionnent à la Forge."
+        },
+        {
+            "id": "eq_legendary_weapon_1",
+            "name": "Sabre du Roi des mers",
+            "category": "equipment",
+            "sort": 1101,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "legendary",
+                "stats": {
+                    "atk": 35
+                },
+                "fleet": {
+                    "damage_pct": 0.07
+                }
+            },
+            "description": "Arme légendaire, le sommet de la Forge."
+        },
+        {
+            "id": "eq_legendary_weapon_2",
+            "name": "Lame des Abysses",
+            "category": "equipment",
+            "sort": 1102,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "legendary",
+                "stats": {
+                    "atk": 24,
+                    "crit": 2.5
+                },
+                "fleet": {
+                    "damage_pct": 0.07
+                }
+            },
+            "description": "Arme légendaire, le sommet de la Forge."
+        },
+        {
+            "id": "eq_legendary_arms_1",
+            "name": "Brassard du Kraken",
+            "category": "equipment",
+            "sort": 1111,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "legendary",
+                "stats": {
+                    "def": 28
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.07
+                }
+            },
+            "description": "Brassard légendaire, le sommet de la Forge."
+        },
+        {
+            "id": "eq_legendary_arms_2",
+            "name": "Garde de l'Amiral noir",
+            "category": "equipment",
+            "sort": 1112,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "legendary",
+                "stats": {
+                    "hp": 65,
+                    "def": 20
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.07
+                }
+            },
+            "description": "Brassard légendaire, le sommet de la Forge."
+        },
+        {
+            "id": "eq_legendary_legs_1",
+            "name": "Bottes des Sept Mers",
+            "category": "equipment",
+            "sort": 1121,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "legendary",
+                "stats": {
+                    "spd": 28
+                },
+                "fleet": {
+                    "speed_pct": 0.07
+                }
+            },
+            "description": "Jambières légendaires, le sommet de la Forge."
+        },
+        {
+            "id": "eq_legendary_legs_2",
+            "name": "Jambières du Vaisseau fantôme",
+            "category": "equipment",
+            "sort": 1122,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "legendary",
+                "stats": {
+                    "def": 6,
+                    "spd": 20
+                },
+                "fleet": {
+                    "speed_pct": 0.07
+                }
+            },
+            "description": "Jambières légendaires, le sommet de la Forge."
+        },
+        {
+            "id": "eq_legendary_necklace_1",
+            "name": "Cœur de l'Océan",
+            "category": "equipment",
+            "sort": 1131,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "legendary",
+                "stats": {
+                    "hp": 350
+                },
+                "fleet": {
+                    "hp_pct": 0.105
+                }
+            },
+            "description": "Collier légendaire, le sommet de la Forge."
+        },
+        {
+            "id": "eq_legendary_necklace_2",
+            "name": "Médaillon maudit",
+            "category": "equipment",
+            "sort": 1132,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "legendary",
+                "stats": {
+                    "hp": 245,
+                    "atk": 13
+                },
+                "fleet": {
+                    "hp_pct": 0.105
+                }
+            },
+            "description": "Collier légendaire, le sommet de la Forge."
+        },
+        {
+            "id": "eq_legendary_earrings_1",
+            "name": "Larmes de sirène",
+            "category": "equipment",
+            "sort": 1141,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "legendary",
+                "stats": {
+                    "crit": 10.5
+                },
+                "fleet": {
+                    "loot_pct": 0.105,
+                    "harvest_pct": 0.105
+                }
+            },
+            "description": "Boucles d'oreilles légendaires, le sommet de la Forge."
+        },
+        {
+            "id": "eq_legendary_earrings_2",
+            "name": "Anneaux du Roi pirate",
+            "category": "equipment",
+            "sort": 1142,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "legendary",
+                "stats": {
+                    "atk": 13,
+                    "crit": 7.5
+                },
+                "fleet": {
+                    "loot_pct": 0.105,
+                    "harvest_pct": 0.105
+                }
+            },
+            "description": "Boucles d'oreilles légendaires, le sommet de la Forge."
         }
     ],
     "loot_tables": {

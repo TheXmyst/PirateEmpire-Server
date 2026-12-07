@@ -128,6 +128,7 @@ type InventoryItem struct {
 type InventoryResponse struct {
 	Items             []InventoryItem `json:"items"`
 	Tickets           int             `json:"tickets"`
+	CoralPearls       int             `json:"coral_pearls"` // perles de corail (Forge)
 	FreeFinishSeconds int             `json:"free_finish_seconds"`
 }
 
@@ -170,6 +171,7 @@ func buildInventory(tx *gorm.DB, playerID uuid.UUID, island *domain.Island) (Inv
 	}
 	if island != nil {
 		resp.Tickets = int(island.Resources[domain.CaptainTicket])
+		resp.CoralPearls = int(island.Resources[domain.CoralPearl])
 	}
 	return resp, nil
 }
