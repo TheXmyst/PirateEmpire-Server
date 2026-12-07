@@ -429,7 +429,13 @@ func SendChat(c echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Impossible d'enregistrer le message"})
 	}
 
-	return c.JSON(http.StatusOK, map[string]string{"status": "ok"})
+	// Le message enregistré (avec son id) : le client l'affiche tout de suite
+	// sous cet id, et ne le rajoute donc pas une 2e fois quand le fil le
+	// renvoie (avant, l'écho local avait un id au hasard -> message en double).
+	var vip int64
+	db.Model(&domain.Player{}).Where("id = ? AND vip_until > ?", player.ID, time.Now()).Count(&vip)
+	msg.Vip = vip > 0
+	return c.JSON(http.StatusOK, map[string]interface{}{"status": "ok", "message": msg})
 }
 
 // GetChat returns messages newer than optional ?since=RFC3339

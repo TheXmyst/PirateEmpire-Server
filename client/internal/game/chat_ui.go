@@ -153,8 +153,11 @@ func (g *Game) sendChatInput() {
 			txt = prefix + ": " + txt
 		}
 		if g.api != nil {
-			if err := g.api.SendChat(txt); err != nil {
+			if sent, err := g.api.SendChat(txt); err != nil {
 				g.addIncomingChat(domain.ChatMessage{ID: uuid.New(), Author: "Système", Text: "Envoi échoué : " + friendlyError(err), Timestamp: time.Now()})
+			} else if sent != nil {
+				// Même id que sur le serveur : le fil ne le rajoutera pas.
+				g.addIncomingChat(*sent)
 			} else {
 				g.addIncomingChat(domain.ChatMessage{ID: uuid.New(), Author: prefix, Text: txt, Timestamp: time.Now()})
 			}
