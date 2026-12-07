@@ -284,12 +284,9 @@ func (p *seaPvePool) spawn(tier int, now time.Time) {
 	for _, st := range tc.Ships {
 		dummy.Ships = append(dummy.Ships, domain.Ship{Type: st})
 	}
-	captain := domain.Captain{
-		ID:         uuid.New(),
-		Name:       fmt.Sprintf("Capitaine %s", tc.Names[p.rng.Intn(len(tc.Names))]),
-		Level:      tc.CaptainLevelMin + p.rng.Intn(tc.CaptainLevelMax-tc.CaptainLevelMin+1),
-		TemplateID: "npc_captain",
-	}
+	// rareté et pièces du palier (07/12/2026)
+	captain := PveTierCaptain(tier, fmt.Sprintf("Capitaine %s", tc.Names[p.rng.Intn(len(tc.Names))]),
+		tc.CaptainLevelMin+p.rng.Intn(tc.CaptainLevelMax-tc.CaptainLevelMin+1))
 	skills := []string{"wind_favorable_speed_bonus", "wind_never_unfavorable", "nav_morale_decay_reduction"}
 	captain.SkillID = skills[p.rng.Intn(len(skills))]
 
@@ -413,7 +410,7 @@ func EnsureTutorialWreck(playerID uuid.UUID, islandX, islandY int) {
 		Name:  TutorialWreckName,
 		Ships: append([]string(nil), tc.Ships...),
 		Captain: domain.Captain{
-			ID: uuid.New(), Name: "Capitaine sans équipage", Level: 1, TemplateID: "npc_captain",
+			ID: uuid.New(), Name: "Capitaine sans équipage", Level: 1, Rarity: domain.RarityCommon, TemplateID: NpcCaptainTemplate,
 		},
 		Wreck: true,
 	}

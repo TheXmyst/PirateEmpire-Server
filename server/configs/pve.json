@@ -1,5 +1,5 @@
 {
-    "_doc": "Réglages du PvE. Palier 1 = premier élément de tiers. Cibles PARTAGÉES par tous les joueurs d'une mer (06/12/2026) : section sea (nombre de cibles, écarts, patrouille), et par palier share (part des cibles), zone_radius (distance max au centre de la mer, 0 = toute la mer), respawn_minutes. recommended_ship : navire conseillé du palier. strong_fleet : une flotte dont le plus gros navire dépasse le navire conseillé de tier_gap rangs (sloop 1 ... vaisseau de guerre 5) ne touche que reward_factor du butin. Relancer le serveur après modification. Voir docs/pve.md. 07/12/2026 : paliers 5 à 9 pour les flottes de 4-5 navires (galions, vaisseaux de guerre).",
+    "_doc": "Réglages du PvE. Palier 1 = premier élément de tiers. Cibles PARTAGÉES par tous les joueurs d'une mer (06/12/2026) : section sea (nombre de cibles, écarts, patrouille), et par palier share (part des cibles), zone_radius (distance max au centre de la mer, 0 = toute la mer), respawn_minutes. recommended_ship : navire conseillé du palier. strong_fleet : une flotte dont le plus gros navire dépasse le navire conseillé de tier_gap rangs (sloop 1 ... vaisseau de guerre 5) ne touche que reward_factor du butin. Relancer le serveur après modification. Voir docs/pve.md. 07/12/2026 : paliers 5 à 9 pour les flottes de 4-5 navires (galions, vaisseaux de guerre). captain_rarity / captain_gear (07/12/2026) : rareté du capitaine PNJ (common, rare ou legendary ; jamais ultra) et pièces d'équipement portées (ids de items.json, une par emplacement) ; elles comptent dans le duel des capitaines et donnent leur petit bonus de flotte.",
     "tiers": [
         {
             "label": "Épaves",
@@ -15,6 +15,7 @@
             "hull_factor": 0.8,
             "captain_level_min": 1,
             "captain_level_max": 10,
+            "captain_rarity": "common",
             "loot": {
                 "gold": 1000,
                 "wood": 500
@@ -38,8 +39,9 @@
             ],
             "morale": 55,
             "hull_factor": 1.0,
-            "captain_level_min": 21,
-            "captain_level_max": 30,
+            "captain_level_min": 15,
+            "captain_level_max": 25,
+            "captain_rarity": "common",
             "loot": {
                 "gold": 1500,
                 "wood": 1200,
@@ -65,8 +67,9 @@
             ],
             "morale": 70,
             "hull_factor": 1.0,
-            "captain_level_min": 41,
-            "captain_level_max": 50,
+            "captain_level_min": 30,
+            "captain_level_max": 40,
+            "captain_rarity": "common",
             "loot": {
                 "gold": 2250,
                 "wood": 1800,
@@ -93,8 +96,9 @@
             ],
             "morale": 70,
             "hull_factor": 1.0,
-            "captain_level_min": 61,
-            "captain_level_max": 70,
+            "captain_level_min": 40,
+            "captain_level_max": 50,
+            "captain_rarity": "rare",
             "loot": {
                 "gold": 6000,
                 "wood": 6000,
@@ -121,8 +125,12 @@
             ],
             "morale": 75,
             "hull_factor": 1.0,
-            "captain_level_min": 66,
-            "captain_level_max": 75,
+            "captain_level_min": 50,
+            "captain_level_max": 60,
+            "captain_rarity": "rare",
+            "captain_gear": [
+                "eq_common_weapon"
+            ],
             "loot": {
                 "gold": 8400,
                 "wood": 8400,
@@ -149,8 +157,12 @@
             ],
             "morale": 75,
             "hull_factor": 1.0,
-            "captain_level_min": 71,
-            "captain_level_max": 80,
+            "captain_level_min": 55,
+            "captain_level_max": 65,
+            "captain_rarity": "rare",
+            "captain_gear": [
+                "eq_common_weapon"
+            ],
             "loot": {
                 "gold": 10800,
                 "wood": 10800,
@@ -177,8 +189,12 @@
             ],
             "morale": 80,
             "hull_factor": 1.0,
-            "captain_level_min": 76,
-            "captain_level_max": 80,
+            "captain_level_min": 60,
+            "captain_level_max": 70,
+            "captain_rarity": "legendary",
+            "captain_gear": [
+                "eq_common_weapon"
+            ],
             "loot": {
                 "gold": 14400,
                 "wood": 14400,
@@ -205,8 +221,13 @@
             ],
             "morale": 85,
             "hull_factor": 1.0,
-            "captain_level_min": 80,
-            "captain_level_max": 80,
+            "captain_level_min": 65,
+            "captain_level_max": 75,
+            "captain_rarity": "legendary",
+            "captain_gear": [
+                "eq_common_weapon",
+                "eq_common_necklace"
+            ],
             "loot": {
                 "gold": 18000,
                 "wood": 18000,
@@ -233,8 +254,13 @@
             ],
             "morale": 90,
             "hull_factor": 1.0,
-            "captain_level_min": 80,
+            "captain_level_min": 70,
             "captain_level_max": 80,
+            "captain_rarity": "legendary",
+            "captain_gear": [
+                "eq_common_weapon",
+                "eq_common_necklace"
+            ],
             "loot": {
                 "gold": 24000,
                 "wood": 24000,

@@ -76,7 +76,18 @@ func IsBossID(id uuid.UUID) bool {
 }
 
 func bossSetup(inst *domain.EventInstance, b WorldBossConfig) economy.BossSetup {
-	return economy.BossSetup{Ship: b.Ship, Crew: inst.Crew, Morale: b.Morale, DamageReduction: b.DamageReduction}
+	return economy.BossSetup{Ship: b.Ship, Crew: inst.Crew, Morale: b.Morale, DamageReduction: b.DamageReduction,
+		Captain: bossCaptain(inst, b)}
+}
+
+// bossCaptain : capitaine du boss (nil si captain_level vaut 0 : pas de duel).
+func bossCaptain(inst *domain.EventInstance, b WorldBossConfig) *domain.Captain {
+	if b.CaptainLevel <= 0 {
+		return nil
+	}
+	c := economy.NewNpcCaptain(uuid.NewSHA1(uuid.NameSpaceOID, []byte("boss-captain-"+inst.ID.String())),
+		b.Name, b.CaptainRarity, b.CaptainLevel, b.CaptainGear)
+	return &c
 }
 
 // bossTarget : le boss présenté comme une cible PvE (immobile).
@@ -93,14 +104,18 @@ func targetFor(c *domain.EventInstance) *economy.PveTarget {
 	return &economy.PveTarget{
 		ID: c.ID, X: int(c.X), Y: int(c.Y), RealX: c.X, RealY: c.Y,
 		TargetX: c.X, TargetY: c.Y, Tier: 4, Name: b.Name, Ships: []string{b.Ship},
-		Boss: true,
-		Captain: domain.Captain{
-			ID:         uuid.NewSHA1(uuid.NameSpaceOID, []byte("boss-captain-"+c.ID.String())),
-			Name:       b.Name,
-			Level:      80,
-			TemplateID: "npc_captain",
-		},
+		Boss:    true,
+		Captain: bossTargetCaptain(c, b),
 	}
+}
+
+// bossTargetCaptain : le capitaine du boss affiché sur la cible.
+func bossTargetCaptain(c *domain.EventInstance, b WorldBossConfig) domain.Captain {
+	if bc := bossCaptain(c, b); bc != nil {
+		return *bc
+	}
+	return domain.Captain{ID: uuid.NewSHA1(uuid.NameSpaceOID, []byte("boss-captain-"+c.ID.String())),
+		Name: b.Name, Level: 80, TemplateID: economy.NpcCaptainTemplate}
 }
 
 // Target : le boss en cours sous forme de cible PvE (nil = aucun).

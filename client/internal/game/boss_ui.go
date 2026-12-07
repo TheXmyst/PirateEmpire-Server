@@ -306,8 +306,9 @@ func (g *Game) DrawBossConfirmModal(screen *ebiten.Image) {
 // Rapport d'attaque (dans la fenêtre « Résultat du combat »)
 // ---------------------------------------------------------------------------
 
-// drawBossReport : dégâts de l'attaque, barre de PV, total du jour.
-func (g *Game) drawBossReport(screen *ebiten.Image, rep *domain.BossReport, x, y, w float64) {
+// drawBossReport : dégâts de l'attaque, barre de PV, total du jour, et le
+// duel contre le capitaine du boss (07/12/2026) s'il y en a eu un.
+func (g *Game) drawBossReport(screen *ebiten.Image, rep *domain.BossReport, duel *domain.DuelReport, x, y, w float64) {
 	title := "Attaque réussie !"
 	clr := color.Color(themeGold)
 	if rep.Killed {
@@ -331,6 +332,21 @@ func (g *Game) drawBossReport(screen *ebiten.Image, rep *domain.BossReport, x, y
 	if wk := crewFR(rep.WeakTo); wk != "" {
 		drawLabel(screen, "Point faible du jour : les "+wk+".", x, y, 13, false, themeGold)
 		y += 26
+	}
+	if duel != nil {
+		drawLabel(screen, "Duel des capitaines", x, y, 14, true, themeGold)
+		y += 22
+		for i, l := range duelReportLines(duel) {
+			if i == 0 && duel.DamageBonusB > 0 {
+				// le boss ne tire pas : perdre le duel ne lui donne rien
+				if k := strings.Index(l, " : +"); k > 0 {
+					l = l[:k] + " : sans effet, le boss ne rend pas les coups."
+				}
+			}
+			drawLabel(screen, l, x+10, y, 13, false, themeText)
+			y += 20
+		}
+		y += 8
 	}
 	msg := "Aucun dégât subi : le boss ne rend pas les coups. Ta flotte rentre au port."
 	if rep.Killed {

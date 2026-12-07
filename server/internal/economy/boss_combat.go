@@ -56,6 +56,10 @@ type BossSetup struct {
 	Crew            string  // équipage du boss (warrior, gunner, archer ou "")
 	Morale          int     // moral du boss
 	DamageReduction float64 // réduction des dégâts subis (0 = aucune)
+	// Captain : capitaine du boss (07/12/2026). S'il y en a un, l'attaque
+	// commence par le duel des capitaines : le gagner donne jusqu'à +25 % de
+	// dégâts. Le boss ne rend pas les coups : perdre le duel ne coûte rien.
+	Captain *domain.Captain
 }
 
 // bossFleet : la flotte PNJ d'un seul navire qui représente le boss. Sa coque
@@ -118,6 +122,15 @@ func SimulateBossAttack(fleet *domain.Fleet, captain *domain.Captain, b BossSetu
 	eng := ComputeEngagementMorale(*fleet, bf, captain, nil)
 	flagship, _, _ := SelectFlagshipShip(fleet)
 
+	// Duel des capitaines (07/12/2026), avec son propre aléa pour ne pas
+	// changer la suite des tirs.
+	duelBonus := 0.0
+	if b.Captain != nil {
+		duel := RunCaptainDuel(captain, b.Captain, rand.New(rand.NewSource(rng.Int63())))
+		result.Duel = &duel
+		duelBonus = duel.DamageBonusA
+	}
+
 	ships := make([]*ShipCombatState, 0, len(fleet.Ships))
 	for i := range fleet.Ships {
 		s := &fleet.Ships[i]
@@ -128,7 +141,7 @@ func SimulateBossAttack(fleet *domain.Fleet, captain *domain.Captain, b BossSetu
 		if err != nil {
 			continue
 		}
-		ships = append(ships, &ShipCombatState{Ship: s, EffectiveSpeed: st.EffectiveSpeed, CombatStats: st})
+		ships = append(ships, &ShipCombatState{Ship: s, EffectiveSpeed: st.EffectiveSpeed, CombatStats: st, DuelBonus: duelBonus})
 	}
 	if len(ships) == 0 {
 		return result, 0
