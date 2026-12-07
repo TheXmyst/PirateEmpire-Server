@@ -49,12 +49,23 @@ type shopFile struct {
 // DailyRewardDay : une case du calendrier.
 type DailyRewardDay struct {
 	Day    int     `json:"day"`
+	Grants []Grant `json:"grants,omitempty"`
+	// Loot : table de items.json dont le contenu suit l'Hôtel de Ville
+	// (07/12/2026). Donnée directement, en plus de Grants.
+	Loot string `json:"loot,omitempty"`
+}
+
+// MonthlyMilestone : palier du carnet de bord mensuel (jours de connexion
+// dans le mois).
+type MonthlyMilestone struct {
+	Days   int     `json:"days"`
 	Grants []Grant `json:"grants"`
 }
 
 type dailyFile struct {
-	Days     []DailyRewardDay `json:"days"`
-	VipBonus []Grant          `json:"vip_bonus"`
+	Days     []DailyRewardDay   `json:"days"`
+	VipBonus []Grant            `json:"vip_bonus"`
+	Monthly  []MonthlyMilestone `json:"monthly"`
 }
 
 var (
@@ -150,8 +161,26 @@ func LoadDailyRewardsConfigData(data []byte) error {
 		if d.Day != i+1 {
 			return fmt.Errorf("daily rewards: days must be numbered 1, 2, 3... (got %d at position %d)", d.Day, i+1)
 		}
+		if d.Loot != "" {
+			if _, err := OpenChest(d.Loot, 1, func(n float64) float64 { return 0 }); err != nil {
+				return fmt.Errorf("daily rewards: day %d: %w", d.Day, err)
+			}
+			if len(d.Grants) == 0 {
+				continue
+			}
+		}
 		if err := validateShopGrants(d.Grants); err != nil {
 			return fmt.Errorf("daily rewards: day %d: %w", d.Day, err)
+		}
+	}
+	last := 0
+	for _, m := range f.Monthly {
+		if m.Days <= last || m.Days > 31 {
+			return fmt.Errorf("daily rewards: monthly milestones must be increasing (1-31)")
+		}
+		last = m.Days
+		if err := validateShopGrants(m.Grants); err != nil {
+			return fmt.Errorf("daily rewards: monthly %d: %w", m.Days, err)
 		}
 	}
 	if len(f.VipBonus) > 0 {
@@ -201,6 +230,36 @@ func DailyRewardDays() []DailyRewardDay {
 	defer shopMu.RUnlock()
 	return append([]DailyRewardDay{}, dailyCfg.Days...)
 }
+
+// DailyRewardGrants : ce que donne la case n (à partir de 1) pour un joueur
+// à l'Hôtel de Ville th. rnd = nil : aperçu (premier choix des tirages).
+func DailyRewardGrants(n, th int, rnd func(float64) float64) []Grant {
+	days := DailyRewardDays()
+	if n < 1 || n > len(days) {
+		return nil
+	}
+	d := days[n-1]
+	out := append([]Grant{}, d.Grants...)
+	if d.Loot != "" {
+		if rnd == nil {
+			rnd = func(float64) float64 { return 0 }
+		}
+		if gs, err := OpenChest(d.Loot, th, rnd); err == nil {
+			out = append(out, gs...)
+		}
+	}
+	return MergeGrants(out)
+}
+
+// MonthlyMilestones : paliers du carnet de bord mensuel.
+func MonthlyMilestones() []MonthlyMilestone {
+	shopMu.RLock()
+	defer shopMu.RUnlock()
+	return append([]MonthlyMilestone(nil), dailyCfg.Monthly...)
+}
+
+// ParisMonth : le mois (AAAA-MM) à l'heure de Paris.
+func ParisMonth(t time.Time) string { return ParisDay(t)[:7] }
 
 // DailyVipBonus : la case bonus des VIP.
 func DailyVipBonus() []Grant {

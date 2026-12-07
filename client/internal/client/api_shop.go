@@ -35,6 +35,19 @@ type DailyRewards struct {
 	Vip            bool             `json:"vip"`
 	VipUntil       *time.Time       `json:"vip_until,omitempty"`
 	VipBonus       []GrantLine      `json:"vip_bonus,omitempty"`
+	// Carnet de bord du mois : jours de calendrier pris ce mois-ci.
+	Month           string             `json:"month"`
+	MonthDays       int                `json:"month_days"`
+	DaysLeftInMonth int                `json:"days_left_in_month"`
+	Monthly         []MonthlyMilestone `json:"monthly,omitempty"`
+}
+
+// MonthlyMilestone : un palier du carnet de bord.
+type MonthlyMilestone struct {
+	Days    int         `json:"days"`
+	Grants  []GrantLine `json:"grants"`
+	Ready   bool        `json:"ready"`
+	Claimed bool        `json:"claimed"`
 }
 
 // ClaimDailyResponse : la case prise.
@@ -90,6 +103,12 @@ func (c *APIClient) GetDailyRewards() (*DailyRewards, error) {
 func (c *APIClient) ClaimDailyReward() (*ClaimDailyResponse, error) {
 	var out ClaimDailyResponse
 	return &out, c.postJSON("/daily-rewards/claim", map[string]string{}, &out)
+}
+
+// ClaimMonthlyReward : prendre un palier du carnet de bord du mois.
+func (c *APIClient) ClaimMonthlyReward(days int) (*ClaimDailyResponse, error) {
+	var out ClaimDailyResponse
+	return &out, c.postJSON("/daily-rewards/month", map[string]int{"days": days}, &out)
 }
 
 // GetShop : la boutique.

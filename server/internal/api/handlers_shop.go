@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // =====================================================================
@@ -23,6 +24,7 @@ import (
 // Voir docs/boutique.md.
 //
 //   GET  /daily-rewards             le calendrier de 7 jours
+//   POST /daily-rewards/month       palier du carnet de bord du mois
 //   POST /daily-rewards/claim       prendre la case du jour
 //   GET  /shop                      onglets et offres
 //   POST /shop/buy                  acheter (admin seulement : gratuit)
@@ -135,20 +137,91 @@ type DailyRewardsResponse struct {
 	Vip           bool        `json:"vip"`
 	VipUntil      *time.Time  `json:"vip_until,omitempty"`
 	VipBonus      []GrantLine `json:"vip_bonus,omitempty"`
+	// Carnet de bord du mois (07/12/2026) : jours où la case du calendrier a
+	// été prise ce mois-ci (heure de Paris) et paliers à réclamer.
+	Month           string                `json:"month"`
+	MonthDays       int                   `json:"month_days"`
+	DaysLeftInMonth int                   `json:"days_left_in_month"`
+	Monthly         []MonthlyMilestoneDTO `json:"monthly,omitempty"`
 }
 
-func buildDailyRewards(p *domain.Player, now time.Time) DailyRewardsResponse {
+// MonthlyMilestoneDTO : un palier du carnet de bord.
+type MonthlyMilestoneDTO struct {
+	Days    int         `json:"days"`
+	Grants  []GrantLine `json:"grants"`
+	Ready   bool        `json:"ready"`
+	Claimed bool        `json:"claimed"`
+}
+
+// monthCounter : compteur des jours de calendrier pris dans le mois, rangé
+// dans player_period_counters sous la période « m:AAAA-MM ».
+const monthCounter = "calendar_days"
+
+func monthPeriod(month string) string { return "m:" + month }
+
+func monthClaimID(days int) string { return fmt.Sprintf("month:%d", days) }
+
+// dailyExtras : ce qui, en plus du joueur, décide de l'affichage du calendrier.
+type dailyExtras struct {
+	th        int
+	monthDays int
+	claimed   map[string]bool
+}
+
+func loadDailyExtras(db *gorm.DB, playerID uuid.UUID, now time.Time) dailyExtras {
+	ex := dailyExtras{th: 1, claimed: map[string]bool{}}
+	var island domain.Island
+	if err := db.Preload("Buildings").First(&island, "player_id = ?", playerID).Error; err == nil {
+		if th := economy.TownHallLevel(&island); th > 0 {
+			ex.th = th
+		}
+	}
+	period := monthPeriod(economy.ParisMonth(now))
+	var row domain.PlayerPeriodCounter
+	if db.Where("player_id = ? AND period = ? AND counter = ?", playerID, period, monthCounter).Limit(1).Find(&row).RowsAffected > 0 {
+		ex.monthDays = int(row.Value)
+	}
+	var claims []domain.PlayerPeriodClaim
+	db.Where("player_id = ? AND period = ?", playerID, period).Find(&claims)
+	for _, c := range claims {
+		ex.claimed[c.ClaimID] = true
+	}
+	return ex
+}
+
+// daysLeftInMonth : jours restants dans le mois de Paris, aujourd'hui compris.
+func daysLeftInMonth(now time.Time) int {
+	day := economy.ParisDay(now)
+	t, err := time.Parse("2006-01-02", day)
+	if err != nil {
+		return 0
+	}
+	first := time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
+	last := first.AddDate(0, 1, -1)
+	return last.Day() - t.Day() + 1
+}
+
+func buildDailyRewards(p *domain.Player, ex dailyExtras, now time.Time) DailyRewardsResponse {
 	days := economy.DailyRewardDays()
 	today := economy.ParisDay(now)
 	st := economy.ComputeDailyRewardState(p.DailyRewardDay, p.DailyRewardLastDay, today, len(days))
 	resp := DailyRewardsResponse{
-		Days:           make([]DailyRewardDayDTO, 0, len(days)),
-		CanClaim:       st.CanClaim,
-		NextInSeconds:  int(economy.NextParisMidnight(now).Sub(now).Seconds()),
-		Vip:            vipActive(p, now),
-		VipBonus:       grantLines(economy.DailyVipBonus()),
-		DaysLeftInWeek: st.DaysLeft,
-		LastReachable:  st.LastReachable,
+		Days:            make([]DailyRewardDayDTO, 0, len(days)),
+		CanClaim:        st.CanClaim,
+		NextInSeconds:   int(economy.NextParisMidnight(now).Sub(now).Seconds()),
+		Vip:             vipActive(p, now),
+		VipBonus:        grantLines(economy.DailyVipBonus()),
+		DaysLeftInWeek:  st.DaysLeft,
+		LastReachable:   st.LastReachable,
+		Month:           economy.ParisMonth(now),
+		MonthDays:       ex.monthDays,
+		DaysLeftInMonth: daysLeftInMonth(now),
+	}
+	for _, m := range economy.MonthlyMilestones() {
+		resp.Monthly = append(resp.Monthly, MonthlyMilestoneDTO{
+			Days: m.Days, Grants: grantLines(m.Grants),
+			Ready: ex.monthDays >= m.Days, Claimed: ex.claimed[monthClaimID(m.Days)],
+		})
 	}
 	if resp.Vip {
 		resp.VipUntil = p.VipUntil
@@ -160,7 +233,7 @@ func buildDailyRewards(p *domain.Player, now time.Time) DailyRewardsResponse {
 	}
 	for _, d := range days {
 		resp.Days = append(resp.Days, DailyRewardDayDTO{
-			Day: d.Day, Grants: grantLines(d.Grants),
+			Day: d.Day, Grants: grantLines(economy.DailyRewardGrants(d.Day, ex.th, nil)),
 			Claimed: d.Day <= st.Taken, Today: d.Day == todayIdx,
 		})
 	}
@@ -177,7 +250,8 @@ func GetDailyRewards(c echo.Context) error {
 	if err := repository.GetDB().First(&p, "id = ?", player.ID).Error; err != nil {
 		return c.JSON(http.StatusNotFound, map[string]string{"error": "Joueur introuvable"})
 	}
-	return c.JSON(http.StatusOK, buildDailyRewards(&p, shopNow()))
+	now := shopNow()
+	return c.JSON(http.StatusOK, buildDailyRewards(&p, loadDailyExtras(repository.GetDB(), p.ID, now), now))
 }
 
 // ClaimDailyRewardResponse : ce que la case a donné, et le calendrier à jour.
@@ -222,7 +296,8 @@ func ClaimDailyReward(c echo.Context) error {
 		if res.RowsAffected == 0 {
 			return errDailyAlreadyClaimed
 		}
-		grants := append([]economy.Grant{}, days[st.Next-1].Grants...)
+		ex := loadDailyExtras(tx, p.ID, now)
+		grants := economy.DailyRewardGrants(st.Next, ex.th, rnd)
 		if vipActive(&p, now) {
 			grants = append(grants, economy.DailyVipBonus()...)
 		}
@@ -234,10 +309,19 @@ func ClaimDailyReward(c echo.Context) error {
 		if st.Next == len(days) {
 			BumpQuestCounter(tx, p.ID, economy.QuestCounterCalendarWeeks, 1)
 		}
+		// Un jour de plus dans le carnet du mois (une case au plus par jour).
+		row := domain.PlayerPeriodCounter{PlayerID: p.ID, Period: monthPeriod(economy.ParisMonth(now)), Counter: monthCounter, Value: 1}
+		if err := tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "player_id"}, {Name: "period"}, {Name: "counter"}},
+			DoUpdates: clause.Assignments(map[string]interface{}{"value": gorm.Expr("value + 1")}),
+		}).Create(&row).Error; err != nil {
+			return err
+		}
+		ex.monthDays++
 		p.DailyRewardDay, p.DailyRewardLastDay = next, today
 		resp.Granted = grantLines(grants)
 		resp.Message = fmt.Sprintf("Jour %d récupéré ! C'est dans ton Sac.", st.Next)
-		resp.Daily = buildDailyRewards(&p, now)
+		resp.Daily = buildDailyRewards(&p, ex, now)
 		return nil
 	})
 	if errors.Is(err, errDailyAlreadyClaimed) {
@@ -248,6 +332,73 @@ func ClaimDailyReward(c echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur du serveur, réessaie"})
 	}
 	fmt.Printf("[DAILY] player=%s day=%s granted=%s\n", player.ID, today, grantsText(toGrants(resp.Granted)))
+	return c.JSON(http.StatusOK, resp)
+}
+
+// ClaimMonthlyRequest : POST /daily-rewards/month
+type ClaimMonthlyRequest struct {
+	Days int `json:"days"`
+}
+
+// ClaimMonthlyReward : POST /daily-rewards/month, prend un palier du carnet
+// de bord du mois en cours (une seule fois par mois).
+func ClaimMonthlyReward(c echo.Context) error {
+	player := auth.GetAuthenticatedPlayer(c)
+	if player == nil {
+		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Authentification requise"})
+	}
+	var req ClaimMonthlyRequest
+	if err := c.Bind(&req); err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Requête invalide"})
+	}
+	var ms *economy.MonthlyMilestone
+	for _, m := range economy.MonthlyMilestones() {
+		if m.Days == req.Days {
+			m := m
+			ms = &m
+		}
+	}
+	if ms == nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Ce palier n'existe pas"})
+	}
+	now := shopNow()
+	var resp ClaimDailyRewardResponse
+	err := repository.GetDB().Transaction(func(tx *gorm.DB) error {
+		var p domain.Player
+		if err := tx.First(&p, "id = ?", player.ID).Error; err != nil {
+			return err
+		}
+		ex := loadDailyExtras(tx, p.ID, now)
+		if ex.monthDays < ms.Days {
+			return userErr("Encore %d jour(s) de connexion ce mois-ci pour ce palier", ms.Days-ex.monthDays)
+		}
+		claimID := monthClaimID(ms.Days)
+		res := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&domain.PlayerPeriodClaim{
+			PlayerID: p.ID, Period: monthPeriod(economy.ParisMonth(now)), ClaimID: claimID, ClaimedAt: now})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return userErr("Tu as déjà pris ce palier ce mois-ci")
+		}
+		if err := deliverGrants(tx, p.ID, ms.Grants); err != nil {
+			return err
+		}
+		ex.claimed[claimID] = true
+		resp.Granted = grantLines(ms.Grants)
+		resp.Message = fmt.Sprintf("Palier %d jours récupéré ! C'est dans ton Sac.", ms.Days)
+		resp.Daily = buildDailyRewards(&p, ex, now)
+		return nil
+	})
+	var ue errUser
+	if errors.As(err, &ue) {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": ue.msg})
+	}
+	if err != nil {
+		fmt.Printf("[DAILY] monthly claim failed for %s: %v\n", player.ID, err)
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur du serveur, réessaie"})
+	}
+	fmt.Printf("[DAILY] player=%s monthly=%d granted=%s\n", player.ID, ms.Days, grantsText(ms.Grants))
 	return c.JSON(http.StatusOK, resp)
 }
 

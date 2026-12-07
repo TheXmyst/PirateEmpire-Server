@@ -334,6 +334,7 @@ func main() {
 		protected.POST("/shop/gift", api.ShopGift)
 		protected.GET("/daily-rewards", api.GetDailyRewards)
 		protected.POST("/daily-rewards/claim", api.ClaimDailyReward)
+		protected.POST("/daily-rewards/month", api.ClaimMonthlyReward)
 
 		// Tutoriel d'introduction
 		protected.GET("/tutorial", api.GetTutorial)
