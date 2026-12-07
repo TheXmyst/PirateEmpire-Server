@@ -590,10 +590,9 @@ func (g *Game) seaPlaque(dst *ebiten.Image, l seaLabel) {
 
 // seaPveFleets : navires dessinés pour une cible PvE quand le serveur
 // n'envoie pas sa composition (anciens serveurs).
-var seaPveFleets = map[int][]string{1: {"sloop"}, 2: {"brigantine", "brigantine"}, 3: {"frigate", "frigate"}, 4: {"galleon", "frigate", "frigate"}}
-
-// seaPveMaxStars : étoiles du palier le plus haut.
-const seaPveMaxStars = 4
+var seaPveFleets = map[int][]string{1: {"sloop"}, 2: {"brigantine", "brigantine"}, 3: {"frigate", "frigate"}, 4: {"galleon", "frigate", "frigate"},
+	5: {"galleon", "galleon", "frigate"}, 6: {"galleon", "galleon", "galleon"}, 7: {"manowar", "galleon", "galleon"},
+	8: {"manowar", "manowar", "galleon"}, 9: {"manowar", "manowar", "manowar"}}
 
 // drawSeaScene dessine îles, flottes (joueur, PvE, PvP), sillages, nuages et
 // étiquettes, dans l'ordre de profondeur (ce qui est plus bas passe devant).
@@ -656,7 +655,9 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 			continue
 		}
 		var accent color.Color
-		if target.Tier >= 3 {
+		if target.Tier >= 7 {
+			accent = color.NRGBA{214, 72, 58, 255} // paliers 7 à 9 : cadre rouge
+		} else if target.Tier >= 3 {
 			accent = color.NRGBA{227, 181, 83, 255}
 		}
 		l := seaLabel{x: lx, y: ly - 8, title: target.Name, sub: fmt.Sprintf("Palier %d", target.Tier), stars: target.Tier, accent: accent}

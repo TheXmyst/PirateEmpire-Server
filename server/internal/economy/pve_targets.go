@@ -118,13 +118,15 @@ func SeaTargetCount(islands int) int {
 }
 
 // SeaTierCounts : répartition de n cibles entre les paliers (share de
-// chaque palier, au moins 1 par palier, le reste au palier 1).
+// chaque palier arrondi vers le bas, au moins 1 par palier, le reste au
+// palier 1 : avec 9 paliers, arrondir au plus proche donnait plus de
+// cibles au palier 2 qu'au palier 1).
 func SeaTierCounts(n int) []int {
 	tiers := GetPveConfig().Tiers
 	counts := make([]int, len(tiers))
 	used := 0
 	for i := len(tiers) - 1; i >= 1; i-- {
-		c := int(math.Round(float64(n) * tiers[i].Share))
+		c := int(math.Floor(float64(n)*tiers[i].Share + 1e-9))
 		if c < 1 {
 			c = 1
 		}
@@ -241,7 +243,7 @@ func (p *seaPvePool) spawnPoint(tier int) (float64, float64) {
 	sc := GetPveConfig().Sea
 	zone := GetPveTier(tier).ZoneRadius
 	var bx, by, bestScore float64 = 0, 0, -1
-	for try := 0; try < 60; try++ {
+	for try := 0; try < 200; try++ { // 200 essais : 9 paliers, centre plus chargé (07/12)
 		var x, y float64
 		if zone > 0 {
 			a := p.rng.Float64() * 2 * math.Pi

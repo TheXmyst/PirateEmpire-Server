@@ -2,6 +2,7 @@ package economy
 
 import (
 	"math"
+	"reflect"
 	"testing"
 	"time"
 
@@ -19,20 +20,24 @@ func loadPveTestConfigs(t *testing.T) {
 	}
 }
 
-// Nombre de cibles : 1 pour 2 îles, entre 12 et 30, réparti 40/30/20/10 %.
+// Nombre de cibles : 0,6 par île, entre 20 et 36, réparti sur 9 paliers
+// (30/22/15/10/8/6/4/3/2 %, au moins 1 par palier).
 func TestSeaTargetCounts(t *testing.T) {
 	loadPveTestConfigs(t)
-	cases := map[int]int{0: 12, 10: 12, 30: 15, 50: 25, 80: 30}
+	cases := map[int]int{0: 20, 10: 20, 30: 20, 50: 30, 80: 36}
 	for islands, want := range cases {
 		if got := SeaTargetCount(islands); got != want {
 			t.Errorf("%d îles : %d cibles, attendu %d", islands, got, want)
 		}
 	}
-	if got := SeaTierCounts(12); got[0] != 5 || got[1] != 4 || got[2] != 2 || got[3] != 1 {
-		t.Errorf("répartition de 12 : %v", got)
-	}
-	if got := SeaTierCounts(30); got[0] != 12 || got[1] != 9 || got[2] != 6 || got[3] != 3 {
-		t.Errorf("répartition de 30 : %v", got)
+	for n, want := range map[int][]int{
+		20: {6, 4, 3, 2, 1, 1, 1, 1, 1},
+		30: {11, 6, 4, 3, 2, 1, 1, 1, 1},
+		36: {14, 7, 5, 3, 2, 2, 1, 1, 1},
+	} {
+		if got := SeaTierCounts(n); !reflect.DeepEqual(got, want) {
+			t.Errorf("répartition de %d : %v, attendu %v", n, got, want)
+		}
 	}
 }
 
@@ -136,6 +141,10 @@ func TestPveRewardFactor(t *testing.T) {
 		{fleet("galleon"), 3, 1},
 		{fleet("manowar"), 3, 0.25},
 		{fleet("manowar"), 4, 1},
+		// paliers 5+ : navire conseillé galion (5, 6) puis vaisseau de guerre
+		{fleet("manowar"), 5, 1},
+		{fleet("manowar"), 9, 1},
+		{fleet("frigate"), 9, 1},
 	}
 	for _, c := range cases {
 		if got := PveRewardFactor(c.f, c.tier); got != c.want {

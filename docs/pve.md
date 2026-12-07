@@ -7,8 +7,10 @@ fichier est invalide (navire inconnu, pertes au-dessus de 100 %, etc.).
 
 ## Les paliers
 
-Une cible par type de navire, chacune calée sur une flotte de 3 navires
-(la taille d'une flotte sans technologies) :
+Paliers 1 à 4 : une cible par type de navire, calée sur une flotte de
+3 navires (la taille d'une flotte sans technologies). Paliers 5 à 9
+(07/12/2026) : flottes de 4-5 navires (technologies Amirauté / Grande
+Armada), galions puis vaisseaux de guerre (VdG) :
 
 | Palier | Composition | Battu par | Bat | Butin | Ticket |
 |---|---|---|---|---|---|
@@ -16,6 +18,15 @@ Une cible par type de navire, chacune calée sur une flotte de 3 navires
 | 2 Chasseurs | 2 brigantins | 3 brigantins | 3 sloops | 4 500 (1 500 or, 1 200 bois, 900 pierre, 900 rhum) | 20 % |
 | 3 Flibustiers | 2 frégates | 3 frégates | 2 brigantins + 1 frégate | 6 750 (2 250 or, 1 800 bois, 1 350 pierre, 1 350 rhum) | 30 % |
 | 4 Armada | 1 galion + 2 frégates | 3 galions | 3 frégates | 20 000 (6 000 or, 6 000 bois, 4 000 pierre, 4 000 rhum) | 40 % |
+| 5 Escadre de guerre | 2 galions + 1 frégate (moral 75) | 4 galions | 3 galions | 28 000 (8 400 or, 8 400 bois, 5 600 pierre, 5 600 rhum) | 45 % |
+| 6 Flotte de ligne | 3 galions (moral 75) | 5 galions | 5 frégates | 36 000 (10 800 / 10 800 / 7 200 / 7 200) | 50 % |
+| 7 Vaisseau amiral | 1 VdG + 2 galions (moral 80) | 3 VdG | 2 VdG + 1 galion | 48 000 (14 400 / 14 400 / 9 600 / 9 600) | 60 % |
+| 8 Flotte impériale | 2 VdG + 1 galion (moral 85) | 4 VdG | 3 VdG | 60 000 (18 000 / 18 000 / 12 000 / 12 000) | 75 % |
+| 9 Armada légendaire | 3 VdG (moral 90) | 5 VdG | 4 VdG | 80 000 (24 000 / 24 000 / 16 000 / 16 000) | 100 % |
+
+Réputation par victoire : 10, 50, 200, 500, 800, 1 200, 1 800, 2 500, 3 500
+(`engine/reputation.go`). Sans capitaine ; dans la vraie partie, le
+capitaine, son équipement et le duel aident en plus.
 
 Le combat est presque déterministe : à flottes données, on gagne presque
 toujours ou presque jamais. Les tests (`economy/pve_balance_test.go`)
@@ -53,6 +64,7 @@ Le PvP garde ses règles (`economy.PvpLossRules` : 30 % + 60 %, un navire à
 | `captain_level_min`, `captain_level_max` | niveau du capitaine ennemi |
 | `loot` | butin d'une victoire (`gold`, `wood`, `stone`, `rum`) |
 | `ticket_chance` | chance d'un ticket de gacha (0 à 1) |
+| `recommended_ship` | navire conseillé (règle « flotte trop forte ») |
 
 ## Les chances avant d'attaquer
 
@@ -77,13 +89,13 @@ faite par le client (`pve_danger_rating.go`) est supprimée.
 
 Choix de Kevin : tous les joueurs d'une même mer voient **les mêmes cibles**. Premier arrivé, premier servi.
 
-- **Nombre** : 1 cible pour 2 îles de la mer (`sea.targets_per_island`), entre 12 et 30 (`min_targets`, `max_targets`).
-- **Répartition** (`share` par palier) : 40 % palier 1, 30 % palier 2, 20 % palier 3, 10 % Armada (au moins 1 par palier).
-- **Zones**, par rapport au centre de la mer (`zone_radius`, 0 = toute la mer) : paliers 1 et 2 partout, palier 3 à moins de 550 du centre, Armada à moins de 400.
+- **Nombre** : 0,6 cible par île de la mer (`sea.targets_per_island`), entre 20 et 36 (`min_targets`, `max_targets`).
+- **Répartition** (`share` par palier, arrondi vers le bas, au moins 1 par palier, le reste au palier 1) : 30 / 22 / 15 / 10 / 8 / 6 / 4 / 3 / 2 %. Mer pleine (30 cibles) : 11, 6, 4, 3, 2, 1, 1, 1, 1.
+- **Zones**, par rapport au centre de la mer (`zone_radius`, 0 = toute la mer) : paliers 1 et 2 partout, palier 3 à moins de 600, paliers 4-5 à moins de 500, 6-7 à moins de 450, 8-9 à moins de 400.
 - **Écarts** : 200 entre deux cibles (`spacing`), 90 avec une île (`island_clearance`). Quand la mer est pleine, l'écart est relâché pour le meilleur point trouvé.
 - **Patrouille** : chaque cible se balade dans un rayon de 120 autour de son point (`patrol_radius`) et reste dans la mer (`half_size` = 760).
-- **Réapparition** (`respawn_minutes`) : une cible coulée disparaît pour tout le monde et réapparaît ailleurs dans sa zone après 5 min (palier 1), 10 min (palier 2), 20 min (palier 3) ou 40 min (Armada). Plus de recréation générale toutes les 10 minutes, plus de limite de victoires par jour.
+- **Réapparition** (`respawn_minutes`) : une cible coulée disparaît pour tout le monde et réapparaît ailleurs dans sa zone après 5 min (palier 1), 10 min (2), 20 min (3), 40 min (4), 1 h (5), 1 h 15 (6), 1 h 30 (7), 2 h (8) ou 3 h (9). Plus de recréation générale toutes les 10 minutes, plus de limite de victoires par jour.
 - **Trop tard** : une flotte dont la cible a été coulée par un autre rentre au port (ou reste en mer en navigation libre). `/pve/targets` renvoie `sunk` (cibles coulées depuis moins de 15 min, et par qui) ; le client affiche « Trop tard : X a coulé ta cible avant toi ! ».
-- **Flotte trop forte** (`strong_fleet`) : si le plus gros navire de la flotte (sloop 1, brigantin 2, frégate 3, galion 4, vaisseau de guerre 5) dépasse le palier de 2 rangs ou plus, la victoire ne rapporte que 25 % du butin et de la chance de ticket. Exemple : une frégate sur le palier 1, un galion sur le palier 2. La pastille « Confirmer l'attaque » l'annonce (`reward_pct`).
+- **Flotte trop forte** (`strong_fleet`) : si le plus gros navire de la flotte (sloop 1, brigantin 2, frégate 3, galion 4, vaisseau de guerre 5) dépasse le navire conseillé du palier (`recommended_ship` : sloop, brigantin, frégate, galion, galion, galion, puis VdG pour 7 à 9) de 2 rangs ou plus, la victoire ne rapporte que 25 % du butin et de la chance de ticket. Exemple : une frégate sur le palier 1, un galion sur le palier 2, un VdG sur le palier 3. La pastille « Confirmer l'attaque » l'annonce (`reward_pct`).
 - Le « Navire perdu » du tutoriel reste propre à chaque joueur. Le boss du jour était déjà commun.
 - Les cibles vivent en mémoire : un redémarrage du serveur en recrée de nouvelles.
