@@ -230,6 +230,10 @@ func ClaimDailyReward(c echo.Context) error {
 		if err := deliverGrants(tx, p.ID, grants); err != nil {
 			return err
 		}
+		BumpQuestCounter(tx, p.ID, economy.QuestCounterLoginDays, 1)
+		if st.Next == len(days) {
+			BumpQuestCounter(tx, p.ID, economy.QuestCounterCalendarWeeks, 1)
+		}
 		p.DailyRewardDay, p.DailyRewardLastDay = next, today
 		resp.Granted = grantLines(grants)
 		resp.Message = fmt.Sprintf("Jour %d récupéré ! C'est dans ton Sac.", st.Next)

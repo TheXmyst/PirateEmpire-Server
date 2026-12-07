@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/auth"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/counters"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
@@ -96,7 +97,52 @@ func loadQuestState(db *gorm.DB, playerID uuid.UUID) (*domain.Island, *economy.Q
 	for _, c := range claims {
 		st.Claimed[c.QuestID] = true
 	}
+	loadQuestExtras(db, playerID, &island, st)
 	return &island, st, nil
+}
+
+// loadQuestExtras : ce qu'ont ajouté les quêtes du 07/12/2026 (équipement,
+// boss, amis, compteurs de player_counters). Une table absente ne bloque
+// jamais le journal : la donnée reste à zéro.
+func loadQuestExtras(db *gorm.DB, playerID uuid.UUID, island *domain.Island, st *economy.QuestPlayerState) {
+	for k, v := range counters.Load(db, playerID) {
+		if _, old := questCounterColumns[k]; !old {
+			st.Counters[k] = v
+		}
+	}
+	st.BagEquipment = map[string]int{}
+	var items []domain.PlayerItem
+	if db.Where("player_id = ? AND item_id LIKE ?", playerID, "eq_%").Find(&items).Error == nil {
+		for _, it := range items {
+			st.BagEquipment[it.ItemID] += it.Qty
+		}
+	}
+	var n int64
+	if db.Model(&domain.EventAttempt{}).Where("player_id = ?", playerID).Count(&n).Error == nil {
+		st.BossAttacks = int(n)
+	}
+	var best struct{ Pct float64 }
+	if db.Raw(`SELECT MAX(CASE WHEN i.hp_max > 0 THEN (i.hp_max - i.hp) * 100.0 / i.hp_max ELSE 0 END) AS pct
+		FROM event_instances i WHERE i.id IN (SELECT instance_id FROM event_attempts WHERE player_id = ?)`, playerID).
+		Scan(&best).Error == nil {
+		st.BossBestPct = best.Pct
+	}
+	n = 0
+	if db.Model(&domain.Friend{}).Where("player_id = ?", playerID).Count(&n).Error == nil {
+		st.Friends = int(n)
+	}
+	// Record de flottes en mer en même temps : relevé à chaque ouverture du
+	// journal (et à chaque départ, voir RecordFleetsAtSea).
+	atSea := 0
+	for _, f := range island.Fleets {
+		if f.State != "" && f.State != domain.FleetStateIdle {
+			atSea++
+		}
+	}
+	if float64(atSea) > st.Counters[economy.QuestCounterMaxFleetsAtSea] {
+		counters.Max(db, playerID, economy.QuestCounterMaxFleetsAtSea, float64(atSea))
+		st.Counters[economy.QuestCounterMaxFleetsAtSea] = float64(atSea)
+	}
 }
 
 func buildQuestsResponse(st *economy.QuestPlayerState) QuestsResponse {
@@ -247,12 +293,16 @@ func BumpQuestCounter(db *gorm.DB, playerID uuid.UUID, counter string, n float64
 	}
 	col, ok := questCounterColumns[counter]
 	if !ok {
+		// Compteurs récents : table player_counters.
+		counters.Add(db, playerID, counter, n)
 		return
 	}
 	if err := db.Model(&domain.Player{}).Where("id = ?", playerID).
 		UpdateColumn(col, gorm.Expr(col+" + ?", n)).Error; err != nil {
 		fmt.Printf("[QUESTS] counter %s not updated for %s: %v\n", counter, playerID, err)
+		return
 	}
+	counters.Notify(db, playerID, counter, n)
 }
 
 // questCounterColumns : compteur → colonne (liste fermée, jamais de texte venu

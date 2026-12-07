@@ -124,6 +124,10 @@ func TransferToFleet(c echo.Context) error {
 			return err
 		}
 
+		if req.Resource == domain.Rum {
+			BumpQuestCounter(tx, island.PlayerID, economy.QuestCounterRumLoads, 1)
+		}
+
 		logger.Info("[CARGO] Transfer Island/Fleet",
 			"player", island.Player.Username,
 			"fleet", fleet.Name,

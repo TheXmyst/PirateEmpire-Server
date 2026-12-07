@@ -270,6 +270,7 @@ func UseItem(c echo.Context) error {
 				return err
 			}
 			resp.Message = msg
+			BumpQuestCounter(tx, player.ID, economy.QuestCounterBoostsUsed, float64(req.Qty))
 		case economy.ItemCategoryShield:
 			now := time.Now()
 			start := now
@@ -486,6 +487,9 @@ func SpeedupTimer(c echo.Context) error {
 			}
 			remaining -= float64(secs)
 			BumpQuestCounter(tx, player.ID, economy.QuestCounterSpeedupsUsed, 1)
+			if req.Kind == "heal" {
+				BumpQuestCounter(tx, player.ID, economy.QuestCounterHealSpeedups, 1)
+			}
 		} else if req.Free && remaining > free {
 			return userErr("La fin gratuite n'est possible qu'à moins de %d minutes de la fin", int(free)/60)
 		}

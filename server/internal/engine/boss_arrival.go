@@ -32,6 +32,7 @@ func handleBossArrival(db *gorm.DB, fleet *domain.Fleet, playerID uuid.UUID, tar
 		returnHome(db, fleet)
 		return
 	}
+	countDuelWon(db, playerID, res.Duel)
 	report := dto.FleetCombatReportDTO{
 		At:     time.Now().UTC(),
 		Kind:   "boss",

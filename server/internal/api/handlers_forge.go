@@ -112,6 +112,7 @@ func FuseEquipment(c echo.Context) error {
 		if err := saveIslandResources(tx, island); err != nil {
 			return err
 		}
+		BumpQuestCounter(tx, player.ID, economy.QuestCounterForgeFusions, 1)
 		resp.Chance, resp.Spent = rule.Chance, rule.Pearls
 		if got == "" {
 			resp.Message = fmt.Sprintf("La fusion a échoué… Tu perds %d perles de corail, mais tu gardes tes 2 « %s ».", rule.Pearls, def.Name)
@@ -123,6 +124,10 @@ func FuseEquipment(c echo.Context) error {
 				return err
 			}
 			gd, _ := economy.EquipmentOf(got)
+			BumpQuestCounter(tx, player.ID, economy.QuestCounterForgeSuccesses, 1)
+			if economy.EquipmentRarityRank(gd.Equipment.Rarity) >= economy.EquipmentRarityRank(economy.EquipEpic) {
+				BumpQuestCounter(tx, player.ID, economy.QuestCounterForgeEpicPlus, 1)
+			}
 			resp.Success = true
 			resp.Result = &EquippedItem{Slot: gd.Equipment.Slot, ID: gd.ID, Name: gd.Name, Rarity: gd.Equipment.Rarity,
 				Lines: economy.EquipmentLines(gd.Equipment)}

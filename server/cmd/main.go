@@ -245,7 +245,7 @@ func main() {
 		protected.POST("/fleets/add-ship", api.AddShipToFleet)
 		protected.GET("/fleets", api.GetFleets)
 		protected.POST("/fleets/set-active", api.SetActiveFleet)
-		protected.POST("/fleets/set-flagship", api.SetFlagship)
+		protected.POST("/fleets/set-flagship", api.SetFlagship, api.CountsForQuests(economy.QuestCounterFlagshipChanges))
 		protected.POST("/fleets/remove-ship", api.RemoveShipFromFleet)
 		protected.POST("/fleets/replace-ship", api.ReplaceShipInFleet)
 		// Captain endpoints
