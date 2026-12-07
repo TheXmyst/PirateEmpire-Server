@@ -10,6 +10,17 @@
     "level80_spd_mult": 2,
     "level80_crit": 5,
     "star_pct": 0.04,
+    "duel": {
+        "_comment": "Duel des amiraux avant la bataille : rounds manches au plus, dégâts = damage_mult x Attaque x defense_k / (defense_k + Défense), aléa ± random_pct, critique x crit_mult en ignorant crit_def_ignore de la Défense, esquive jusqu'à max_dodge pour le plus rapide. Le gagnant donne à sa flotte jusqu'à max_damage_bonus de dégâts en plus.",
+        "rounds": 5,
+        "damage_mult": 1.6,
+        "defense_k": 200,
+        "random_pct": 0.15,
+        "crit_mult": 1.5,
+        "crit_def_ignore": 0.5,
+        "max_dodge": 0.2,
+        "max_damage_bonus": 0.25
+    },
     "profiles": {
         "balanced": {"name": "Équilibré", "hp": 1.0,  "atk": 1.0,  "def": 1.0,  "spd": 1.0,  "crit": 0},
         "duelist":  {"name": "Bretteur",  "hp": 0.95, "atk": 1.12, "def": 0.85, "spd": 1.0,  "crit": 2},

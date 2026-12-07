@@ -55,6 +55,8 @@ type CaptainStatsConfig struct {
 	// "balanced".
 	Profiles  map[string]StatProfile `json:"profiles"`
 	ByCaptain map[string]string      `json:"by_captain"`
+	// Duel des capitaines (captain_duel.go).
+	Duel DuelConfig `json:"duel"`
 }
 
 var (
@@ -77,6 +79,7 @@ func defaultCaptainStatsConfig() CaptainStatsConfig {
 		Profiles: map[string]StatProfile{
 			"balanced": {Name: "Équilibré", HP: 1, Atk: 1, Def: 1, Spd: 1},
 		},
+		Duel: defaultDuelConfig(),
 	}
 }
 
@@ -91,7 +94,7 @@ func LoadCaptainStatsConfig(path string) error {
 
 // LoadCaptainStatsConfigData : comme LoadCaptainStatsConfig, à partir du contenu.
 func LoadCaptainStatsConfigData(data []byte) error {
-	var cfg CaptainStatsConfig
+	cfg := CaptainStatsConfig{Duel: defaultDuelConfig()}
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return fmt.Errorf("failed to parse captain stats config: %w", err)
 	}
@@ -105,6 +108,9 @@ func LoadCaptainStatsConfigData(data []byte) error {
 	}
 	if _, ok := cfg.Profiles["balanced"]; !ok {
 		return fmt.Errorf("captain stats: profile \"balanced\" is required")
+	}
+	if d := cfg.Duel; d.Rounds < 1 || d.DamageMult <= 0 || d.DefenseK <= 0 || d.MaxDamageBonus < 0 || d.MaxDamageBonus > 1 {
+		return fmt.Errorf("captain stats: invalid duel settings %+v", d)
 	}
 	for tpl, prof := range cfg.ByCaptain {
 		if _, ok := cfg.Profiles[prof]; !ok {

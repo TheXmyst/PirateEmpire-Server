@@ -27,6 +27,9 @@ type CombatResult struct {
 	CaptainInjuredB  *uuid.UUID      `json:"captain_injured_b,omitempty"` // Captain injured from Fleet B (if flagship destroyed)
 	Applied           []string        `json:"applied,omitempty"` // Debug notes
 
+	// Duel des capitaines joué avant la bataille (nil : pas de duel).
+	Duel *DuelResult `json:"duel,omitempty"`
+
 	// EnemyHealthLeftA : part (0-1) de la coque de la flotte B encore debout à
 	// la fin. Sert à mesurer l'intensité d'une défaite de A.
 	EnemyHealthLeftA float64 `json:"enemy_health_left_a"`
@@ -73,6 +76,8 @@ type ShipCombatState struct {
 	EffectiveDR    float64
 	IsDestroyed    bool
 	CombatStats    ShipCombatStats // Pre-computed combat stats
+	// DuelBonus : dégâts en plus gagnés par le duel des capitaines (0.10 = +10 %).
+	DuelBonus float64
 }
 
 // ExecuteNavalCombat executes a complete naval combat between two fleets
@@ -156,6 +161,22 @@ func ExecuteNavalCombat(
 			result.Applied = append(result.Applied, "Fleet B has no ships")
 		}
 		return result, nil
+	}
+
+	// Duel des capitaines avant la bataille (choix de Kevin, 07/12) : le
+	// gagnant donne à toute sa flotte un bonus de dégâts selon sa marge.
+	// Aléa à part pour ne pas changer celui de la bataille.
+	duel := RunCaptainDuel(captA, captB, rand.New(rand.NewSource(seed^0x5eaD06)))
+	result.Duel = &duel
+	for _, s := range shipsA {
+		s.DuelBonus = duel.DamageBonusA
+	}
+	for _, s := range shipsB {
+		s.DuelBonus = duel.DamageBonusB
+	}
+	if duel.DamageBonusA > 0 || duel.DamageBonusB > 0 {
+		result.Applied = append(result.Applied, fmt.Sprintf("Captain duel: score A %.0f%%, damage bonus A +%.0f%% / B +%.0f%%",
+			duel.Score*100, duel.DamageBonusA*100, duel.DamageBonusB*100))
 	}
 
 	// Execute rounds
@@ -428,6 +449,7 @@ func executeAttack(
 	if target.Ship.FleetID == nil {
 		captainBonus += eff.VsNpcDamagePct // navire PNJ (généré à la volée)
 	}
+	captainBonus += attacker.DuelBonus // duel des capitaines gagné
 	attack.CaptainBonus = captainBonus
 	if captainBonus != 1.0 {
 		attack.Applied = append(attack.Applied, fmt.Sprintf("Captain bonus: x%.2f", captainBonus))

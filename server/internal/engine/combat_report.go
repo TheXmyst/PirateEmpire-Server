@@ -86,6 +86,7 @@ func sendDefenseReport(db *gorm.DB, defenderID uuid.UUID, attackerName string, r
 		mirrored.Rounds[i] = round
 	}
 	mirrored.Applied = nil
+	mirrored.Duel = r.Duel.Mirror()
 	rep := dto.FleetCombatReportDTO{
 		At:          time.Now().UTC(),
 		Kind:        "pvp",

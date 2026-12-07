@@ -3,6 +3,9 @@ package game
 import (
 	"fmt"
 	"image/color"
+	"strings"
+
+	"github.com/TheXmyst/Sea-Dogs/client/internal/domain"
 
 	"github.com/hajimehoshi/ebiten/v2"
 )
@@ -112,6 +115,17 @@ func (g *Game) DrawPveResultUI(screen *ebiten.Image) {
 		currentY += lineSpacing
 	}
 	currentY += lineSpacing
+
+	// Duel des capitaines (avant la bataille)
+	if d := result.Duel; d != nil {
+		drawLabel(screen, "Duel des capitaines", x+padding, currentY-2, 15, true, themeGold)
+		currentY += lineSpacing + 2
+		for _, l := range duelReportLines(d) {
+			uiPrint(screen, l, int(x+padding+10), int(currentY))
+			currentY += lineSpacing
+		}
+		currentY += lineSpacing
+	}
 
 	// Rounds details section
 	if len(result.Rounds) == 0 {
@@ -260,4 +274,70 @@ func (g *Game) UpdatePveResultUI() bool {
 	}
 
 	return false
+}
+
+// duelReportLines : le duel des capitaines en 2 ou 3 lignes (vu de notre côté).
+func duelReportLines(d *domain.DuelReport) []string {
+	me, them := d.NameA, d.NameB
+	if me == "" {
+		me = "Ton capitaine"
+	}
+	if them == "" {
+		them = "le capitaine ennemi"
+	}
+	if d.Note != "" && len(d.Rounds) == 0 {
+		line := d.Note
+		switch {
+		case d.DamageBonusA > 0:
+			line += fmt.Sprintf(" : +%.0f %% de dégâts pour ta flotte.", d.DamageBonusA*100)
+		case d.DamageBonusB > 0:
+			line += fmt.Sprintf(" : +%.0f %% de dégâts pour l'ennemi.", d.DamageBonusB*100)
+		}
+		return []string{line}
+	}
+	var res string
+	switch {
+	case d.DamageBonusA > 0:
+		res = fmt.Sprintf("gagné (%.0f %%) : +%.0f %% de dégâts pour ta flotte", d.Score*100, d.DamageBonusA*100)
+	case d.DamageBonusB > 0:
+		res = fmt.Sprintf("perdu (%.0f %%) : +%.0f %% de dégâts pour l'ennemi", d.Score*100, d.DamageBonusB*100)
+	default:
+		res = "égalité, aucun bonus"
+	}
+	lines := []string{fmt.Sprintf("%s contre %s : %s.", me, them, res)}
+	hp := fmt.Sprintf("PV restants : toi %d / %d, lui %d / %d", d.HPLeftA, d.StatsA.HP, d.HPLeftB, d.StatsB.HP)
+	switch d.KO {
+	case "a":
+		hp += " (ton capitaine est KO)"
+	case "b":
+		hp += " (KO !)"
+	}
+	lines = append(lines, hp)
+	crits, dodges := 0, 0
+	var parts []string
+	for _, r := range d.Rounds {
+		dealt, taken := 0, 0
+		for _, h := range r.Hits {
+			if h.Crit && h.Attacker == "a" {
+				crits++
+			}
+			if h.Dodged && h.Attacker == "b" {
+				dodges++
+			}
+			if h.Attacker == "a" {
+				dealt += h.Damage
+			} else {
+				taken += h.Damage
+			}
+		}
+		parts = append(parts, fmt.Sprintf("M%d %d/%d", r.Number, dealt, taken))
+	}
+	if len(parts) > 0 {
+		l := "Manches (donnés/reçus) : " + strings.Join(parts, " · ")
+		if crits > 0 || dodges > 0 {
+			l += fmt.Sprintf(" · toi : %d critique(s), %d esquive(s)", crits, dodges)
+		}
+		lines = append(lines, l)
+	}
+	return lines
 }

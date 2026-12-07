@@ -141,6 +141,9 @@ func CombatSubjectBody(rep *dto.FleetCombatReportDTO) (subject, body string) {
 			lines = append(lines, "Personne ne l'a emporté, rien n'a été volé.")
 		}
 		lines = append(lines, "Aucun de tes navires n'a coulé.")
+		if d := duelLine(rep); d != "" {
+			lines = append(lines, d)
+		}
 		return subject, strings.Join(lines, " ")
 	}
 
@@ -179,7 +182,25 @@ func CombatSubjectBody(rep *dto.FleetCombatReportDTO) (subject, body string) {
 		}
 		lines = append(lines, name+" est blessé (Infirmerie).")
 	}
+	if d := duelLine(rep); d != "" {
+		lines = append(lines, d)
+	}
 	return subject, strings.Join(lines, " ")
+}
+
+// duelLine : une phrase sur le duel des capitaines (vu de notre côté).
+func duelLine(rep *dto.FleetCombatReportDTO) string {
+	if rep.Result == nil || rep.Result.Duel == nil {
+		return ""
+	}
+	d := rep.Result.Duel
+	switch {
+	case d.DamageBonusA > 0:
+		return fmt.Sprintf("Duel des capitaines gagné (%.0f %%) : +%.0f %% de dégâts pour ta flotte.", d.Score*100, d.DamageBonusA*100)
+	case d.DamageBonusB > 0:
+		return fmt.Sprintf("Duel des capitaines perdu (%.0f %%) : +%.0f %% de dégâts pour l'ennemi.", d.Score*100, d.DamageBonusB*100)
+	}
+	return ""
 }
 
 // CombatReport range un rapport de combat dans la boîte du joueur.
