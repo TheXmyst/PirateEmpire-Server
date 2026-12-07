@@ -107,8 +107,8 @@ func (g *Game) DrawBuildingModal(screen *ebiten.Image) {
 		drawButton(screen, r.x, r.y, r.w, r.h, "Booster", btnSuccess)
 	}
 
-	// La taverne ne s'améliore pas : seulement l'état.
-	if sb.Type == "Tavern" {
+	// La Taverne et la Forge ne s'améliorent pas : seulement l'état.
+	if sb.Type == "Tavern" || sb.Type == "Forge" {
 		return
 	}
 

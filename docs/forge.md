@@ -1,6 +1,6 @@
 # Forge : fusion d'équipement
 
-La Forge (bâtiment, HdV niveau 4, même coût que l'Infirmerie) fusionne
+La Forge (bâtiment à un seul niveau comme la Taverne, HdV niveau 4) fusionne
 **2 pièces identiques du Sac** contre des **perles de corail**.
 
 | Rareté de départ | Rareté obtenue | Chance | Perles |

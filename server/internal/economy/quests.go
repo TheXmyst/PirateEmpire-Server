@@ -311,8 +311,8 @@ func generateBuildingQuests(r BuildingQuestRules) ([]QuestDef, error) {
 			earlyMax = r.TownHallEarlyMaxLevel
 		}
 		maxLvl := r.MaxLevel
-		if btype == "Tavern" {
-			maxLvl = 1 // la Taverne ne s'améliore pas
+		if IsSingleLevel(btype) {
+			maxLvl = 1 // la Taverne (comme la Forge) ne s'améliore pas
 		}
 		for lvl := 1; lvl <= maxLvl; lvl++ {
 			rate, phase := r.EarlyRefund, 1

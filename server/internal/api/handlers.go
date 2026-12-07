@@ -764,9 +764,9 @@ func Upgrade(c echo.Context) error {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Ce bâtiment est déjà en construction"})
 	}
 
-	// CHECK: Tavern cannot be upgraded
-	if building.Type == "Tavern" {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "La Taverne ne peut pas être améliorée"})
+	// CHECK: Taverne et Forge n'ont qu'un niveau
+	if building.Type == "Tavern" || economy.IsSingleLevel(building.Type) {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "La " + economy.BuildingDisplayName(building.Type) + " ne peut pas être améliorée"})
 	}
 
 	// CHECK CONSTRUCTION QUEUES (1 file, 2 dès l'HdV 3)
