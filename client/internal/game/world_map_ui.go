@@ -755,6 +755,7 @@ func (g *Game) loadPveTargets() {
 			// g.Log("PVE: Failed to load targets: %v", err)
 			return
 		}
+		g.checkPveTargetsTaken(g.api.LastPveSunk)
 
 		// Mutex Lock for Safe Update
 		g.ui.PveTargetsMutex.Lock()
@@ -948,6 +949,10 @@ func (g *Game) DrawPveConfirmModal(screen *ebiten.Image) {
 		return
 	}
 	panelW, panelH := 480.0, 460.0
+	if e := g.pveOdds(g.ui.PveConfirmTargetID, g.ui.PveConfirmFleetID, false); e != nil && e.odds != nil &&
+		e.odds.RewardPct > 0 && e.odds.RewardPct < 100 {
+		panelH += 22 // ligne « Butin réduit »
+	}
 	panelX, panelY := g.seaWindow(screen, panelW, panelH, "Confirmer l'attaque")
 
 	drawLabel(screen, g.ui.PveConfirmTargetName, panelX+24, panelY+66, 17, true, themeText)
@@ -1353,4 +1358,39 @@ func (g *Game) computeLootClass(tier int) string {
 		return "Moyen"
 	}
 	return "Riche"
+}
+
+// checkPveTargetsTaken : les cibles PvE sont communes à toute la mer (premier
+// arrivé, premier servi). Si une cible que l'une de nos flottes poursuivait a
+// été coulée par un autre joueur, on prévient (la flotte rentre au port).
+func (g *Game) checkPveTargetsTaken(sunk map[string]string) {
+	if g.player == nil {
+		return
+	}
+	if g.ui.PveChases == nil {
+		g.ui.PveChases = map[string]string{}
+	}
+	chasing := map[string]bool{}
+	for _, is := range g.player.Islands {
+		for _, f := range is.Fleets {
+			if f.State == domain.FleetStateChasingPvE && f.TargetPveID != nil {
+				g.ui.PveChases[f.ID.String()] = *f.TargetPveID
+				chasing[f.ID.String()] = true
+			}
+		}
+	}
+	for fleetID, targetID := range g.ui.PveChases {
+		by, taken := sunk[targetID]
+		if taken && by != g.player.Username {
+			if by == "" {
+				by = "un autre capitaine"
+			}
+			g.showToast("Trop tard : " + by + " a coulé ta cible avant toi !")
+			delete(g.ui.PveChases, fleetID)
+			continue
+		}
+		if !chasing[fleetID] {
+			delete(g.ui.PveChases, fleetID) // poursuite finie (combat ou ordre)
+		}
+	}
 }

@@ -166,9 +166,9 @@ func TestNodeHarvestRate(t *testing.T) {
 		want     float64
 	}{
 		{domain.Wood, 1.0, 0, 0.3},
-		{domain.Gold, 1.0, 0, 0.1},
+		{domain.Gold, 1.0, 0, 0.2},
 		{domain.Rum, 1.0, 0, 0.2},
-		{domain.Gold, 1.5, 200, 0.3}, // richesse max x bonus max (x2)
+		{domain.Gold, 1.5, 200, 0.6}, // richesse max x bonus max (x2)
 		{domain.Stone, 0, 50, 0.45},  // richesse inconnue = 1,0 ; bonus x1,5
 	}
 	for _, c := range cases {
@@ -176,9 +176,9 @@ func TestNodeHarvestRate(t *testing.T) {
 			t.Errorf("%s richesse=%.1f min=%.0f : attendu %.3f, obtenu %.3f", c.res, c.richness, c.minutes, c.want, got)
 		}
 	}
-	// Un nœud d'or rapporte entre 360 et 1 080 or/h
-	if h := NodeHarvestRatePerSec(domain.Gold, 1.0, 0) * 3600; math.Abs(h-360) > 1e-6 {
-		t.Errorf("or/h minimum attendu 360, obtenu %.0f", h)
+	// Un nœud d'or rapporte au moins 720 or/h par point de force de récolte
+	if h := NodeHarvestRatePerSec(domain.Gold, 1.0, 0) * 3600; math.Abs(h-720) > 1e-6 {
+		t.Errorf("or/h minimum attendu 720, obtenu %.0f", h)
 	}
 }
 

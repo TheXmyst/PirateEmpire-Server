@@ -495,7 +495,8 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 				resType = domain.Wood // Fallback
 			}
 			minutesStationed := time.Since(*f.StationedAt).Minutes()
-			ratePerSec := economy.NodeHarvestRatePerSec(resType, f.NodeRichness, minutesStationed) * (1 + capEff.HarvestPct)
+			ratePerSec := economy.NodeHarvestRatePerSec(resType, f.NodeRichness, minutesStationed) *
+				economy.FleetHarvestPower(f) * (1 + capEff.HarvestPct)
 			amountToAdd := ratePerSec * deltaSeconds
 
 			// 3. Add to Cargo (Initialize if nil)
@@ -504,11 +505,8 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 			}
 			f.Cargo[resType] += amountToAdd
 
-			// 4. Check Total Load vs Capacity
-			totalLoad := 0.0
-			for _, amount := range f.Cargo {
-				totalLoad += amount
-			}
+			// 4. Check Total Load vs Capacity (hors rhum de réserve)
+			totalLoad := economy.CargoUsed(f)
 
 			harvested := amountToAdd
 			if totalLoad >= capacity {

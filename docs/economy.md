@@ -60,3 +60,20 @@ fmt.Println(stats.Production) // Per Hour
 ## Legacy Replaced
 This system replaces the hardcoded values in `server/internal/gamedata`.
 The server logic in `handlers.go` (Construction) and `game_loop.go` (Production) now uses this system.
+
+## Cales et spots de ressources (06/12/2026)
+
+Réglages : `configs/ships.json` (`cargo_capacity`, `harvest_power`) et `economy/balance.go` (`NodeRate*`).
+
+| Navire | Cale | Force de récolte |
+|---|---|---|
+| Sloop | 1 000 | 0,6 |
+| Brigantin | 1 800 | 0,7 |
+| Frégate | 2 500 | 0,85 |
+| Galion | 5 000 | 1,0 |
+| Vaisseau de guerre | 8 000 | 1,4 |
+
+- Débit d'un spot = base (bois/pierre 0,3/s, rhum 0,2/s, or 0,2/s) x richesse (1 à 1,5) x bonus de durée (+1 %/min, x2 après 100 min) x **force de récolte de la flotte** (somme des navires) x (1 + bonus du capitaine).
+- Le **rhum de réserve** (jusqu'à 4 h de consommation, `RumReserveHours`) est rangé à part et ne prend pas de place dans la cale (`economy.CargoUsed`). Le rhum au-delà compte normalement. Les tickets ne prennent pas de place.
+- La capacité affichée vient de `economy.FillPayload` (une seule source : `configs/ships.json`).
+- Ordre de grandeur (richesse moyenne, avant bonus de durée) : 2 sloops 1 620 bois/h, cale pleine en ~1 h ; 3 brigantins 2 800/h, ~1 h 30 ; 4 galions 5 400/h, ~2 h 30 ; 5 vaisseaux de guerre 9 500/h, ~2 h 50.

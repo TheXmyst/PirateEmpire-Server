@@ -534,7 +534,7 @@ func (g *Game) getAvailableShipTypes() []struct {
 		{
 			ID:           "sloop",
 			Name:         "Sloop",
-			Stats:        "Coque légère et rapide.\nPV: 100 | Cargo: 500",
+			Stats:        "Coque légère et rapide.\nPV: 100 | Cargo: 1000 | Récolte: 0,6",
 			ReqLevel:     1,
 			RequiredTech: "tech_naval_1", // Voiles légères
 			Cost:         map[domain.ResourceType]float64{domain.Wood: 12000, domain.Gold: 4000},
@@ -543,7 +543,7 @@ func (g *Game) getAvailableShipTypes() []struct {
 		{
 			ID:           "brigantine",
 			Name:         "Brigantin",
-			Stats:        "Polyvalent et robuste.\nPV: 250 | Cargo: 1200",
+			Stats:        "Polyvalent et robuste.\nPV: 250 | Cargo: 1800 | Récolte: 0,7",
 			ReqLevel:     5,
 			RequiredTech: "tech_naval_2", // Voiles latines
 			Cost:         map[domain.ResourceType]float64{domain.Wood: 25000, domain.Gold: 10000, domain.Rum: 1000, domain.Stone: 500},
@@ -552,7 +552,7 @@ func (g *Game) getAvailableShipTypes() []struct {
 		{
 			ID:           "frigate",
 			Name:         "Frégate",
-			Stats:        "Navire de guerre.\nPV: 500 | Cargo: 1500",
+			Stats:        "Navire de guerre.\nPV: 500 | Cargo: 2500 | Récolte: 0,85",
 			ReqLevel:     10,
 			RequiredTech: "tech_naval_3", // Coque en cuivre
 			Cost:         map[domain.ResourceType]float64{domain.Wood: 50000, domain.Gold: 25000, domain.Rum: 5000, domain.Stone: 2000},
@@ -561,7 +561,7 @@ func (g *Game) getAvailableShipTypes() []struct {
 		{
 			ID:           "galleon",
 			Name:         "Galion",
-			Stats:        "Transport massif.\nPV: 1200 | Cargo: 5000",
+			Stats:        "Transport massif.\nPV: 1200 | Cargo: 5000 | Récolte: 1",
 			ReqLevel:     18,
 			RequiredTech: "tech_naval_4", // Cartographie
 			Cost:         map[domain.ResourceType]float64{domain.Wood: 100000, domain.Gold: 60000, domain.Rum: 10000, domain.Stone: 10000},
@@ -570,7 +570,7 @@ func (g *Game) getAvailableShipTypes() []struct {
 		{
 			ID:           "manowar",
 			Name:         "Vaisseau de Guerre",
-			Stats:        "Forteresse flottante.\nPV: 3000 | Cargo: 8000",
+			Stats:        "Forteresse flottante.\nPV: 3000 | Cargo: 8000 | Récolte: 1,4",
 			ReqLevel:     25,
 			RequiredTech: "tech_naval_5", // Clipper
 			Cost:         map[domain.ResourceType]float64{domain.Wood: 300000, domain.Gold: 200000, domain.Rum: 50000, domain.Stone: 50000},

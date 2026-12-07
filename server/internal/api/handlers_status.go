@@ -87,7 +87,7 @@ func GetStatus(c echo.Context) error {
 
 		// SSOT Capacity Calculation (champs calculés, non sauvegardés)
 		for j := range island.Fleets {
-			island.Fleets[j].ComputePayload()
+			economy.FillPayload(&island.Fleets[j])
 		}
 
 		// Log fleets being sent to client

@@ -131,10 +131,11 @@ func TestTutorialWreckAlwaysBeaten(t *testing.T) {
 		t.Fatal(err)
 	}
 	pid := uuid.New()
-	GetPveTargets(pid, 100, 100)
-	EnsureTutorialWreck(pid)
+	sea := uuid.New()
+	GetSeaPveTargets(pid, sea, nil)
+	EnsureTutorialWreck(pid, 100, 100)
 	var wreck *PveTarget
-	for _, tg := range GetPveTargets(pid, 100, 100) {
+	for _, tg := range GetSeaPveTargets(pid, sea, nil) {
 		if tg.Wreck {
 			tg := tg
 			wreck = &tg
@@ -143,9 +144,9 @@ func TestTutorialWreckAlwaysBeaten(t *testing.T) {
 	if wreck == nil || wreck.Name != TutorialWreckName || wreck.Tier != 1 {
 		t.Fatalf("Navire perdu absent : %+v", wreck)
 	}
-	EnsureTutorialWreck(pid) // une seule épave
+	EnsureTutorialWreck(pid, 100, 100) // une seule épave
 	n := 0
-	for _, tg := range GetPveTargets(pid, 100, 100) {
+	for _, tg := range GetSeaPveTargets(pid, sea, nil) {
 		if tg.Wreck {
 			n++
 		}
