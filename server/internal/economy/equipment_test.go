@@ -93,3 +93,13 @@ func TestEquipmentFleetBonusAndSeconds(t *testing.T) {
 		t.Fatalf("second équipé : %+v", e2)
 	}
 }
+
+func TestTalentLinesIgnoreEquipment(t *testing.T) {
+	loadGearConfigs(t)
+	c := &domain.Captain{SkillID: "departure_morale_bonus", Level: 1}
+	before := len(CaptainEffectLines(c))
+	c.Equipment = map[string]string{SlotWeapon: "eq_common_weapon"}
+	if got := len(CaptainEffectLines(c)); got != before {
+		t.Fatalf("l'équipement apparaît dans le talent : %d lignes au lieu de %d", got, before)
+	}
+}

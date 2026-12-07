@@ -406,6 +406,7 @@ func CaptainEffectLines(c *domain.Captain) []string {
 	tmp := *c
 	tmp.Stars = 0
 	tmp.Seconds = nil
+	tmp.Equipment = nil // talent seul (l'équipement a sa propre liste)
 	e := ComputeCaptainEffects(&tmp)
 	var out []string
 	add := func(s string) { out = append(out, s) }

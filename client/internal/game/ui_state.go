@@ -159,7 +159,12 @@ type UIState struct {
 	CaptainUIBusy       bool       // Busy state while loading captains
 	HoverCaptainButton  bool       // Hover state for Captain button
 	CaptainButtonScale  float64    // Scale animation for Captain button click
-	CaptainUITab        string     // Current tab: "list" or "upgrade"
+	CaptainUITab        string     // Current tab: "list", "upgrade" or "equip"
+	// Onglet Équipement : emplacement choisi (liste des pièces), défilement
+	// de cette liste, requête en cours.
+	CaptainEquipSlot   string
+	CaptainEquipScroll float64
+	CaptainEquipBusy   bool
 
 	// Social UI
 	ShowSocialUI      bool

@@ -11,10 +11,10 @@
     "level80_crit": 5,
     "star_pct": 0.04,
     "profiles": {
-        "balanced": {"name": "Équilibré", "hp": 1.0,  "atk": 1.0, "def": 1.0, "spd": 1.0,  "crit": 0},
-        "duelist":  {"name": "Bretteur",  "hp": 1.0,  "atk": 1.2, "def": 0.9, "spd": 1.0,  "crit": 2},
-        "rock":     {"name": "Roc",       "hp": 1.15, "atk": 0.9, "def": 1.2, "spd": 0.85, "crit": 0},
-        "swift":    {"name": "Vif",       "hp": 0.9,  "atk": 1.0, "def": 0.9, "spd": 1.25, "crit": 3}
+        "balanced": {"name": "Équilibré", "hp": 1.0,  "atk": 1.0,  "def": 1.0,  "spd": 1.0,  "crit": 0},
+        "duelist":  {"name": "Bretteur",  "hp": 0.95, "atk": 1.12, "def": 0.85, "spd": 1.0,  "crit": 2},
+        "rock":     {"name": "Roc",       "hp": 1.15, "atk": 0.85, "def": 1.25, "spd": 0.85, "crit": 0},
+        "swift":    {"name": "Vif",       "hp": 0.9,  "atk": 0.95, "def": 0.9, "spd": 1.3,  "crit": 6}
     },
     "by_captain": {
         "iron_fists": "duelist",
