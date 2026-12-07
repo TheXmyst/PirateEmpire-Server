@@ -391,6 +391,13 @@ type PveTarget struct {
 	// commun à tous les joueurs. Boss = son état (PV, attaques).
 	IsBoss bool      `json:"is_boss,omitempty"`
 	Boss   *BossInfo `json:"boss,omitempty"`
+
+	// Côté client seulement (flottes des autres joueurs) : dernière position
+	// envoyée par le serveur et son heure, pour mesurer la vraie vitesse
+	// (vent, rhum, capitaine compris) entre deux mises à jour.
+	SrvX  float64   `json:"-"`
+	SrvY  float64   `json:"-"`
+	SrvAt time.Time `json:"-"`
 }
 
 // BossInfo : l'état du boss de l'événement vu par le joueur.

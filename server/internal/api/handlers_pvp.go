@@ -35,6 +35,8 @@ type PvpTargetDTO struct {
 	Ally string `json:"ally,omitempty"`
 	// SeaName : mer d'origine (seulement dans l'océan primordial).
 	SeaName string `json:"sea_name,omitempty"`
+	// Ships : types des navires d'une flotte.
+	Ships []string `json:"ships,omitempty"`
 }
 
 // GetPvpTargetsResponse response structure
@@ -80,14 +82,35 @@ func GetPvpTargets(c echo.Context) error {
 	if err := db.Select("id, guild_id").First(&me, "id = ?", player.ID).Error; err == nil {
 		myGuild = me.GuildID
 	}
+	dtos := pvpTargetDTOs(targets, myGuild, friendSet(player.ID))
+
+	// Diagnostic log
+	ids := make([]string, 0, len(dtos))
+	for _, t := range dtos {
+		ids = append(ids, t.ID)
+	}
+	fmt.Printf("[DIAGNOSTIC] requester=%s (admin=%v), count_islands_returned=%d, ids=%v\n",
+		player.ID.String(), player.IsAdmin, len(dtos), ids)
+
+	return c.JSON(http.StatusOK, GetPvpTargetsResponse{
+		Targets: dtos,
+	})
+}
+
+// friendSet : les amis du joueur (lecture en base, verrou du monde déjà pris).
+func friendSet(playerID uuid.UUID) map[uuid.UUID]bool {
 	var friendIDs []uuid.UUID
-	db.Model(&domain.Friend{}).Where("player_id = ?", player.ID).Pluck("friend_id", &friendIDs)
+	repository.GetDB().Model(&domain.Friend{}).Where("player_id = ?", playerID).Pluck("friend_id", &friendIDs)
 	isFriend := make(map[uuid.UUID]bool, len(friendIDs))
 	for _, id := range friendIDs {
 		isFriend[id] = true
 	}
+	return isFriend
+}
 
-	// Map to DTO for client compatibility (Client uses PveTarget struct with specific JSON tags)
+// pvpTargetDTOs met les cibles au format attendu par le client (structure
+// PveTarget côté client) et marque les alliés (guilde, amis).
+func pvpTargetDTOs(targets []economy.PvpTarget, myGuild *uuid.UUID, isFriend map[uuid.UUID]bool) []PvpTargetDTO {
 	dtos := make([]PvpTargetDTO, len(targets))
 	for i, t := range targets {
 		id := t.IslandID.String()
@@ -106,6 +129,7 @@ func GetPvpTargets(c echo.Context) error {
 			Speed:     t.Speed,
 			Protected: t.Protected,
 			SeaName:   t.SeaName,
+			Ships:     t.Ships,
 		}
 		if t.FleetID != nil {
 			dtos[i].FleetID = t.FleetID.String()
@@ -118,18 +142,48 @@ func GetPvpTargets(c echo.Context) error {
 			dtos[i].Ally = "friend"
 		}
 	}
+	return dtos
+}
 
-	// Diagnostic log
-	ids := make([]string, 0, len(dtos))
-	for _, t := range dtos {
-		ids = append(ids, t.ID)
+// GetSeaFleets renvoie seulement les flottes des autres joueurs au large
+// (?zone=ocean : dans l'océan primordial). Le client la relit toutes les 2 s
+// pour voir les flottes bouger et disparaître en direct. Comme /status, elle
+// lit le monde en mémoire sans passer par world.Middleware : pas de
+// sauvegarde ni de rechargement, donc légère même appelée souvent.
+func GetSeaFleets(c echo.Context) error {
+	playerID := auth.GetTokenPlayerID(c)
+	if playerID == uuid.Nil {
+		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Connexion requise, reconnecte-toi"})
 	}
-	fmt.Printf("[DIAGNOSTIC] requester=%s (admin=%v), count_islands_returned=%d, ids=%v\n",
-		player.ID.String(), player.IsAdmin, len(dtos), ids)
-
-	return c.JSON(http.StatusOK, GetPvpTargetsResponse{
-		Targets: dtos,
+	inOcean := c.QueryParam("zone") == domain.ZoneOcean
+	var dtos []PvpTargetDTO
+	found := false
+	gameWorld.ReadIslands(playerID, func(me *domain.Island, all []domain.Island) {
+		if me == nil {
+			return
+		}
+		found = true
+		x, y := float64(me.X), float64(me.Y)
+		names := map[uuid.UUID]string{}
+		if inOcean {
+			gate, _ := ocean.GateOf(me.SeaID)
+			x, y = gate.X, gate.Y
+			for _, g := range ocean.Gates() {
+				names[g.SeaID] = g.SeaName
+			}
+		}
+		targets := economy.SeaFleetsFromIslands(me, all, inOcean, x, y, names)
+		// Les amis sont lus en base sous le verrou du monde : aucune écriture
+		// ne peut avoir lieu en même temps.
+		dtos = pvpTargetDTOs(targets, me.Player.GuildID, friendSet(playerID))
 	})
+	if !found {
+		return c.JSON(http.StatusNotFound, map[string]string{"error": "Île introuvable"})
+	}
+	if dtos == nil {
+		dtos = []PvpTargetDTO{}
+	}
+	return c.JSON(http.StatusOK, GetPvpTargetsResponse{Targets: dtos})
 }
 
 // AttackPvpRequest request structure

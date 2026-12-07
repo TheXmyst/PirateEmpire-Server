@@ -202,9 +202,8 @@ func (g *Game) UpdateWorldMapLogic() {
 	if len(g.ui.PveTargets) == 0 && !g.ui.PveTargetsBusy && g.player != nil && len(g.player.Islands) > 0 {
 		g.loadPveTargets()
 	}
-	if len(g.ui.PvpTargets) == 0 && !g.ui.PvpTargetsBusy && g.player != nil && len(g.player.Islands) > 0 {
-		g.loadPvpTargets()
-	}
+	// Îles et flottes des autres joueurs, relues en direct.
+	g.pollSeaPlayers()
 	if len(g.ui.ResourceNodes) == 0 && !g.ui.ResourceNodesBusy && g.player != nil && len(g.player.Islands) > 0 {
 		g.loadResourceNodes()
 	}
@@ -343,6 +342,9 @@ func (g *Game) UpdateWorldMapLogic() {
 		}
 	}
 	g.ui.PlayerMutex.Unlock()
+
+	// Flottes des autres joueurs : glissement entre deux réponses.
+	g.simulateSeaPlayerFleets(g.dt)
 
 	// Interpolate PVE Targets
 	// Note: We do NOT update Hover here. Hover is Input.
@@ -538,9 +540,12 @@ func (g *Game) UpdateWorldMapInteraction() {
 		// Check PvP Hover
 		newHoverPvp := ""
 		if g.ui.HoverPveTarget == "" && g.ui.HoverResourceNode == "" {
-			for _, target := range g.ui.PvpTargets {
-				tx := (float64(target.X)-g.camX)*g.camZoom + w/2
-				ty := (float64(target.Y)-g.camY)*g.camZoom + h/2
+			g.ui.PvpTargetsMutex.RLock()
+			for i := range g.ui.PvpTargets {
+				target := &g.ui.PvpTargets[i]
+				px, py := seaTargetPos(target)
+				tx := (px-g.camX)*g.camZoom + w/2
+				ty := (py-g.camY)*g.camZoom + h/2
 				hit := g.seaShipHit(tx, ty, fmx, fmy)
 				if !target.IsFleet {
 					hit = g.seaIslandHit(tx, ty, fmx, fmy)
@@ -551,6 +556,7 @@ func (g *Game) UpdateWorldMapInteraction() {
 					break
 				}
 			}
+			g.ui.PvpTargetsMutex.RUnlock()
 		}
 		if g.ui.HoverPvpTarget != newHoverPvp {
 			if newHoverPvp != "" {

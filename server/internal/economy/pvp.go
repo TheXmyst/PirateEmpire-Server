@@ -39,6 +39,8 @@ type PvpTarget struct {
 	GuildID *uuid.UUID `json:"-"`
 	// SeaName : mer d'origine du joueur (affichée dans l'océan primordial).
 	SeaName string `json:"sea_name,omitempty"`
+	// Ships : types des navires d'une flotte (pour la dessiner telle qu'elle est).
+	Ships []string `json:"ships,omitempty"`
 }
 
 // Nombre maximum d'îles et de flottes renvoyées (les plus proches d'abord).
@@ -130,27 +132,7 @@ func GetPvpTargets(playerID, seaID uuid.UUID, x, y int) ([]PvpTarget, error) {
 		if island == nil || len(fleet.Ships) == 0 {
 			continue
 		}
-		s := fleet.Ships[0]
-		t := PvpTarget{
-			PlayerID:    island.PlayerID,
-			IslandID:    island.ID,
-			PlayerName:  island.Player.Username,
-			IslandName:  island.Name,
-			X:           int(s.X),
-			Y:           int(s.Y),
-			Distance:    dist(s.X, s.Y),
-			TownHallLvl: TownHallLevel(island),
-			IsFleet:     true,
-			FleetID:     &fleet.ID,
-			Speed:       ComputeTravelSpeed(fleet, false),
-			Protected:   PvpTargetBlockReason(nil, island, now) != "",
-			GuildID:     island.Player.GuildID,
-		}
-		if fleet.TargetX != nil && fleet.TargetY != nil {
-			tx, ty := float64(*fleet.TargetX), float64(*fleet.TargetY)
-			t.TargetX, t.TargetY = &tx, &ty
-		}
-		fleets = append(fleets, t)
+		fleets = append(fleets, seaFleetTarget(fleet, island, float64(x), float64(y), now))
 	}
 	sort.SliceStable(fleets, func(i, j int) bool { return fleets[i].Distance < fleets[j].Distance })
 	if len(fleets) > SeaViewMaxFleets {
@@ -191,27 +173,8 @@ func GetOceanTargets(playerID uuid.UUID, x, y float64, seaNames map[uuid.UUID]st
 		if island.PlayerID == playerID || len(f.Ships) == 0 {
 			continue
 		}
-		s := f.Ships[0]
-		t := PvpTarget{
-			PlayerID:    island.PlayerID,
-			IslandID:    island.ID,
-			PlayerName:  island.Player.Username,
-			IslandName:  island.Name,
-			X:           int(s.X),
-			Y:           int(s.Y),
-			Distance:    math.Round(math.Hypot(s.X-x, s.Y-y)*10) / 10,
-			TownHallLvl: TownHallLevel(island),
-			IsFleet:     true,
-			FleetID:     &f.ID,
-			Speed:       ComputeTravelSpeed(f, false),
-			Protected:   PvpTargetBlockReason(nil, island, now) != "",
-			GuildID:     island.Player.GuildID,
-			SeaName:     seaNames[island.SeaID],
-		}
-		if f.TargetX != nil && f.TargetY != nil {
-			tx, ty := float64(*f.TargetX), float64(*f.TargetY)
-			t.TargetX, t.TargetY = &tx, &ty
-		}
+		t := seaFleetTarget(f, island, x, y, now)
+		t.SeaName = seaNames[island.SeaID]
 		out = append(out, t)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Distance < out[j].Distance })
@@ -219,6 +182,82 @@ func GetOceanTargets(playerID uuid.UUID, x, y float64, seaNames map[uuid.UUID]st
 		out = out[:SeaViewMaxFleets]
 	}
 	return out, nil
+}
+
+// seaFleetTarget : une flotte au large telle que les autres joueurs la voient
+// (position du navire de tête, destination, vitesse, navires). x, y : point
+// d'où l'on mesure la distance. island est l'île du propriétaire.
+func seaFleetTarget(f *domain.Fleet, island *domain.Island, x, y float64, now time.Time) PvpTarget {
+	s := f.Ships[0]
+	t := PvpTarget{
+		PlayerID:    island.PlayerID,
+		IslandID:    island.ID,
+		PlayerName:  island.Player.Username,
+		IslandName:  island.Name,
+		X:           int(s.X),
+		Y:           int(s.Y),
+		Distance:    math.Round(math.Hypot(s.X-x, s.Y-y)*10) / 10,
+		TownHallLvl: TownHallLevel(island),
+		IsFleet:     true,
+		FleetID:     &f.ID,
+		Speed:       ComputeTravelSpeed(f, false),
+		Protected:   PvpTargetBlockReason(nil, island, now) != "",
+		GuildID:     island.Player.GuildID,
+	}
+	for _, sh := range f.Ships {
+		t.Ships = append(t.Ships, sh.Type)
+	}
+	if f.TargetX != nil && f.TargetY != nil {
+		tx, ty := float64(*f.TargetX), float64(*f.TargetY)
+		t.TargetX, t.TargetY = &tx, &ty
+	}
+	return t
+}
+
+// isSeaFleetState : la flotte est au large (visible des autres joueurs).
+func isSeaFleetState(state domain.FleetState) bool {
+	for _, s := range seaFleetStates {
+		if s == state {
+			return true
+		}
+	}
+	return false
+}
+
+// SeaFleetsFromIslands renvoie les flottes des autres joueurs que me voit au
+// large, à partir des îles déjà en mémoire (aucune requête SQL) : celles de
+// sa mer, ou (inOcean) celles de toutes les mers dans l'océan primordial.
+// x, y : point d'où l'on trie par distance (l'île, ou sa porte dans
+// l'océan). C'est ce que le client relit toutes les 2 s pour voir les
+// flottes bouger en direct.
+func SeaFleetsFromIslands(me *domain.Island, islands []domain.Island, inOcean bool, x, y float64, seaNames map[uuid.UUID]string) []PvpTarget {
+	now := time.Now()
+	var out []PvpTarget
+	for i := range islands {
+		island := &islands[i]
+		if island.PlayerID == me.PlayerID {
+			continue
+		}
+		if !inOcean && me.SeaID != uuid.Nil && island.SeaID != me.SeaID {
+			continue
+		}
+		for j := range island.Fleets {
+			f := &island.Fleets[j]
+			if len(f.Ships) == 0 || !isSeaFleetState(f.State) || f.InOcean() != inOcean {
+				continue
+			}
+			t := seaFleetTarget(f, island, x, y, now)
+			if inOcean {
+				t.SeaName = seaNames[island.SeaID]
+			}
+			out = append(out, t)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Distance < out[j].Distance })
+	if len(out) > SeaViewMaxFleets {
+		out = out[:SeaViewMaxFleets]
+	}
+	return out
 }
 
 // GetBuildingLevel returns the level of a specific building type on an island

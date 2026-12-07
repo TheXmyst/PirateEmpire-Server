@@ -189,15 +189,21 @@ type UIState struct {
 	Ocean            *domain.OceanInfo // portes des mers (GET /ocean)
 	OceanBusy        bool
 	OceanLoadedAt    time.Time
-	OceanTargetsAt   time.Time // dernier rafraîchissement des flottes de l'océan
-	OceanActiveZone  string    // zone de la flotte active à l'image précédente
-	OceanActiveFleet string    // flotte active à l'image précédente
+	OceanActiveZone  string // zone de la flotte active à l'image précédente
+	OceanActiveFleet string // flotte active à l'image précédente
 
 	// PvP UI
 	PvpTargets      []domain.PveTarget // PvP Targets (reusing PveTarget struct)
+	PvpTargetsMutex sync.RWMutex       // protège PvpTargets (fusion des réponses, glissement)
 	PvpTargetsBusy  bool
 	PvpTargetsError string
 	HoverPvpTarget  string // Hovered target ID
+	// Flottes des autres joueurs relues en direct (sea_players_sync.go).
+	SeaFleetsBusy        bool
+	SeaFleetsAt          time.Time // dernière demande /sea/fleets
+	SeaFleetsLoaded      bool      // au moins une réponse /sea/fleets reçue pour la vue actuelle
+	SeaFleetsUnsupported bool      // serveur sans /sea/fleets : on relit /pvp/targets
+	PvpIslandsAt         time.Time // dernière demande /pvp/targets
 
 	// PvP Menu State
 	ShowPvpUI          bool                 // Show PvP target selection modal

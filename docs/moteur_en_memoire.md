@@ -92,6 +92,14 @@ passerelle depuis le tick. Le déplacement, lui, se fait en mémoire.
 `/status`, que le client appelle en boucle, lit directement la mémoire : zéro requête SQL dans
 le cas normal.
 
+`/sea/fleets` (flottes des autres joueurs au large, `?zone=ocean` pour l'océan primordial)
+fonctionne pareil, via `World.ReadIslands` : le client la relit toutes les 2 s en mer, sans
+sauvegarde ni rechargement. Seule la liste d'amis est lue en base, sous le verrou du monde.
+Les îles restent servies par `/pvp/targets`, relu toutes les 30 s. Côté client
+(`sea_players_sync.go`), chaque flotte glisse vers sa destination à la vitesse mesurée entre
+deux positions du serveur (vent, rhum et capitaine compris), et une flotte absente de la
+réponse disparaît.
+
 **Prochaine étape possible** : migrer les handlers un par un pour qu'ils modifient la mémoire
 directement (et écrivent en base seulement les actions critiques). Quand ce sera fait, la
 sauvegarde avant chaque requête disparaîtra.
