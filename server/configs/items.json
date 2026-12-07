@@ -3200,6 +3200,247 @@
                     ]
                 }
             ]
+        },
+        "activity_20": {
+            "brackets": [
+                {
+                    "max_townhall": 5,
+                    "grants": [
+                        {
+                            "item": "crate_wood_500",
+                            "qty": 1
+                        },
+                        {
+                            "item": "crate_stone_500",
+                            "qty": 1
+                        },
+                        {
+                            "item": "crate_gold_500",
+                            "qty": 1
+                        }
+                    ]
+                },
+                {
+                    "max_townhall": 10,
+                    "grants": [
+                        {
+                            "item": "crate_wood_1k",
+                            "qty": 1
+                        },
+                        {
+                            "item": "crate_stone_1k",
+                            "qty": 1
+                        },
+                        {
+                            "item": "crate_gold_1k",
+                            "qty": 1
+                        }
+                    ]
+                },
+                {
+                    "max_townhall": 15,
+                    "grants": [
+                        {
+                            "item": "crate_wood_1k",
+                            "qty": 2
+                        },
+                        {
+                            "item": "crate_stone_1k",
+                            "qty": 2
+                        },
+                        {
+                            "item": "crate_gold_1k",
+                            "qty": 2
+                        }
+                    ]
+                },
+                {
+                    "max_townhall": 20,
+                    "grants": [
+                        {
+                            "item": "crate_wood_5k",
+                            "qty": 1
+                        },
+                        {
+                            "item": "crate_stone_5k",
+                            "qty": 1
+                        },
+                        {
+                            "item": "crate_gold_5k",
+                            "qty": 1
+                        }
+                    ]
+                },
+                {
+                    "max_townhall": 30,
+                    "grants": [
+                        {
+                            "item": "crate_wood_5k",
+                            "qty": 2
+                        },
+                        {
+                            "item": "crate_stone_5k",
+                            "qty": 2
+                        },
+                        {
+                            "item": "crate_gold_5k",
+                            "qty": 2
+                        }
+                    ]
+                }
+            ]
+        },
+        "activity_40": {
+            "brackets": [
+                {
+                    "max_townhall": 10,
+                    "grants": [
+                        {
+                            "item": "speed_15min",
+                            "qty": 1
+                        }
+                    ],
+                    "picks": 1,
+                    "random": [
+                        {
+                            "item": "speed_build_30min",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "speed_research_30min",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "speed_ship_30min",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "speed_heal_30min",
+                            "qty": 1,
+                            "weight": 1
+                        }
+                    ]
+                },
+                {
+                    "max_townhall": 20,
+                    "grants": [
+                        {
+                            "item": "speed_1h",
+                            "qty": 1
+                        }
+                    ],
+                    "picks": 1,
+                    "random": [
+                        {
+                            "item": "speed_build_1h",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "speed_research_1h",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "speed_ship_1h",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "speed_heal_1h",
+                            "qty": 1,
+                            "weight": 1
+                        }
+                    ]
+                },
+                {
+                    "max_townhall": 30,
+                    "grants": [
+                        {
+                            "item": "speed_1h",
+                            "qty": 1
+                        }
+                    ],
+                    "picks": 1,
+                    "random": [
+                        {
+                            "item": "speed_build_2h",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "speed_research_2h",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "speed_ship_2h",
+                            "qty": 1,
+                            "weight": 1
+                        },
+                        {
+                            "item": "speed_heal_2h",
+                            "qty": 1,
+                            "weight": 1
+                        }
+                    ]
+                }
+            ]
+        },
+        "activity_60": {
+            "brackets": [
+                {
+                    "max_townhall": 30,
+                    "grants": [
+                        {
+                            "item": "pearls_20",
+                            "qty": 1
+                        }
+                    ]
+                }
+            ]
+        },
+        "activity_80": {
+            "brackets": [
+                {
+                    "max_townhall": 9,
+                    "grants": [
+                        {
+                            "item": "chest_eq_common",
+                            "qty": 1
+                        }
+                    ]
+                },
+                {
+                    "max_townhall": 30,
+                    "grants": [
+                        {
+                            "item": "chest_eq_uncommon",
+                            "qty": 1
+                        }
+                    ]
+                }
+            ]
+        },
+        "activity_100": {
+            "brackets": [
+                {
+                    "max_townhall": 30,
+                    "grants": [
+                        {
+                            "res": "tickets",
+                            "qty": 1
+                        },
+                        {
+                            "item": "speed_1h",
+                            "qty": 1
+                        }
+                    ]
+                }
+            ]
         }
     }
 }

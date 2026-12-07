@@ -28,21 +28,26 @@ var questTabs = []struct{ id, label string }{
 	{"story", "Histoire"},
 	{"building", "Bâtiments"},
 	{"challenge", "Défis"},
+	{"daily", "Du jour"},
+	{"weekly", "Semaine"},
 }
 
 type questUI struct {
 	data      *client.QuestsResponse
+	daily     *client.DailyQuestsResponse // quêtes du jour et de la semaine
 	playerID  uuid.UUID
 	busy      bool // une requête est en cours
 	lastFetch time.Time
 
-	open      bool
-	tab       string
-	scrollY   float64
-	err       string
-	tutorial  *client.Quest // fiche Guide ouverte
-	toast     string
-	toastTill time.Time
+	open     bool
+	tab      string
+	scrollY  float64
+	err      string
+	tutorial *client.Quest // fiche Guide ouverte
+	// chestFocus : coffre d'activité dont on montre le contenu (-1 : le prochain).
+	chestFocus int
+	toast      string
+	toastTill  time.Time
 }
 
 // ---------------------------------------------------------------------------
@@ -74,6 +79,11 @@ func (g *Game) fetchQuests() {
 			return
 		}
 		q.data = data
+		if d, err := g.api.GetDailyQuests(); err == nil {
+			q.daily = d
+		} else {
+			g.Log("[QUESTS] quêtes du jour impossibles : %v", err)
+		}
 	}()
 }
 
@@ -108,6 +118,28 @@ func (g *Game) claimQuest(id string) {
 
 // questsOf : les quêtes d'un onglet, à réclamer d'abord, verrouillées à la fin.
 func (q *questUI) questsOf(tab string) []client.Quest {
+	switch tab {
+	case "daily", "weekly":
+		if q.daily == nil {
+			return nil
+		}
+		src := q.daily.Daily
+		if tab == "weekly" {
+			src = q.daily.Weekly
+		}
+		out := append([]client.Quest(nil), src...)
+		rank := func(x client.Quest) int {
+			switch {
+			case x.Done && !x.Claimed && tab == "weekly":
+				return 0
+			case x.Done:
+				return 2
+			}
+			return 1
+		}
+		sort.SliceStable(out, func(i, j int) bool { return rank(out[i]) < rank(out[j]) })
+		return out
+	}
 	if q.data == nil {
 		return nil
 	}
@@ -132,6 +164,24 @@ func (q *questUI) questsOf(tab string) []client.Quest {
 
 func (q *questUI) claimableIn(tab string) int {
 	n := 0
+	switch tab {
+	case "daily":
+		if q.daily != nil {
+			for _, c := range q.daily.Chests {
+				if c.Ready {
+					n++
+				}
+			}
+		}
+		return n
+	case "weekly":
+		for _, x := range q.questsOf(tab) {
+			if x.Done && !x.Claimed {
+				n++
+			}
+		}
+		return n
+	}
 	for _, x := range q.questsOf(tab) {
 		if x.Done {
 			n++
@@ -140,7 +190,17 @@ func (q *questUI) claimableIn(tab string) int {
 	return n
 }
 
+// claimable : tout ce qui attend (journal + coffres d'activité + semaine).
 func (q *questUI) claimable() int {
+	n := q.journalClaimable()
+	if q.daily != nil {
+		n += q.daily.Claimable
+	}
+	return n
+}
+
+// journalClaimable : quêtes du journal à réclamer (bouton « Tout réclamer »).
+func (q *questUI) journalClaimable() int {
 	if q.data == nil {
 		return 0
 	}
@@ -355,29 +415,57 @@ type questLayout struct {
 	tabs                       []hudRect
 	cards                      []questCard
 	contentH                   float64
+	// Onglet Du jour : barre d'activité et ses coffres.
+	activity hudRect
+	chests   []hudRect
+}
+
+// questActivityH : hauteur de la barre d'activité (onglet Du jour) ou de
+// l'en-tête de l'onglet Semaine, au-dessus des cartes.
+func (g *Game) questHeaderH() float64 {
+	switch g.quest.tab {
+	case "daily":
+		return 104
+	case "weekly":
+		return 34
+	}
+	return 0
 }
 
 const questCardH, questCardGap = 96.0, 10.0
 
 func (g *Game) questLayout() questLayout {
-	w := math.Min(780, float64(g.screenWidth)-40)
+	w := math.Min(900, float64(g.screenWidth)-40)
 	h := math.Min(580, float64(g.screenHeight)-40)
 	L := questLayout{win: hudRect{float64(g.screenWidth)/2 - w/2, float64(g.screenHeight)/2 - h/2, w, h}}
 	x, y := L.win.x, L.win.y
 	L.close = hudRect{x + w - 46, y + 11, 32, 32}
 	tx := x + 20
-	for range questTabs {
-		L.tabs = append(L.tabs, hudRect{tx, y + 62, 150, 34})
-		tx += 160
-	}
 	L.claimAll = hudRect{x + w - 20 - 170, y + 62, 170, 34}
+	tabW := math.Min(150, (L.claimAll.x-12-tx)/float64(len(questTabs))-6)
+	for range questTabs {
+		L.tabs = append(L.tabs, hudRect{tx, y + 62, tabW, 34})
+		tx += tabW + 6
+	}
 	L.list = hudRect{x + 20, y + 108, w - 40, h - 108 - 20}
 
-	cy := L.list.y + 10 - g.quest.scrollY
+	if g.quest.tab == "daily" {
+		L.activity = hudRect{L.list.x + 10, L.list.y + 8 - g.quest.scrollY, L.list.w - 20, 90}
+		if d := g.quest.daily; d != nil && len(d.Chests) > 0 {
+			x0, x1 := L.activity.x+40, L.activity.x+L.activity.w-40
+			maxP := float64(d.Chests[len(d.Chests)-1].Points)
+			for _, c := range d.Chests {
+				cx := x0 + (x1-x0)*float64(c.Points)/maxP
+				L.chests = append(L.chests, hudRect{cx - 22, L.activity.y + 26, 44, 40})
+			}
+		}
+	}
+
+	cy := L.list.y + 10 + g.questHeaderH() - g.quest.scrollY
 	for _, qq := range g.quest.questsOf(g.quest.tab) {
 		c := questCard{quest: qq, r: hudRect{L.list.x + 10, cy, L.list.w - 20, questCardH}}
 		bx := c.r.x + c.r.w - 14 - 120
-		if qq.Done {
+		if qq.Done && !qq.Claimed && qq.Family != "daily" {
 			c.claim, c.hasClaim = hudRect{bx, cy + questCardH - 14 - 36, 120, 36}, true
 		}
 		if qq.Tutorial != "" {
@@ -420,7 +508,10 @@ func (g *Game) drawQuestUI(screen *ebiten.Image) {
 		label := t.label
 		if q.data != nil {
 			if s, ok := q.data.Summary[t.id]; ok {
-				label = fmt.Sprintf("%s  %d/%d", t.label, s.Claimed, s.Total)
+				full := fmt.Sprintf("%s  %d/%d", t.label, s.Claimed, s.Total)
+				if textWidth(full, bodyFace(14, true)) < r.w-12 {
+					label = full
+				}
 			}
 		}
 		drawTab(screen, r.x, r.y, r.w, r.h, label, q.tab == t.id)
@@ -428,7 +519,7 @@ func (g *Game) drawQuestUI(screen *ebiten.Image) {
 			drawBadge(screen, r.x+r.w-4, r.y+2, n)
 		}
 	}
-	if n := q.claimable(); n > 0 {
+	if n := q.journalClaimable(); n > 0 {
 		kind := btnPrimary
 		if q.busy {
 			kind = btnDisabled
@@ -441,7 +532,14 @@ func (g *Game) drawQuestUI(screen *ebiten.Image) {
 	clip := screen.SubImage(image.Rect(int(L.list.x), int(L.list.y+2), int(L.list.x+L.list.w), int(L.list.y+L.list.h-2))).(*ebiten.Image)
 	if q.data == nil {
 		drawText(screen, "Chargement des quêtes…", bodyFace(15, false), L.list.x+L.list.w/2, L.list.y+40, themeMuted, alignCenter)
-	} else if len(L.cards) == 0 {
+	}
+	switch q.tab {
+	case "daily":
+		g.drawActivityBar(clip, L)
+	case "weekly":
+		g.drawWeeklyHeader(clip, L)
+	}
+	if q.data != nil && len(L.cards) == 0 {
 		msg := "Rien pour l'instant : continue de développer ton île !"
 		if q.tab == "story" {
 			msg = "Tu as terminé toute l'Histoire. Bravo, capitaine !"
@@ -500,7 +598,11 @@ func (g *Game) drawQuestCard(screen *ebiten.Image, c questCard, busy bool) {
 
 	// Avancement + récompense
 	by := r.y + r.h - 22
-	if !x.Done {
+	if x.Family == "weekly" && x.Claimed {
+		drawText(screen, "Récompense prise", bodyFace(12, true), r.x+14, by-3, themeMuted, alignLeft)
+	} else if x.Family == "daily" && x.Done {
+		drawText(screen, "Terminée !", bodyFace(12, true), r.x+14, by-3, themeGreen, alignLeft)
+	} else if !x.Done {
 		p := 0.0
 		if x.Target > 0 {
 			p = math.Min(1, x.Progress/x.Target)
@@ -511,7 +613,15 @@ func (g *Game) drawQuestCard(screen *ebiten.Image, c questCard, busy bool) {
 	} else {
 		drawText(screen, "Objectif atteint !", bodyFace(12, true), r.x+14, by-3, themeGreen, alignLeft)
 	}
-	g.drawQuestReward(screen, x.Reward, r.x+14+250, by-4, r.x+r.w-150)
+	if x.Family == "daily" {
+		clr := color.Color(themeGold)
+		if x.Done {
+			clr = themeGreen
+		}
+		drawText(screen, fmt.Sprintf("+%d points d'activité", x.Points), bodyFace(12, true), r.x+14+250, by-3, clr, alignLeft)
+	} else {
+		g.drawQuestReward(screen, x.Reward, r.x+14+250, by-4, r.x+r.w-150)
+	}
 
 	if c.hasGd {
 		drawButton(screen, c.guide.x, c.guide.y, c.guide.w, c.guide.h, "Guide", btnSecondary)
@@ -624,6 +734,7 @@ func (g *Game) openQuestUI() {
 	q.open = true
 	q.err = ""
 	q.scrollY = 0
+	q.chestFocus = -1
 	if q.tab == "" {
 		q.tab = "story"
 	}
@@ -686,22 +797,37 @@ func (g *Game) UpdateQuestUI() bool {
 	case L.close.has(mx, my) || !L.win.has(mx, my):
 		q.open = false
 		return true
-	case q.claimable() > 0 && L.claimAll.has(mx, my):
+	case q.journalClaimable() > 0 && L.claimAll.has(mx, my):
 		g.claimQuest("")
 		return true
 	}
 	for i, t := range questTabs {
 		if L.tabs[i].has(mx, my) {
-			q.tab, q.scrollY = t.id, 0
+			q.tab, q.scrollY, q.chestFocus = t.id, 0, -1
 			return true
 		}
 	}
 	if !L.list.has(mx, my) {
 		return true
 	}
+	if q.tab == "daily" && q.daily != nil {
+		for i, r := range L.chests {
+			if i < len(q.daily.Chests) && r.has(mx, my) {
+				q.chestFocus = i
+				if q.daily.Chests[i].Ready {
+					g.claimDailyQuest(q.daily.Chests[i].Points, "")
+				}
+				return true
+			}
+		}
+	}
 	for _, c := range L.cards {
 		if c.hasClaim && c.claim.has(mx, my) {
-			g.claimQuest(c.quest.ID)
+			if c.quest.Family == "weekly" {
+				g.claimDailyQuest(0, c.quest.ID)
+			} else {
+				g.claimQuest(c.quest.ID)
+			}
 			return true
 		}
 		if c.hasGd && c.guide.has(mx, my) {

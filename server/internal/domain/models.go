@@ -786,6 +786,47 @@ func (PlayerCounter) TableName() string {
 	return "player_counters"
 }
 
+// PlayerPeriodCounter : un compteur d'événements sur une période (quêtes du
+// jour et de la semaine). Period = "d:AAAA-MM-JJ" ou "w:<lundi>".
+type PlayerPeriodCounter struct {
+	PlayerID uuid.UUID `json:"player_id" gorm:"type:uuid;primaryKey"`
+	Period   string    `json:"period" gorm:"primaryKey"`
+	Counter  string    `json:"counter" gorm:"primaryKey"`
+	Value    float64   `json:"value" gorm:"not null;default:0"`
+}
+
+func (PlayerPeriodCounter) TableName() string {
+	return "player_period_counters"
+}
+
+// PlayerDailyPicks : les quêtes du jour tirées pour un joueur (tirées une
+// fois, à la première ouverture du jour, pour qu'elles ne changent pas si son
+// Hôtel de Ville monte dans la journée). HarvestBase : récolte totale du
+// joueur à ce moment (la récolte du jour se compte à partir de là).
+type PlayerDailyPicks struct {
+	PlayerID    uuid.UUID `json:"player_id" gorm:"type:uuid;primaryKey"`
+	Day         string    `json:"day" gorm:"primaryKey"`
+	Quests      []string  `json:"quests" gorm:"type:text;serializer:json"`
+	HarvestBase float64   `json:"harvest_base"`
+}
+
+func (PlayerDailyPicks) TableName() string {
+	return "player_daily_picks"
+}
+
+// PlayerPeriodClaim : une récompense prise sur une période (coffre
+// d'activité « chest:40 » d'un jour, quête de la semaine « weekly:id »).
+type PlayerPeriodClaim struct {
+	PlayerID  uuid.UUID `json:"player_id" gorm:"type:uuid;primaryKey"`
+	Period    string    `json:"period" gorm:"primaryKey"`
+	ClaimID   string    `json:"claim_id" gorm:"primaryKey"`
+	ClaimedAt time.Time `json:"claimed_at"`
+}
+
+func (PlayerPeriodClaim) TableName() string {
+	return "player_period_claims"
+}
+
 // PvEVictory records a player's victory against a PvE target (monster/NPC)
 type PvEVictory struct {
 	ID             uuid.UUID `json:"id" gorm:"type:uuid;primaryKey"`

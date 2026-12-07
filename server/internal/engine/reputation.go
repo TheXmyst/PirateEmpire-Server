@@ -1,7 +1,9 @@
 package engine
 
 import (
+	"github.com/TheXmyst/Sea-Dogs/server/internal/counters"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -166,6 +168,8 @@ func RecordPvEVictory(db *gorm.DB, playerID uuid.UUID, tier int) (reputationGain
 		log.Printf("Error recording PvE victory: %v", err)
 		return 0, err
 	}
+
+	counters.Add(db, playerID, economy.DailyCounterPveWins, 1)
 
 	// Update player reputation
 	if err := db.Model(&domain.Player{}).Where("id = ?", playerID).
