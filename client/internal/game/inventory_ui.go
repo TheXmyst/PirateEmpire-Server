@@ -458,6 +458,7 @@ func (g *Game) drawInventoryUI(screen *ebiten.Image) {
 var categoryLabelFR = map[string]string{
 	"speedup": "Accélérateur", "resource": "Caisse", "chest": "Coffre", "shield": "Bouclier",
 	"summon_ticket": "Ticket garanti", "production_boost": "Boost de production",
+	"equipment": "Équipement de capitaine",
 }
 
 func (g *Game) drawInvRow(screen *ebiten.Image, row invRow, busy bool) {
@@ -478,9 +479,15 @@ func (g *Game) drawInvRow(screen *ebiten.Image, row invRow, busy bool) {
 		if it.Category == "production_boost" {
 			clr = themeGreen
 		}
+		if it.Category == "equipment" {
+			clr = rarityColor(it.Rarity)
+		}
 		name := map[string]string{"speedup": "clock", "chest": "bag", "shield": "shield", "summon_ticket": "ticket", "production_boost": "boost"}[it.Category]
 		if it.Category == "speedup" {
 			name, clr = speedupStyle(it.Scope)
+		}
+		if it.Category == "equipment" {
+			name = "eq_" + it.Slot
 		}
 		drawIcon(screen, name, r.x+31, r.y+37, 32, clr)
 	}
@@ -522,6 +529,9 @@ func (g *Game) drawInvRow(screen *ebiten.Image, row invRow, busy bool) {
 		}
 	} else if it.Category == "speedup" {
 		drawText(screen, "Sur un chrono", bodyFace(12, true), r.x+r.w-12-55, r.y+r.h/2-8, themeMuted, alignCenter)
+	} else if it.Category == "equipment" {
+		drawText(screen, "Capitaines >", bodyFace(12, true), r.x+r.w-12-55, r.y+8, themeMuted, alignCenter)
+		drawText(screen, "Équipement", bodyFace(12, true), r.x+r.w-12-55, r.y+26, themeMuted, alignCenter)
 	}
 	if row.hasAll {
 		kind := btnSecondary

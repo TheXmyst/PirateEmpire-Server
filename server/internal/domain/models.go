@@ -590,6 +590,12 @@ type Captain struct {
 	CreatedAt      time.Time     `json:"created_at"`
 	UpdatedAt      time.Time     `json:"updated_at"`
 
+	// Equipment : pièces portées, emplacement -> id d'objet (configs/items.json).
+	// Lecture seule pour GORM : on ne l'écrit que par un UPDATE dédié
+	// (api/handlers_equipment.go), pour qu'un Save d'un autre handler ne
+	// puisse jamais effacer ou dupliquer une pièce.
+	Equipment map[string]string `json:"equipment,omitempty" gorm:"column:equipment;type:text;serializer:json;<-:false"`
+
 	// Seconds : capitaines des autres navires de la flotte quand ce capitaine
 	// commande le navire amiral. Rempli par economy.FleetCaptain, jamais
 	// enregistré ni envoyé au client. Ils ajoutent 50 % de leurs effets.

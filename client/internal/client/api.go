@@ -572,6 +572,9 @@ type Captain struct {
 	Shards       int  `json:"shards"`
 	NextStarCost int  `json:"next_star_cost"`
 	CanUpgrade   bool `json:"can_upgrade"`
+	// Stats de duel et équipement porté (calculés par le serveur)
+	Stats     CaptainStats   `json:"stats"`
+	Equipment []EquippedItem `json:"equipment"`
 }
 
 func (c *APIClient) GetCaptains() ([]Captain, error) {

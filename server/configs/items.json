@@ -1,5 +1,5 @@
 {
-    "_comment": "Catalogue des objets (Sac). Catégories : speedup (scope any/building/research), resource, chest (loot = table de butin), shield, production_boost (boost.percent / boost.seconds : bonus de production d'un bâtiment producteur), summon_ticket (summon.rarity = legendary/ultra : un recrutement garanti à la Taverne). Les tables de butin ont des tranches par niveau d'Hôtel de Ville (max_townhall) : la première tranche qui convient est utilisée. Une récompense s'écrit {\"item\": id, \"qty\": n} ou {\"res\": wood|stone|gold|rum|tickets, \"qty\": n}. Ne change jamais l'id d'un objet déjà distribué.",
+    "_comment": "Catalogue des objets (Sac). Catégories : speedup (scope any/building/research), resource, chest (loot = table de butin), shield, production_boost (boost.percent / boost.seconds : bonus de production d'un bâtiment producteur), summon_ticket (summon.rarity = legendary/ultra : un recrutement garanti à la Taverne), equipment (équipement de capitaine : equipment.slot = weapon/arms/legs/necklace/earrings, equipment.rarity, equipment.stats = hp/atk/def/spd/crit pour le duel, equipment.fleet = damage_pct/damage_taken_pct/speed_pct/hp_pct/loot_pct/harvest_pct en fractions). Les tables de butin ont des tranches par niveau d'Hôtel de Ville (max_townhall) : la première tranche qui convient est utilisée. Une récompense s'écrit {\"item\": id, \"qty\": n} ou {\"res\": wood|stone|gold|rum|tickets, \"qty\": n}. Ne change jamais l'id d'un objet déjà distribué.",
     "free_finish_seconds": 300,
     "items": [
         {
@@ -713,6 +713,92 @@
                 "loot": "welcome"
             },
             "description": "Un cadeau pour bien démarrer : des ressources et des accélérateurs."
+        },
+        {
+            "id": "eq_common_weapon",
+            "name": "Sabre rouillé",
+            "category": "equipment",
+            "sort": 700,
+            "equipment": {
+                "slot": "weapon",
+                "rarity": "common",
+                "stats": {
+                    "atk": 10
+                },
+                "fleet": {
+                    "damage_pct": 0.02
+                }
+            },
+            "description": "Un vieux sabre de pont. Il coupe encore !"
+        },
+        {
+            "id": "eq_common_arms",
+            "name": "Brassard de cuir",
+            "category": "equipment",
+            "sort": 701,
+            "equipment": {
+                "slot": "arms",
+                "rarity": "common",
+                "stats": {
+                    "def": 8
+                },
+                "fleet": {
+                    "damage_taken_pct": 0.02
+                }
+            },
+            "description": "Du cuir épais qui encaisse les coups."
+        },
+        {
+            "id": "eq_common_legs",
+            "name": "Jambières de matelot",
+            "category": "equipment",
+            "sort": 702,
+            "equipment": {
+                "slot": "legs",
+                "rarity": "common",
+                "stats": {
+                    "spd": 8
+                },
+                "fleet": {
+                    "speed_pct": 0.02
+                }
+            },
+            "description": "Légères, pour courir sur le pont."
+        },
+        {
+            "id": "eq_common_necklace",
+            "name": "Collier de coquillages",
+            "category": "equipment",
+            "sort": 703,
+            "equipment": {
+                "slot": "necklace",
+                "rarity": "common",
+                "stats": {
+                    "hp": 100
+                },
+                "fleet": {
+                    "hp_pct": 0.03
+                }
+            },
+            "description": "Un porte-bonheur qui donne du courage."
+        },
+        {
+            "id": "eq_common_earrings",
+            "name": "Anneaux de cuivre",
+            "category": "equipment",
+            "sort": 704,
+            "equipment": {
+                "slot": "earrings",
+                "rarity": "common",
+                "stats": {
+                    "crit": 3
+                },
+                "fleet": {
+                    "loot_pct": 0.03,
+                    "harvest_pct": 0.03
+                }
+            },
+            "description": "Les vieux loups de mer disent qu'ils portent chance."
         }
     ],
     "loot_tables": {

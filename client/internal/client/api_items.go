@@ -17,18 +17,20 @@ type ItemGrant struct {
 
 // InventoryItem : un objet du Sac.
 type InventoryItem struct {
-	ID          string  `json:"id"`
-	Name        string  `json:"name"`
-	Description string  `json:"description"`
-	Category    string  `json:"category"` // speedup, resource, chest, shield
-	Qty         int     `json:"qty"`
-	Usable      bool    `json:"usable"`
-	Seconds     int     `json:"seconds,omitempty"`
-	Scope       string  `json:"scope,omitempty"` // any, building, research
-	Resource    string  `json:"resource,omitempty"`
-	Amount      float64 `json:"amount,omitempty"`
-	Rarity      string  `json:"rarity,omitempty"`  // tickets garantis (legendary, ultra)
-	Percent     float64 `json:"percent,omitempty"` // boosts de production
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Category    string   `json:"category"` // speedup, resource, chest, shield
+	Qty         int      `json:"qty"`
+	Usable      bool     `json:"usable"`
+	Seconds     int      `json:"seconds,omitempty"`
+	Scope       string   `json:"scope,omitempty"` // any, building, research
+	Resource    string   `json:"resource,omitempty"`
+	Amount      float64  `json:"amount,omitempty"`
+	Rarity      string   `json:"rarity,omitempty"`  // tickets garantis (legendary, ultra)
+	Percent     float64  `json:"percent,omitempty"` // boosts de production
+	Slot        string   `json:"slot,omitempty"`    // équipement de capitaine
+	Lines       []string `json:"lines,omitempty"`   // équipement : ce que donne la pièce
 }
 
 // Inventory : contenu du Sac.

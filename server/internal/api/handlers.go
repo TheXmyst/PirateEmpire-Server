@@ -2176,6 +2176,9 @@ func GetCaptains(c echo.Context) error {
 		Shards       int  `json:"shards"`
 		NextStarCost int  `json:"next_star_cost"`
 		CanUpgrade   bool `json:"can_upgrade"`
+		// Stats de duel et équipement porté
+		Stats     economy.CaptainStats `json:"stats"`
+		Equipment []EquippedItem       `json:"equipment"`
 	}
 
 	// Load shards
@@ -2232,6 +2235,8 @@ func GetCaptains(c echo.Context) error {
 			Shards:                     shards,
 			NextStarCost:               cost,
 			CanUpgrade:                 canUpgrade,
+			Stats:                      economy.ComputeCaptainStats(&captain),
+			Equipment:                  equippedItems(&captain),
 		}
 		responses = append(responses, response)
 	}

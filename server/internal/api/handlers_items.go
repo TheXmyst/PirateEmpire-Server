@@ -108,18 +108,20 @@ func saveIslandResources(tx *gorm.DB, island *domain.Island) error {
 
 // InventoryItem : une ligne du Sac telle que le client l'affiche.
 type InventoryItem struct {
-	ID          string  `json:"id"`
-	Name        string  `json:"name"`
-	Description string  `json:"description"`
-	Category    string  `json:"category"`
-	Qty         int     `json:"qty"`
-	Usable      bool    `json:"usable"`             // bouton Utiliser dans le Sac
-	Seconds     int     `json:"seconds,omitempty"`  // accélérateurs, boucliers
-	Scope       string  `json:"scope,omitempty"`    // accélérateurs
-	Resource    string  `json:"resource,omitempty"` // caisses
-	Amount      float64 `json:"amount,omitempty"`   // caisses
-	Rarity      string  `json:"rarity,omitempty"`   // tickets garantis
-	Percent     float64 `json:"percent,omitempty"`  // boosts de production
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Category    string   `json:"category"`
+	Qty         int      `json:"qty"`
+	Usable      bool     `json:"usable"`             // bouton Utiliser dans le Sac
+	Seconds     int      `json:"seconds,omitempty"`  // accélérateurs, boucliers
+	Scope       string   `json:"scope,omitempty"`    // accélérateurs
+	Resource    string   `json:"resource,omitempty"` // caisses
+	Amount      float64  `json:"amount,omitempty"`   // caisses
+	Rarity      string   `json:"rarity,omitempty"`   // tickets garantis
+	Percent     float64  `json:"percent,omitempty"`  // boosts de production
+	Slot        string   `json:"slot,omitempty"`     // équipement de capitaine
+	Lines       []string `json:"lines,omitempty"`    // équipement : ce que donne la pièce
 }
 
 // InventoryResponse : contenu du Sac.
@@ -160,6 +162,9 @@ func buildInventory(tx *gorm.DB, playerID uuid.UUID, island *domain.Island) (Inv
 		case economy.ItemCategorySummonTicket:
 			// « Utiliser » ouvre la Taverne côté client (/tavern/summon-guaranteed).
 			it.Usable, it.Rarity = true, d.Summon.Rarity
+		case economy.ItemCategoryEquipment:
+			// S'équipe depuis l'onglet Équipement des capitaines.
+			it.Slot, it.Rarity, it.Lines = d.Equipment.Slot, d.Equipment.Rarity, economy.EquipmentLines(d.Equipment)
 		}
 		resp.Items = append(resp.Items, it)
 	}

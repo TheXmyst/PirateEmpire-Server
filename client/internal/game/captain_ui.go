@@ -47,6 +47,7 @@ func (g *Game) DrawCaptainUI(screen *ebiten.Image) {
 	drawText(screen, "Capitaines", titleFace(28), x+w/2, y+10, themeGold, alignCenter)
 	drawTab(screen, x+padding, tabY, tabW, tabH, "Liste", g.ui.CaptainUITab == "list" || g.ui.CaptainUITab == "")
 	drawTab(screen, x+padding+tabW+10, tabY, tabW, tabH, "Améliorer", g.ui.CaptainUITab == "upgrade")
+	drawTab(screen, x+w-padding-closeBtnSize-14-tabW, tabY, tabW, tabH, "Équipement", g.ui.CaptainUITab == "equip")
 
 	// Content bounds
 	contentY := tabY + tabH + 10
@@ -63,9 +64,12 @@ func (g *Game) DrawCaptainUI(screen *ebiten.Image) {
 		return
 	}
 
-	if g.ui.CaptainUITab == "upgrade" {
+	switch g.ui.CaptainUITab {
+	case "upgrade":
 		g.drawCaptainUpgradeContent(screen, x, contentY, w, contentH)
-	} else {
+	case "equip":
+		g.drawCaptainEquipContent(screen, x, contentY, w, contentH)
+	default:
 		g.drawCaptainListContent(screen, x, contentY, w, contentH)
 	}
 }
@@ -138,15 +142,30 @@ func (g *Game) UpdateCaptainUI() bool {
 			g.ui.CaptainUIScroll = 0
 			return true // Consume click
 		}
+
+		// Onglet Équipement (à droite, avant la croix)
+		eqX := x + w - padding - closeBtnSize - 14 - tabW
+		if fmx >= eqX && fmx <= eqX+tabW && fmy >= tabY && fmy <= tabY+tabH {
+			g.ui.CaptainUITab = "equip"
+			g.ui.CaptainUIScroll = 0
+			g.ui.CaptainEquipSlot = ""
+			if !g.inv.busy {
+				g.fetchInventory()
+			}
+			return true
+		}
 	}
 
 	// Content Logic Delegation
 	contentY := y + 10 + 30 + 10 // tabY + tabH + 10
 	contentH := h - (contentY - y) - 20
 
-	if g.ui.CaptainUITab == "upgrade" {
+	switch g.ui.CaptainUITab {
+	case "upgrade":
 		return g.updateCaptainUpgradeTab(x, contentY, w, contentH)
-	} else {
+	case "equip":
+		return g.updateCaptainEquipTab(x, contentY, w, contentH)
+	default:
 		return g.updateCaptainListTab(x, contentY, w, contentH)
 	}
 }
@@ -329,6 +348,23 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 					selectedCaptain.NavalDamageReductionPct*100, selectedCaptain.RumConsumptionReductionPct*100)
 				for _, line := range wrapText(bonus, lineF, rightW-padding*2-16) {
 					drawText(screen, line, lineF, rightX+padding+6, detailY, themeText, alignLeft)
+					detailY += lineH(18)
+				}
+				detailY += 8
+			}
+			// Stats de duel (avec l'équipement)
+			if st := selectedCaptain.Stats; st.Total.HP > 0 {
+				head := "Stats"
+				if st.Profile != "" {
+					head += " · " + st.Profile
+				}
+				drawLabel(screen, head, rightX+padding, detailY, 14, true, themeGold)
+				drawText(screen, fmt.Sprintf("Puissance %d", st.Power), bodyFace(13, true), rightX+rightW-padding, detailY, themeGold, alignRight)
+				detailY += lineSpacing + 2
+				t := st.Total
+				line := fmt.Sprintf("PV %d  ·  Attaque %d  ·  Défense %d  ·  Vitesse %d  ·  Critique %s %%", t.HP, t.Atk, t.Def, t.Spd, trimFloat(t.Crit))
+				for _, l := range wrapText(line, lineF, rightW-padding*2-16) {
+					drawText(screen, l, lineF, rightX+padding+6, detailY, themeText, alignLeft)
 					detailY += lineH(18)
 				}
 				detailY += 8

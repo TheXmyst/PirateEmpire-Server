@@ -132,7 +132,7 @@ func (g *Game) giveItem(it client.AdminItem) {
 var giveCategoryLabel = map[string]string{
 	"tickets": "Tickets de recrutement", "speedup": "Accélérateurs", "resource": "Caisses de ressources",
 	"chest": "Coffres", "shield": "Boucliers", "summon_ticket": "Tickets garantis",
-	"production_boost": "Boosts de production",
+	"production_boost": "Boosts de production", "equipment": "Équipement de capitaine",
 }
 
 // drawGiveAdmin dessine la vue « Donner des objets » dans le panneau du menu dev.
