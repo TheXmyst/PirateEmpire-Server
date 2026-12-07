@@ -1,0 +1,649 @@
+{
+    "_comment": "Passe de combat. Saisons de season_days jours calées sur les lundis à partir de epoch (heure de Paris). XP = points d'activité des quêtes du jour + pass_xp des quêtes de la semaine réclamées (configs/daily_quests.json). tier_xp par palier. free : pour tous ; premium : passe premium actif (pack pass_s1), rattrapage des paliers déjà franchis. bonus : après le dernier palier, un coffre tous les every XP. Objets du Sac et tickets seulement. Voir docs/passe.md.",
+    "season_days": 28,
+    "epoch": "2026-12-07",
+    "tier_xp": 120,
+    "bonus": {
+        "every": 300,
+        "grants": [
+            {
+                "item": "pearls_20",
+                "qty": 1
+            },
+            {
+                "item": "speed_1h",
+                "qty": 1
+            }
+        ]
+    },
+    "tiers": [
+        {
+            "tier": 1,
+            "free": [
+                {
+                    "item": "crate_wood_5k",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_wood_5k",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 2,
+            "free": [
+                {
+                    "item": "speed_build_30min",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "speed_build_30min",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 3,
+            "free": [
+                {
+                    "item": "pearls_10",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "pearls_10",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 4,
+            "free": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 5,
+            "free": [
+                {
+                    "res": "tickets",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "ticket_legendary",
+                    "qty": 1
+                }
+            ]
+        },
+        {
+            "tier": 6,
+            "free": [
+                {
+                    "item": "crate_stone_5k",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_stone_5k",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 7,
+            "free": [
+                {
+                    "item": "speed_research_30min",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "speed_research_30min",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 8,
+            "free": [
+                {
+                    "item": "pearls_10",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "pearls_10",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 9,
+            "free": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 10,
+            "free": [
+                {
+                    "item": "chest_eq_uncommon",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "res": "tickets",
+                    "qty": 3
+                },
+                {
+                    "item": "speed_3h",
+                    "qty": 1
+                }
+            ]
+        },
+        {
+            "tier": 11,
+            "free": [
+                {
+                    "item": "crate_gold_5k",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_gold_5k",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 12,
+            "free": [
+                {
+                    "item": "speed_ship_30min",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "speed_ship_30min",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 13,
+            "free": [
+                {
+                    "item": "pearls_10",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "pearls_10",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 14,
+            "free": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 15,
+            "free": [
+                {
+                    "res": "tickets",
+                    "qty": 1
+                },
+                {
+                    "item": "pearls_50",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "chest_eq_rare",
+                    "qty": 1
+                }
+            ]
+        },
+        {
+            "tier": 16,
+            "free": [
+                {
+                    "item": "crate_wood_5k",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_wood_5k",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 17,
+            "free": [
+                {
+                    "item": "speed_heal_30min",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "speed_heal_30min",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 18,
+            "free": [
+                {
+                    "item": "pearls_10",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "pearls_10",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 19,
+            "free": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 20,
+            "free": [
+                {
+                    "item": "boost_prod_24h",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "ticket_ultra",
+                    "qty": 1
+                }
+            ]
+        },
+        {
+            "tier": 21,
+            "free": [
+                {
+                    "item": "crate_stone_5k",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_stone_5k",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 22,
+            "free": [
+                {
+                    "item": "speed_build_30min",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "speed_build_30min",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 23,
+            "free": [
+                {
+                    "item": "pearls_10",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "pearls_10",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 24,
+            "free": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 25,
+            "free": [
+                {
+                    "res": "tickets",
+                    "qty": 1
+                },
+                {
+                    "item": "pearls_50",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "ticket_legendary",
+                    "qty": 1
+                },
+                {
+                    "item": "pearls_100",
+                    "qty": 1
+                }
+            ]
+        },
+        {
+            "tier": 26,
+            "free": [
+                {
+                    "item": "crate_gold_5k",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_gold_5k",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 27,
+            "free": [
+                {
+                    "item": "speed_research_30min",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "speed_research_30min",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 28,
+            "free": [
+                {
+                    "item": "pearls_10",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "pearls_10",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 29,
+            "free": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 30,
+            "free": [
+                {
+                    "item": "chest_eq_rare",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "chest_eq_epic",
+                    "qty": 1
+                },
+                {
+                    "res": "tickets",
+                    "qty": 5
+                }
+            ]
+        },
+        {
+            "tier": 31,
+            "free": [
+                {
+                    "item": "crate_wood_5k",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_wood_5k",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 32,
+            "free": [
+                {
+                    "item": "speed_ship_30min",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "speed_ship_30min",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 33,
+            "free": [
+                {
+                    "item": "pearls_10",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "pearls_10",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 34,
+            "free": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 35,
+            "free": [
+                {
+                    "res": "tickets",
+                    "qty": 2
+                }
+            ],
+            "premium": [
+                {
+                    "item": "pearls_200",
+                    "qty": 1
+                },
+                {
+                    "item": "speed_8h",
+                    "qty": 1
+                }
+            ]
+        },
+        {
+            "tier": 36,
+            "free": [
+                {
+                    "item": "crate_stone_5k",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_stone_5k",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 37,
+            "free": [
+                {
+                    "item": "speed_heal_30min",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "speed_heal_30min",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 38,
+            "free": [
+                {
+                    "item": "pearls_10",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "pearls_10",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 39,
+            "free": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "crate_rum_2500",
+                    "qty": 2
+                }
+            ]
+        },
+        {
+            "tier": 40,
+            "free": [
+                {
+                    "item": "ticket_legendary",
+                    "qty": 1
+                }
+            ],
+            "premium": [
+                {
+                    "item": "ticket_ultra",
+                    "qty": 1
+                },
+                {
+                    "item": "chest_eq_legendary",
+                    "qty": 1
+                }
+            ]
+        }
+    ]
+}

@@ -41,6 +41,10 @@ type shopUI struct {
 	busy    bool
 	scrollY float64
 
+	// Passe de combat : la saison et la page de paliers affichée.
+	pass     *client.BattlePass
+	passPage int
+
 	// Offrir : le pack choisi et le pseudo tapé.
 	gift      *client.ShopPack
 	giftTo    string
@@ -94,6 +98,7 @@ func (g *Game) fetchDailyRewards() {
 		s.daily = d
 		s.dailyAt = time.Now()
 		s.autoPending = d.CanClaim && s.autoShownOn != time.Now().Format("2006-01-02")
+		g.fetchBattlePass()
 	}()
 }
 
@@ -109,8 +114,14 @@ func (g *Game) fetchShop() {
 	}()
 }
 
-// shopBadge : la récompense du jour ou un palier du carnet attend.
-func (g *Game) shopBadge() bool {
+// shopBadge : la case du jour, un palier du carnet ou du passe attend.
+func (g *Game) shopBadge() bool { return g.dailyTabBadge() || g.passBadge() }
+
+// passBadge : un palier du passe attend.
+func (g *Game) passBadge() bool { return g.shop.pass != nil && g.shop.pass.Claimable > 0 }
+
+// dailyTabBadge : la case du jour ou un palier du carnet attend.
+func (g *Game) dailyTabBadge() bool {
 	d := g.shop.daily
 	if d == nil {
 		return false
@@ -357,6 +368,21 @@ func (g *Game) shopLayout() shopLayout {
 		return L
 	}
 
+	if s.tab == "pass" {
+		// Le passe : paliers en haut, l'offre premium en bandeau en bas.
+		P := g.passLayoutFor(L.area)
+		L.list = P.strip
+		if s.data != nil {
+			for _, p := range s.data.Packs {
+				if p.Tab == "pass" {
+					L.cards = append(L.cards, passPackCard(p, P.strip))
+					break
+				}
+			}
+		}
+		return L
+	}
+
 	// Offres de l'onglet : 2 colonnes (1 si l'onglet n'a qu'une offre).
 	L.list = hudRect{L.area.x, L.area.y + 40, L.area.w, L.area.h - 40}
 	var packs []client.ShopPack
@@ -439,13 +465,15 @@ func (g *Game) drawShopUI(screen *ebiten.Image) {
 	for i, t := range g.shopTabs() {
 		r := L.tabs[i]
 		drawTab(screen, r.x, r.y, r.w, r.h, t.Name, s.tab == t.ID)
-		if t.ID == "daily" && g.shopBadge() {
+		if (t.ID == "daily" && g.dailyTabBadge()) || (t.ID == "pass" && g.passBadge()) {
 			vector.DrawFilledCircle(screen, float32(r.x+r.w-12), float32(r.y+10), 5, themeRed, vecAA)
 		}
 	}
 	drawInset(screen, L.area.x, L.area.y, L.area.w, L.area.h)
 	if s.tab == "daily" {
 		g.drawShopDaily(screen, L)
+	} else if s.tab == "pass" {
+		g.drawShopPass(screen, L)
 	} else {
 		g.drawShopPacks(screen, L)
 	}
@@ -979,6 +1007,9 @@ func (g *Game) UpdateShopUI() bool {
 				}
 			}
 		}
+		return true
+	}
+	if s.tab == "pass" && g.passClick(L, mx, my) {
 		return true
 	}
 	if !L.list.has(mx, my) || s.data == nil {
