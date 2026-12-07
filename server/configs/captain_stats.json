@@ -1,0 +1,50 @@
+{
+    "_comment": "Stats des capitaines (duel des capitaines, 25 % des combats de flotte). Stat = base de la rareté (niveau 1) x croissance du niveau (x1 au niveau 1 -> level80_mult au niveau 80 ; la vitesse monte jusqu'à level80_spd_mult) x profil x (1 + star_pct par étoile), + équipement. Critique en % : base + jusqu'à level80_crit points au niveau 80 + points du profil. by_captain : profil de chaque capitaine (template_id) ; sans entrée = balanced.",
+    "base": {
+        "common":    {"hp": 400, "atk": 40, "def": 25, "spd": 40, "crit": 5},
+        "rare":      {"hp": 500, "atk": 50, "def": 31, "spd": 48, "crit": 6},
+        "legendary": {"hp": 620, "atk": 62, "def": 39, "spd": 58, "crit": 7},
+        "ultra":     {"hp": 760, "atk": 76, "def": 48, "spd": 70, "crit": 8}
+    },
+    "level80_mult": 4,
+    "level80_spd_mult": 2,
+    "level80_crit": 5,
+    "star_pct": 0.04,
+    "profiles": {
+        "balanced": {"name": "Équilibré", "hp": 1.0,  "atk": 1.0, "def": 1.0, "spd": 1.0,  "crit": 0},
+        "duelist":  {"name": "Bretteur",  "hp": 1.0,  "atk": 1.2, "def": 0.9, "spd": 1.0,  "crit": 2},
+        "rock":     {"name": "Roc",       "hp": 1.15, "atk": 0.9, "def": 1.2, "spd": 0.85, "crit": 0},
+        "swift":    {"name": "Vif",       "hp": 0.9,  "atk": 1.0, "def": 0.9, "spd": 1.25, "crit": 3}
+    },
+    "by_captain": {
+        "iron_fists": "duelist",
+        "tom_archer": "duelist",
+        "short_fuse": "duelist",
+        "morale_breaker": "duelist",
+        "anne_two_blades": "duelist",
+        "moray": "duelist",
+        "red_isabella": "duelist",
+        "grey_kraken": "duelist",
+        "silas_redhand": "duelist",
+        "storm_king": "duelist",
+        "scarlet_widow": "duelist",
+
+        "steady_hand": "rock",
+        "survivor": "rock",
+        "carpenter": "rock",
+        "unbreakable": "rock",
+        "sea_doctor": "rock",
+        "immortal_captain": "rock",
+        "lady_coral": "rock",
+        "ghost_admiral": "rock",
+
+        "wind_catcher": "swift",
+        "storm_rider": "swift",
+        "lynx_eye": "swift",
+        "black_gale": "swift",
+        "desperate_speed": "swift",
+        "greybeard": "swift",
+        "wind_master": "swift",
+        "mist_shadow": "swift"
+    }
+}

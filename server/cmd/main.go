@@ -83,6 +83,10 @@ func main() {
 	if err := economy.LoadItemsConfig("configs/items.json"); err != nil {
 		panic(err)
 	}
+	// Stats des capitaines (duel) ; l'équipement est dans items.json
+	if err := economy.LoadCaptainStatsConfig("configs/captain_stats.json"); err != nil {
+		panic(err)
+	}
 	// Quêtes de progression (après les bâtiments : les quêtes Bâtiments en dépendent)
 	if err := economy.LoadQuestConfig("configs/quests.json"); err != nil {
 		panic(err)
@@ -243,6 +247,8 @@ func main() {
 		protected.POST("/captains/assign", api.AssignCaptain)
 		protected.POST("/captains/unassign", api.UnassignCaptain)
 		protected.POST("/captains/upgrade-stars", api.UpgradeCaptainStars)
+		protected.POST("/captains/equip", api.EquipCaptain)
+		protected.POST("/captains/unequip", api.UnequipCaptain)
 		// Tavern endpoints
 		protected.POST("/tavern/summon-captain", api.SummonCaptain)
 		protected.POST("/tavern/exchange-shards", api.ExchangeShards)

@@ -93,6 +93,8 @@ type ItemDef struct {
 		Percent float64 `json:"percent"`
 		Seconds int     `json:"seconds"`
 	} `json:"boost,omitempty"`
+	// Equipment : pièce d'équipement de capitaine (voir equipment.go).
+	Equipment *EquipmentDef `json:"equipment,omitempty"`
 }
 
 // Grant : une ligne de récompense, objet ou ressource.
@@ -194,6 +196,10 @@ func LoadItemsConfigData(data []byte) error {
 			case "common", "rare", "legendary", "ultra":
 			default:
 				return fmt.Errorf("item %q: unknown summon rarity %q", it.ID, it.Summon.Rarity)
+			}
+		case ItemCategoryEquipment:
+			if err := validateEquipment(it.ID, it.Equipment); err != nil {
+				return err
 			}
 		default:
 			return fmt.Errorf("item %q: unknown category %q", it.ID, it.Category)

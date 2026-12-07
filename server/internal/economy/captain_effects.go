@@ -288,6 +288,9 @@ func rawCaptainEffects(c *domain.Captain) CaptainEffects {
 	e.SpeedPct += stars.NavalSpeedBonusPct
 	e.DamageTakenReduction += stars.NavalDamageReductionPct
 	e.RumReductionPct += stars.RumConsumptionReductionPct
+
+	// Équipement : ajouté ici pour qu'un second n'en donne que 50 %.
+	addEquipmentEffects(&e, c)
 	return e
 }
 
