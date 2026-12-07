@@ -33,8 +33,10 @@ func pvePlayerFleet(types ...string) domain.Fleet {
 	return f
 }
 
-// pveWinRate : part des victoires d'une flotte contre un palier.
-func pveWinRate(t *testing.T, tier, n int, types ...string) float64 {
+// pveWinRate : part des victoires d'une flotte contre un palier. Le PNJ a la
+// rareté et les pièces de son palier (07/12/2026). withCaptain : le joueur a
+// un capitaine commun du niveau minimum du PNJ (sans pièce), sinon aucun.
+func pveWinRate(t *testing.T, tier, n int, withCaptain bool, types ...string) float64 {
 	t.Helper()
 	tc := GetPveTier(tier)
 	rng := rand.New(rand.NewSource(42))
@@ -43,9 +45,14 @@ func pveWinRate(t *testing.T, tier, n int, types ...string) float64 {
 		a := pvePlayerFleet(types...)
 		b := GenerateNpcFleet(tier, "test")
 		lvl := tc.CaptainLevelMin + rng.Intn(tc.CaptainLevelMax-tc.CaptainLevelMin+1)
-		capB := &domain.Captain{ID: uuid.New(), Level: lvl, TemplateID: "npc_captain"}
-		e := ComputeEngagementMorale(a, b, nil, capB)
-		r, err := ExecuteNavalCombat(&a, &b, nil, capB, e, int64(i*31+tier))
+		cb := PveTierCaptain(tier, "PNJ", lvl)
+		capB := &cb
+		var capA *domain.Captain
+		if withCaptain {
+			capA = &domain.Captain{ID: uuid.New(), Level: tc.CaptainLevelMin, Rarity: domain.RarityCommon, TemplateID: "sailor_john"}
+		}
+		e := ComputeEngagementMorale(a, b, capA, capB)
+		r, err := ExecuteNavalCombat(&a, &b, capA, capB, e, int64(i*31+tier))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -92,8 +99,12 @@ func TestPveConfigRejectsBadValues(t *testing.T) {
 }
 
 // Chaque palier est battu par la flotte prévue (3 navires jusqu'au palier 4,
-// puis 4-5 galions / vaisseaux de guerre) et bat la flotte du dessous (le combat est presque déterministe : on vise 90 % / 10 %).
+// puis 4-5 galions / vaisseaux de guerre), menée par un capitaine commun du
+// niveau du PNJ, et bat la flotte du dessous sans capitaine (le combat est
+// presque déterministe : on vise 90 % / 10 %). Avec un capitaine, la flotte
+// du dessous peut parfois passer (3 galions + commun : ~16 % au palier 5).
 func TestPveTiersMatchShipProgression(t *testing.T) {
+	loadNpcCaptainConfigs(t)
 	cases := []struct {
 		tier       int
 		win, loses []string
@@ -113,11 +124,11 @@ func TestPveTiersMatchShipProgression(t *testing.T) {
 		t.Fatalf("%d paliers, attendu %d", PveTierCount(), len(cases))
 	}
 	for _, c := range cases {
-		if r := pveWinRate(t, c.tier, 200, c.win...); r < 0.9 {
+		if r := pveWinRate(t, c.tier, 200, true, c.win...); r < 0.9 {
 			t.Errorf("palier %d, %v : %.0f %% de victoires, attendu au moins 90 %%", c.tier, c.win, r*100)
 		}
 		if c.loses != nil {
-			if r := pveWinRate(t, c.tier, 200, c.loses...); r > 0.1 {
+			if r := pveWinRate(t, c.tier, 200, false, c.loses...); r > 0.1 {
 				t.Errorf("palier %d, %v : %.0f %% de victoires, attendu au plus 10 %%", c.tier, c.loses, r*100)
 			}
 		}

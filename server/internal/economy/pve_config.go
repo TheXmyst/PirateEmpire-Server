@@ -19,15 +19,19 @@ import (
 
 // PveTierConfig : un palier de cibles PvE.
 type PveTierConfig struct {
-	Label           string                          `json:"label"`             // nom du palier (« Chasseurs »)
-	Names           []string                        `json:"names"`             // noms affichés, tirés au hasard
-	Ships           []string                        `json:"ships"`             // composition fixe
-	Morale          int                             `json:"morale"`            // moral de la flotte PNJ
-	HullFactor      float64                         `json:"hull_factor"`       // coque de départ (part de la santé max)
-	CaptainLevelMin int                             `json:"captain_level_min"` // niveau du capitaine PNJ
-	CaptainLevelMax int                             `json:"captain_level_max"`
-	Loot            map[domain.ResourceType]float64 `json:"loot"`          // butin en cas de victoire
-	TicketChance    float64                         `json:"ticket_chance"` // chance d'un ticket de gacha
+	Label           string   `json:"label"`             // nom du palier (« Chasseurs »)
+	Names           []string `json:"names"`             // noms affichés, tirés au hasard
+	Ships           []string `json:"ships"`             // composition fixe
+	Morale          int      `json:"morale"`            // moral de la flotte PNJ
+	HullFactor      float64  `json:"hull_factor"`       // coque de départ (part de la santé max)
+	CaptainLevelMin int      `json:"captain_level_min"` // niveau du capitaine PNJ
+	CaptainLevelMax int      `json:"captain_level_max"`
+	// Capitaine PNJ (07/12/2026) : rareté (commun, rare ou légendaire, jamais
+	// UL) et pièces d'équipement portées (ids de items.json)
+	CaptainRarity domain.CaptainRarity            `json:"captain_rarity"`
+	CaptainGear   []string                        `json:"captain_gear,omitempty"`
+	Loot          map[domain.ResourceType]float64 `json:"loot"`          // butin en cas de victoire
+	TicketChance  float64                         `json:"ticket_chance"` // chance d'un ticket de gacha
 	// Cibles partagées par mer (06/12/2026)
 	Share          float64 `json:"share"`           // part des cibles de la mer dans ce palier
 	ZoneRadius     float64 `json:"zone_radius"`     // distance max au centre de la mer (0 = toute la mer)
@@ -74,55 +78,55 @@ func defaultPveConfig() PveConfig {
 		Tiers: []PveTierConfig{
 			{
 				Label: "Épaves", Names: []string{"Corsaires égarés", "Pirates solitaires", "Épaves errantes"},
-				Ships: []string{"sloop"}, Morale: 40, HullFactor: 0.8, CaptainLevelMin: 1, CaptainLevelMax: 10,
+				Ships: []string{"sloop"}, Morale: 40, HullFactor: 0.8, CaptainLevelMin: 1, CaptainLevelMax: 10, CaptainRarity: domain.RarityCommon,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 1000, domain.Wood: 500},
 				TicketChance: 0.05, Share: 0.30, ZoneRadius: 0, RespawnMinutes: 5, RecommendedShip: "sloop",
 			},
 			{
 				Label: "Chasseurs", Names: []string{"Chasseurs de primes", "Corsaires aguerris", "Raiders expérimentés"},
-				Ships: []string{"brigantine", "brigantine"}, Morale: 55, HullFactor: 1, CaptainLevelMin: 21, CaptainLevelMax: 30,
+				Ships: []string{"brigantine", "brigantine"}, Morale: 55, HullFactor: 1, CaptainLevelMin: 15, CaptainLevelMax: 25, CaptainRarity: domain.RarityCommon,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 1500, domain.Wood: 1200, domain.Stone: 900, domain.Rum: 900},
 				TicketChance: 0.20, Share: 0.22, ZoneRadius: 0, RespawnMinutes: 10, RecommendedShip: "brigantine",
 			},
 			{
 				Label: "Flibustiers", Names: []string{"Escadre fantôme", "Frères de la côte", "Légion noire"},
-				Ships: []string{"frigate", "frigate"}, Morale: 70, HullFactor: 1, CaptainLevelMin: 41, CaptainLevelMax: 50,
+				Ships: []string{"frigate", "frigate"}, Morale: 70, HullFactor: 1, CaptainLevelMin: 30, CaptainLevelMax: 40, CaptainRarity: domain.RarityCommon,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 2250, domain.Wood: 1800, domain.Stone: 1350, domain.Rum: 1350},
 				TicketChance: 0.30, Share: 0.15, ZoneRadius: 600, RespawnMinutes: 20, RecommendedShip: "frigate",
 			},
 			{
 				Label: "Armada", Names: []string{"Armada redoutable", "Flotte du Kraken", "Escadre royale déchue"},
-				Ships: []string{"galleon", "frigate", "frigate"}, Morale: 70, HullFactor: 1, CaptainLevelMin: 61, CaptainLevelMax: 70,
+				Ships: []string{"galleon", "frigate", "frigate"}, Morale: 70, HullFactor: 1, CaptainLevelMin: 40, CaptainLevelMax: 50, CaptainRarity: domain.RarityRare,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 6000, domain.Wood: 6000, domain.Stone: 4000, domain.Rum: 4000},
 				TicketChance: 0.40, Share: 0.10, ZoneRadius: 500, RespawnMinutes: 40, RecommendedShip: "galleon",
 			},
 			{
 				Label: "Escadre de guerre", Names: []string{"Escadre du Corbeau", "Bannière sanglante", "Escadre des Abysses"},
-				Ships: []string{"galleon", "galleon", "frigate"}, Morale: 75, HullFactor: 1, CaptainLevelMin: 66, CaptainLevelMax: 75,
+				Ships: []string{"galleon", "galleon", "frigate"}, Morale: 75, HullFactor: 1, CaptainLevelMin: 50, CaptainLevelMax: 60, CaptainRarity: domain.RarityRare, CaptainGear: []string{"eq_common_weapon"},
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 8400, domain.Wood: 8400, domain.Stone: 5600, domain.Rum: 5600},
 				TicketChance: 0.45, Share: 0.08, ZoneRadius: 500, RespawnMinutes: 60, RecommendedShip: "galleon",
 			},
 			{
 				Label: "Flotte de ligne", Names: []string{"Ligne de fer", "Flotte de la Méduse", "Escadre du Léviathan"},
-				Ships: []string{"galleon", "galleon", "galleon"}, Morale: 75, HullFactor: 1, CaptainLevelMin: 71, CaptainLevelMax: 80,
+				Ships: []string{"galleon", "galleon", "galleon"}, Morale: 75, HullFactor: 1, CaptainLevelMin: 55, CaptainLevelMax: 65, CaptainRarity: domain.RarityRare, CaptainGear: []string{"eq_common_weapon"},
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 10800, domain.Wood: 10800, domain.Stone: 7200, domain.Rum: 7200},
 				TicketChance: 0.50, Share: 0.06, ZoneRadius: 450, RespawnMinutes: 75, RecommendedShip: "galleon",
 			},
 			{
 				Label: "Vaisseau amiral", Names: []string{"Amiral renégat", "Pavillon noir royal", "Flotte du Trident"},
-				Ships: []string{"manowar", "galleon", "galleon"}, Morale: 80, HullFactor: 1, CaptainLevelMin: 76, CaptainLevelMax: 80,
+				Ships: []string{"manowar", "galleon", "galleon"}, Morale: 80, HullFactor: 1, CaptainLevelMin: 60, CaptainLevelMax: 70, CaptainRarity: domain.RarityLegendary, CaptainGear: []string{"eq_common_weapon"},
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 14400, domain.Wood: 14400, domain.Stone: 9600, domain.Rum: 9600},
 				TicketChance: 0.60, Share: 0.04, ZoneRadius: 450, RespawnMinutes: 90, RecommendedShip: "manowar",
 			},
 			{
 				Label: "Flotte impériale", Names: []string{"Flotte impériale déchue", "Garde de l'Empereur", "Couronne des mers"},
-				Ships: []string{"manowar", "manowar", "galleon"}, Morale: 85, HullFactor: 1, CaptainLevelMin: 80, CaptainLevelMax: 80,
+				Ships: []string{"manowar", "manowar", "galleon"}, Morale: 85, HullFactor: 1, CaptainLevelMin: 65, CaptainLevelMax: 75, CaptainRarity: domain.RarityLegendary, CaptainGear: []string{"eq_common_weapon", "eq_common_necklace"},
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 18000, domain.Wood: 18000, domain.Stone: 12000, domain.Rum: 12000},
 				TicketChance: 0.75, Share: 0.03, ZoneRadius: 400, RespawnMinutes: 120, RecommendedShip: "manowar",
 			},
 			{
 				Label: "Armada légendaire", Names: []string{"Armada des Damnés", "Armada du Kraken ancien", "Armada éternelle"},
-				Ships: []string{"manowar", "manowar", "manowar"}, Morale: 90, HullFactor: 1, CaptainLevelMin: 80, CaptainLevelMax: 80,
+				Ships: []string{"manowar", "manowar", "manowar"}, Morale: 90, HullFactor: 1, CaptainLevelMin: 70, CaptainLevelMax: 80, CaptainRarity: domain.RarityLegendary, CaptainGear: []string{"eq_common_weapon", "eq_common_necklace"},
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 24000, domain.Wood: 24000, domain.Stone: 16000, domain.Rum: 16000},
 				TicketChance: 1.00, Share: 0.02, ZoneRadius: 400, RespawnMinutes: 180, RecommendedShip: "manowar",
 			},
@@ -188,6 +192,9 @@ func validatePveConfig(c *PveConfig) error {
 		}
 		if t.CaptainLevelMin < 1 || t.CaptainLevelMax < t.CaptainLevelMin {
 			return fmt.Errorf("pve config: palier %d, niveaux de capitaine invalides", n)
+		}
+		if err := ValidateNpcCaptain(t.CaptainRarity, t.CaptainGear); err != nil {
+			return fmt.Errorf("pve config: palier %d, %v", n, err)
 		}
 		if t.Share < 0 || t.ZoneRadius < 0 || t.RespawnMinutes <= 0 {
 			return fmt.Errorf("pve config: palier %d, share/zone_radius >= 0 et respawn_minutes > 0", n)

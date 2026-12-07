@@ -1,5 +1,5 @@
 {
-    "_doc": "Événements PvE (04/12/2026). world_boss = le Capitaine des brumes : un boss commun à tous, qui apparaît chaque jour sur la carte de la mer et ne rend pas les coups. Les flottes naviguent jusqu'à lui et l'attaquent à l'arrivée (attempts_per_player attaques par joueur). Récompense selon le palier de PV retirés atteint. Relancer le serveur après modification. Voir docs/evenements.md.",
+    "_doc": "Événements PvE (04/12/2026). world_boss = le Capitaine des brumes : un boss commun à tous, qui apparaît chaque jour sur la carte de la mer et ne rend pas les coups. Les flottes naviguent jusqu'à lui et l'attaquent à l'arrivée (attempts_per_player attaques par joueur). Récompense selon le palier de PV retirés atteint. Relancer le serveur après modification. captain_rarity / captain_level / captain_gear (07/12/2026) : capitaine du boss ; chaque attaque commence par le duel des capitaines, le gagner donne jusqu'à +25 % de dégâts (le boss ne rend pas les coups ; captain_level 0 = pas de duel). Voir docs/evenements.md.",
     "world_boss": {
         "enabled": true,
         "name": "Capitaine des brumes",
@@ -12,6 +12,9 @@
         "spawn_radius": 600,
         "morale": 50,
         "damage_reduction": 0,
+        "captain_rarity": "legendary",
+        "captain_level": 80,
+        "captain_gear": ["eq_common_weapon", "eq_common_necklace"],
         "crew_rotation": ["gunner", "archer", "warrior"],
         "hp": {
             "factor_start": 0.6,

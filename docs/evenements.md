@@ -35,6 +35,16 @@ en mer, dans la fenêtre d'attaque et dans le chat.
 Ordres de grandeur (sans capitaine) : 3 sloops ≈ 300 par attaque, 3 frégates
 ≈ 1 300, 3 galions ≈ 3 500.
 
+### Duel contre le capitaine du boss (07/12/2026)
+
+Le boss a un capitaine légendaire niveau 80 avec 2 pièces (arme + collier),
+réglé par `captain_rarity`, `captain_level` et `captain_gear` dans
+`events.json` (`captain_level` à 0 = pas de duel). Chaque attaque commence par
+le duel des capitaines : le gagner donne jusqu'à +25 % de dégâts. Le boss ne
+rend pas les coups, donc perdre le duel ne coûte rien. Le rapport d'attaque
+affiche le duel. Les PV du boss sont calculés avec la même simulation, duel
+compris.
+
 ## PV du boss
 
 `PV = facteur × somme(dégâts attendus de la meilleure flotte de chaque joueur

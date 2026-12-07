@@ -58,7 +58,11 @@ func (g *Game) DrawPveResultUI(screen *ebiten.Image) {
 
 	// Attaque contre le boss de l'événement : rapport dédié.
 	if g.ui.PveBossReport != nil {
-		g.drawBossReport(screen, g.ui.PveBossReport, x+padding, currentY, w-padding*2)
+		var duel *domain.DuelReport
+		if result != nil {
+			duel = result.Duel
+		}
+		g.drawBossReport(screen, g.ui.PveBossReport, duel, x+padding, currentY, w-padding*2)
 		drawLabel(screen, "Échap ou X pour fermer", x+padding, y+h-35, 12, false, themeMuted)
 		return
 	}

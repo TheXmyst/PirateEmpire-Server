@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
 )
 
@@ -67,6 +68,12 @@ type WorldBossConfig struct {
 	HP                    HPConfig     `json:"hp"`
 	LeaderboardSize       int          `json:"leaderboard_size"`
 	Tiers                 []TierConfig `json:"tiers"`
+
+	// Capitaine du boss (07/12/2026) : duel avant chaque attaque
+	// (captain_level 0 = pas de capitaine, pas de duel)
+	CaptainRarity domain.CaptainRarity `json:"captain_rarity"`
+	CaptainLevel  int                  `json:"captain_level"`
+	CaptainGear   []string             `json:"captain_gear,omitempty"`
 }
 
 // Config : contenu de configs/events.json.
@@ -79,6 +86,8 @@ func defaultConfig() Config {
 		Enabled: true, Name: "Capitaine des brumes", Ship: "manowar",
 		StartAt: "12:00", Timezone: "Europe/Paris", AnnounceMinutesBefore: 15,
 		DurationMinutes: 60, AttemptsPerPlayer: 3, SpawnRadius: 600, Morale: 50,
+		CaptainRarity: domain.RarityLegendary, CaptainLevel: 80,
+		CaptainGear:  []string{"eq_common_weapon", "eq_common_necklace"},
 		CrewRotation: []string{economy.CrewGunner, economy.CrewArcher, economy.CrewWarrior},
 		HP: HPConfig{FactorStart: 0.6, FactorMin: 0.4, FactorMax: 1.0, Step: 0.1,
 			FastKillMinutes: 30, FailBelowPct: 70, ActiveDays: 3, Floor: 20000},
@@ -142,6 +151,11 @@ func validate(b *WorldBossConfig) error {
 	}
 	if b.LeaderboardSize <= 0 {
 		b.LeaderboardSize = 10
+	}
+	if b.CaptainLevel > 0 {
+		if err := economy.ValidateNpcCaptain(b.CaptainRarity, b.CaptainGear); err != nil {
+			return fmt.Errorf("world_boss : %v", err)
+		}
 	}
 	for i := 1; i < len(b.Tiers); i++ {
 		if b.Tiers[i].Pct <= b.Tiers[i-1].Pct {

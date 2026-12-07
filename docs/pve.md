@@ -65,6 +65,26 @@ Le PvP garde ses règles (`economy.PvpLossRules` : 30 % + 60 %, un navire à
 | `loot` | butin d'une victoire (`gold`, `wood`, `stone`, `rum`) |
 | `ticket_chance` | chance d'un ticket de gacha (0 à 1) |
 | `recommended_ship` | navire conseillé (règle « flotte trop forte ») |
+| `captain_rarity` | rareté du capitaine PNJ : `common`, `rare` ou `legendary` (jamais `ultra`) |
+| `captain_gear` | pièces d'équipement du capitaine PNJ (ids de `items.json`, une par emplacement) |
+
+## Capitaines PNJ (07/12/2026)
+
+Choix de Kevin : les pirates vont du commun au légendaire, jamais UL, pour que
+le PvE ne soit pas un mur (le duel compte surtout en PvP).
+
+| Paliers | Rareté | Niveaux | Pièces |
+|---|---|---|---|
+| 1-3 | commun | 1-10 / 15-25 / 30-40 | aucune |
+| 4 | rare | 40-50 | aucune |
+| 5-6 | rare | 50-60 / 55-65 | arme |
+| 7 | légendaire | 60-70 | arme |
+| 8-9 | légendaire | 65-75 / 70-80 | arme + collier |
+
+Au-delà de 2 pièces, les petits bonus de flotte de l'équipement font tomber le
+palier 9 à ~2 % de victoires pour 5 vaisseaux de guerre : on reste à 2.
+Simulé : la flotte prévue avec un capitaine commun du même niveau gagne
+toujours aux paliers 1 à 8, ~92 % au palier 9 (~78 % sans capitaine).
 
 ## Les chances avant d'attaquer
 
