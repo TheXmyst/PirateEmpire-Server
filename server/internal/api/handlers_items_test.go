@@ -169,3 +169,40 @@ func TestBuildQueueLimit(t *testing.T) {
 		t.Errorf("HdV 3 : 3e chantier accepté")
 	}
 }
+
+func TestSpeedupHealInjuredCaptain(t *testing.T) {
+	p, _ := setupQuestDB(t)
+	until := time.Now().Add(2*time.Hour + 20*time.Minute)
+	cpt := &domain.Captain{ID: uuid.New(), PlayerID: p.ID, Name: "Barbe Grise", InjuredUntil: &until}
+	if err := repository.GetDB().Create(cpt).Error; err != nil {
+		t.Fatal(err)
+	}
+	other := &domain.Captain{ID: uuid.New(), PlayerID: uuid.New(), Name: "Pas à moi", InjuredUntil: &until}
+	if err := repository.GetDB().Create(other).Error; err != nil {
+		t.Fatal(err)
+	}
+	giveItems(t, p, map[string]int{"speed_heal_2h": 1, "speed_build_1h": 3, "speed_ship_1h": 3, "speed_15min": 1})
+	if code, _ := questCall(t, SpeedupTimer, p, `{"kind":"heal","id":"`+other.ID.String()+`","auto":true}`); code != 400 {
+		t.Errorf("soin du capitaine d'un autre joueur accepté : %d", code)
+	}
+	if code, _ := questCall(t, SpeedupTimer, p, `{"kind":"heal","id":"`+cpt.ID.String()+`","items":{"speed_ship_1h":1}}`); code != 400 {
+		t.Errorf("accélérateur de navire accepté sur un soin : %d", code)
+	}
+	// 2 h 20 - 5 min gratuites = 2 h 15 : 2 h Soin d'abord, puis 15 min universelles.
+	code, out := questCall(t, SpeedupTimer, p, `{"kind":"heal","id":"`+cpt.ID.String()+`","auto":true}`)
+	if code != 200 || out["finished"] != true {
+		t.Fatalf("%d %v", code, out)
+	}
+	if itemQty(t, p, "speed_heal_2h") != 0 || itemQty(t, p, "speed_15min") != 0 ||
+		itemQty(t, p, "speed_build_1h") != 3 || itemQty(t, p, "speed_ship_1h") != 3 {
+		t.Errorf("mauvais objets utilisés : %v", out["used"])
+	}
+	var got domain.Captain
+	repository.GetDB().First(&got, "id = ?", cpt.ID)
+	if got.InjuredUntil == nil || got.InjuredUntil.After(time.Now()) {
+		t.Errorf("capitaine toujours blessé : %v", got.InjuredUntil)
+	}
+	if code, _ := questCall(t, SpeedupTimer, p, `{"kind":"heal","id":"`+cpt.ID.String()+`","auto":true}`); code != 400 {
+		t.Errorf("soin d'un capitaine guéri accepté : %d", code)
+	}
+}

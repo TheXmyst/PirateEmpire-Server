@@ -83,23 +83,67 @@
             "id": "speed_build_5min",
             "name": "Construction 5 min",
             "category": "speedup",
-            "sort": 207,
+            "sort": 200,
             "speedup": {
                 "seconds": 300,
                 "scope": "building"
             },
-            "description": "Réduit un chrono de construction de 5 min."
+            "description": "Réduit un chrono de construction de bâtiment de 5 min."
+        },
+        {
+            "id": "speed_build_10min",
+            "name": "Construction 10 min",
+            "category": "speedup",
+            "sort": 201,
+            "speedup": {
+                "seconds": 600,
+                "scope": "building"
+            },
+            "description": "Réduit un chrono de construction de bâtiment de 10 min."
+        },
+        {
+            "id": "speed_build_30min",
+            "name": "Construction 30 min",
+            "category": "speedup",
+            "sort": 202,
+            "speedup": {
+                "seconds": 1800,
+                "scope": "building"
+            },
+            "description": "Réduit un chrono de construction de bâtiment de 30 min."
         },
         {
             "id": "speed_build_1h",
             "name": "Construction 1 h",
             "category": "speedup",
-            "sort": 208,
+            "sort": 203,
             "speedup": {
                 "seconds": 3600,
                 "scope": "building"
             },
-            "description": "Réduit un chrono de construction de 1 h."
+            "description": "Réduit un chrono de construction de bâtiment de 1 h."
+        },
+        {
+            "id": "speed_build_2h",
+            "name": "Construction 2 h",
+            "category": "speedup",
+            "sort": 204,
+            "speedup": {
+                "seconds": 7200,
+                "scope": "building"
+            },
+            "description": "Réduit un chrono de construction de bâtiment de 2 h."
+        },
+        {
+            "id": "speed_build_5h",
+            "name": "Construction 5 h",
+            "category": "speedup",
+            "sort": 205,
+            "speedup": {
+                "seconds": 18000,
+                "scope": "building"
+            },
+            "description": "Réduit un chrono de construction de bâtiment de 5 h."
         },
         {
             "id": "speed_build_8h",
@@ -108,42 +152,220 @@
             "sort": 209,
             "speedup": {
                 "seconds": 28800,
-                "scope": "building"
+                "scope": "building",
+                "retired": true
             },
-            "description": "Réduit un chrono de construction de 8 h."
+            "description": "Réduit un chrono de construction de bâtiment de 8 h. (ancien format, plus distribué)"
         },
         {
             "id": "speed_research_5min",
             "name": "Recherche 5 min",
             "category": "speedup",
-            "sort": 310,
+            "sort": 250,
             "speedup": {
                 "seconds": 300,
                 "scope": "research"
             },
-            "description": "Réduit un chrono de recherche de 5 min."
+            "description": "Réduit un chrono de recherche à l'Académie de 5 min."
+        },
+        {
+            "id": "speed_research_10min",
+            "name": "Recherche 10 min",
+            "category": "speedup",
+            "sort": 251,
+            "speedup": {
+                "seconds": 600,
+                "scope": "research"
+            },
+            "description": "Réduit un chrono de recherche à l'Académie de 10 min."
+        },
+        {
+            "id": "speed_research_30min",
+            "name": "Recherche 30 min",
+            "category": "speedup",
+            "sort": 252,
+            "speedup": {
+                "seconds": 1800,
+                "scope": "research"
+            },
+            "description": "Réduit un chrono de recherche à l'Académie de 30 min."
         },
         {
             "id": "speed_research_1h",
             "name": "Recherche 1 h",
             "category": "speedup",
-            "sort": 311,
+            "sort": 253,
             "speedup": {
                 "seconds": 3600,
                 "scope": "research"
             },
-            "description": "Réduit un chrono de recherche de 1 h."
+            "description": "Réduit un chrono de recherche à l'Académie de 1 h."
+        },
+        {
+            "id": "speed_research_2h",
+            "name": "Recherche 2 h",
+            "category": "speedup",
+            "sort": 254,
+            "speedup": {
+                "seconds": 7200,
+                "scope": "research"
+            },
+            "description": "Réduit un chrono de recherche à l'Académie de 2 h."
+        },
+        {
+            "id": "speed_research_5h",
+            "name": "Recherche 5 h",
+            "category": "speedup",
+            "sort": 255,
+            "speedup": {
+                "seconds": 18000,
+                "scope": "research"
+            },
+            "description": "Réduit un chrono de recherche à l'Académie de 5 h."
         },
         {
             "id": "speed_research_8h",
             "name": "Recherche 8 h",
             "category": "speedup",
-            "sort": 312,
+            "sort": 259,
             "speedup": {
                 "seconds": 28800,
-                "scope": "research"
+                "scope": "research",
+                "retired": true
             },
-            "description": "Réduit un chrono de recherche de 8 h."
+            "description": "Réduit un chrono de recherche à l'Académie de 8 h. (ancien format, plus distribué)"
+        },
+        {
+            "id": "speed_ship_5min",
+            "name": "Chantier naval 5 min",
+            "category": "speedup",
+            "sort": 300,
+            "speedup": {
+                "seconds": 300,
+                "scope": "ship"
+            },
+            "description": "Réduit le chrono d'un navire en construction au Chantier naval de 5 min."
+        },
+        {
+            "id": "speed_ship_10min",
+            "name": "Chantier naval 10 min",
+            "category": "speedup",
+            "sort": 301,
+            "speedup": {
+                "seconds": 600,
+                "scope": "ship"
+            },
+            "description": "Réduit le chrono d'un navire en construction au Chantier naval de 10 min."
+        },
+        {
+            "id": "speed_ship_30min",
+            "name": "Chantier naval 30 min",
+            "category": "speedup",
+            "sort": 302,
+            "speedup": {
+                "seconds": 1800,
+                "scope": "ship"
+            },
+            "description": "Réduit le chrono d'un navire en construction au Chantier naval de 30 min."
+        },
+        {
+            "id": "speed_ship_1h",
+            "name": "Chantier naval 1 h",
+            "category": "speedup",
+            "sort": 303,
+            "speedup": {
+                "seconds": 3600,
+                "scope": "ship"
+            },
+            "description": "Réduit le chrono d'un navire en construction au Chantier naval de 1 h."
+        },
+        {
+            "id": "speed_ship_2h",
+            "name": "Chantier naval 2 h",
+            "category": "speedup",
+            "sort": 304,
+            "speedup": {
+                "seconds": 7200,
+                "scope": "ship"
+            },
+            "description": "Réduit le chrono d'un navire en construction au Chantier naval de 2 h."
+        },
+        {
+            "id": "speed_ship_5h",
+            "name": "Chantier naval 5 h",
+            "category": "speedup",
+            "sort": 305,
+            "speedup": {
+                "seconds": 18000,
+                "scope": "ship"
+            },
+            "description": "Réduit le chrono d'un navire en construction au Chantier naval de 5 h."
+        },
+        {
+            "id": "speed_heal_5min",
+            "name": "Soin 5 min",
+            "category": "speedup",
+            "sort": 350,
+            "speedup": {
+                "seconds": 300,
+                "scope": "heal"
+            },
+            "description": "Réduit la blessure d'un capitaine à l'Infirmerie de 5 min."
+        },
+        {
+            "id": "speed_heal_10min",
+            "name": "Soin 10 min",
+            "category": "speedup",
+            "sort": 351,
+            "speedup": {
+                "seconds": 600,
+                "scope": "heal"
+            },
+            "description": "Réduit la blessure d'un capitaine à l'Infirmerie de 10 min."
+        },
+        {
+            "id": "speed_heal_30min",
+            "name": "Soin 30 min",
+            "category": "speedup",
+            "sort": 352,
+            "speedup": {
+                "seconds": 1800,
+                "scope": "heal"
+            },
+            "description": "Réduit la blessure d'un capitaine à l'Infirmerie de 30 min."
+        },
+        {
+            "id": "speed_heal_1h",
+            "name": "Soin 1 h",
+            "category": "speedup",
+            "sort": 353,
+            "speedup": {
+                "seconds": 3600,
+                "scope": "heal"
+            },
+            "description": "Réduit la blessure d'un capitaine à l'Infirmerie de 1 h."
+        },
+        {
+            "id": "speed_heal_2h",
+            "name": "Soin 2 h",
+            "category": "speedup",
+            "sort": 354,
+            "speedup": {
+                "seconds": 7200,
+                "scope": "heal"
+            },
+            "description": "Réduit la blessure d'un capitaine à l'Infirmerie de 2 h."
+        },
+        {
+            "id": "speed_heal_5h",
+            "name": "Soin 5 h",
+            "category": "speedup",
+            "sort": 355,
+            "speedup": {
+                "seconds": 18000,
+                "scope": "heal"
+            },
+            "description": "Réduit la blessure d'un capitaine à l'Infirmerie de 5 h."
         },
         {
             "id": "crate_wood_100",
@@ -522,6 +744,10 @@
                         {
                             "item": "speed_1h",
                             "qty": 1
+                        },
+                        {
+                            "item": "speed_heal_10min",
+                            "qty": 2
                         }
                     ]
                 }

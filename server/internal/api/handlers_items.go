@@ -316,8 +316,9 @@ func UseItem(c echo.Context) error {
 // ---------------------------------------------------------------------
 
 // SpeedupRequest : quel chrono, et avec quoi.
-//   - kind : building | research | ship | militia
-//   - id   : identifiant du bâtiment ou du navire (vide pour research/militia)
+//   - kind : building | research | ship | militia | heal
+//   - id   : identifiant du bâtiment, du navire ou du capitaine blessé (vide
+//     pour research/militia)
 //   - free : terminer gratuitement (seulement sous le seuil, 5 min)
 //   - auto : le serveur choisit les accélérateurs qui gâchent le moins
 //   - items : sinon, les accélérateurs choisis par le joueur
@@ -343,7 +344,7 @@ type timerRef struct {
 	set    func(tx *gorm.DB, t time.Time) error
 }
 
-func findTimer(island *domain.Island, kind, id string) (*timerRef, error) {
+func findTimer(tx *gorm.DB, island *domain.Island, kind, id string) (*timerRef, error) {
 	switch kind {
 	case economy.TimerBuilding:
 		for i := range island.Buildings {
@@ -386,6 +387,21 @@ func findTimer(island *domain.Island, kind, id string) (*timerRef, error) {
 		return &timerRef{finish: *island.MilitiaRecruitDoneAt, set: func(tx *gorm.DB, t time.Time) error {
 			return tx.Model(&domain.Island{}).Where("id = ?", island.ID).Update("militia_recruit_done_at", t).Error
 		}}, nil
+	case economy.TimerHeal:
+		capID, err := uuid.Parse(id)
+		if err != nil {
+			return nil, userErr("Capitaine introuvable")
+		}
+		var cpt domain.Captain
+		if err := tx.Where("id = ? AND player_id = ?", capID, island.PlayerID).First(&cpt).Error; err != nil {
+			return nil, userErr("Capitaine introuvable")
+		}
+		if cpt.InjuredUntil == nil || !cpt.InjuredUntil.After(time.Now()) {
+			return nil, userErr("%s n'est pas blessé", cpt.Name)
+		}
+		return &timerRef{finish: *cpt.InjuredUntil, set: func(tx *gorm.DB, t time.Time) error {
+			return tx.Model(&domain.Captain{}).Where("id = ?", cpt.ID).Update("injured_until", t).Error
+		}}, nil
 	}
 	return nil, userErr("Chrono inconnu")
 }
@@ -407,7 +423,7 @@ func SpeedupTimer(c echo.Context) error {
 		if err != nil {
 			return err
 		}
-		timer, err := findTimer(island, req.Kind, req.ID)
+		timer, err := findTimer(tx, island, req.Kind, req.ID)
 		if err != nil {
 			return err
 		}
@@ -506,9 +522,13 @@ var DevSpeedupPack = []economy.Grant{
 	{Item: "speed_8h", Qty: 5},
 	{Item: "speed_24h", Qty: 2},
 	{Item: "speed_build_1h", Qty: 10},
-	{Item: "speed_build_8h", Qty: 10},
+	{Item: "speed_build_5h", Qty: 10},
 	{Item: "speed_research_1h", Qty: 10},
-	{Item: "speed_research_8h", Qty: 5},
+	{Item: "speed_research_5h", Qty: 5},
+	{Item: "speed_ship_30min", Qty: 10},
+	{Item: "speed_ship_5h", Qty: 5},
+	{Item: "speed_heal_30min", Qty: 10},
+	{Item: "speed_heal_2h", Qty: 5},
 }
 
 // GiveSpeedupPack : met DevSpeedupPack dans le Sac du joueur nommé

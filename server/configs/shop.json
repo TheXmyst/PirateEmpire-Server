@@ -227,6 +227,94 @@
                 }
             ],
             "sort": 9
+        },
+        {
+            "id": "speed_pack_build",
+            "tab": "resources",
+            "name": "Accélérateurs de construction",
+            "icon": "clock",
+            "description": "Pour tes bâtiments : 5 x 30 min, 3 x 2 h et 1 x 5 h de construction.",
+            "grants": [
+                {
+                    "item": "speed_build_30min",
+                    "qty": 5
+                },
+                {
+                    "item": "speed_build_2h",
+                    "qty": 3
+                },
+                {
+                    "item": "speed_build_5h",
+                    "qty": 1
+                }
+            ],
+            "sort": 7
+        },
+        {
+            "id": "speed_pack_research",
+            "tab": "resources",
+            "name": "Accélérateurs de recherche",
+            "icon": "clock",
+            "description": "Pour l'Académie : 5 x 30 min, 3 x 2 h et 1 x 5 h de recherche.",
+            "grants": [
+                {
+                    "item": "speed_research_30min",
+                    "qty": 5
+                },
+                {
+                    "item": "speed_research_2h",
+                    "qty": 3
+                },
+                {
+                    "item": "speed_research_5h",
+                    "qty": 1
+                }
+            ],
+            "sort": 8
+        },
+        {
+            "id": "speed_pack_ship",
+            "tab": "resources",
+            "name": "Accélérateurs de chantier naval",
+            "icon": "clock",
+            "description": "Pour tes navires en construction : 5 x 30 min, 3 x 2 h et 1 x 5 h.",
+            "grants": [
+                {
+                    "item": "speed_ship_30min",
+                    "qty": 5
+                },
+                {
+                    "item": "speed_ship_2h",
+                    "qty": 3
+                },
+                {
+                    "item": "speed_ship_5h",
+                    "qty": 1
+                }
+            ],
+            "sort": 9
+        },
+        {
+            "id": "speed_pack_heal",
+            "tab": "resources",
+            "name": "Accélérateurs de soin",
+            "icon": "clock",
+            "description": "Pour remettre tes capitaines blessés sur pied : 5 x 30 min, 3 x 2 h et 1 x 5 h.",
+            "grants": [
+                {
+                    "item": "speed_heal_30min",
+                    "qty": 5
+                },
+                {
+                    "item": "speed_heal_2h",
+                    "qty": 3
+                },
+                {
+                    "item": "speed_heal_5h",
+                    "qty": 1
+                }
+            ],
+            "sort": 10
         }
     ]
 }

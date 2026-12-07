@@ -238,6 +238,10 @@ func (g *Game) itemShortName(id string) string {
 			return "Accél. construction " + humanDuration(secs)
 		case "research":
 			return "Accél. recherche " + humanDuration(secs)
+		case "ship":
+			return "Accél. navire " + humanDuration(secs)
+		case "heal":
+			return "Accél. soin " + humanDuration(secs)
 		}
 		return "Accélérateur " + humanDuration(secs)
 	}
@@ -290,7 +294,7 @@ func speedupFromID(id string) (int, string, bool) {
 	}
 	scope := "any"
 	if len(parts) == 3 {
-		scope = map[string]string{"build": "building", "research": "research"}[parts[1]]
+		scope = map[string]string{"build": "building", "research": "research", "ship": "ship", "heal": "heal"}[parts[1]]
 	}
 	d := parts[len(parts)-1]
 	mult := 1
@@ -307,6 +311,30 @@ func speedupFromID(id string) (int, string, bool) {
 		return 0, "", false
 	}
 	return n * mult, scope, true
+}
+
+// Couleurs des familles d'accélérateurs (Sac, Infirmerie).
+var (
+	speedColorBuild    = color.RGBA{232, 160, 96, 255}  // construction : orange
+	speedColorResearch = color.RGBA{132, 186, 240, 255} // recherche : bleu
+	speedColorShip     = color.RGBA{108, 206, 196, 255} // chantier naval : turquoise
+	speedColorHeal     = color.RGBA{240, 128, 140, 255} // soin : rose
+)
+
+// speedupStyle : icône et couleur d'un accélérateur selon sa famille
+// (les universels gardent l'horloge dorée).
+func speedupStyle(scope string) (string, color.Color) {
+	switch scope {
+	case "building":
+		return "hammer", speedColorBuild
+	case "research":
+		return "book", speedColorResearch
+	case "ship":
+		return "anchor", speedColorShip
+	case "heal":
+		return "cross", speedColorHeal
+	}
+	return "clock", themeGold
 }
 
 // grantsTextOf : « +1 000 bois, 2 x Accélérateur 5 min ».
@@ -450,8 +478,11 @@ func (g *Game) drawInvRow(screen *ebiten.Image, row invRow, busy bool) {
 		if it.Category == "production_boost" {
 			clr = themeGreen
 		}
-		drawIcon(screen, map[string]string{"speedup": "clock", "chest": "bag", "shield": "shield", "summon_ticket": "ticket", "production_boost": "boost"}[it.Category],
-			r.x+31, r.y+37, 32, clr)
+		name := map[string]string{"speedup": "clock", "chest": "bag", "shield": "shield", "summon_ticket": "ticket", "production_boost": "boost"}[it.Category]
+		if it.Category == "speedup" {
+			name, clr = speedupStyle(it.Scope)
+		}
+		drawIcon(screen, name, r.x+31, r.y+37, 32, clr)
 	}
 
 	textW := r.w - 70 - 140
