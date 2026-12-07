@@ -284,19 +284,26 @@ func (c *APIClient) GetStatus() (*domain.Player, error) {
 	return &sr.Player, nil
 }
 
-// SendChat posts a chat message to the server (requires auth).
-func (c *APIClient) SendChat(message string) error {
+// SendChat posts a chat message to the server (requires auth) and returns
+// the stored message (nil if the server is too old to send it back).
+func (c *APIClient) SendChat(message string) (*domain.ChatMessage, error) {
 	reqBody, _ := json.Marshal(map[string]string{"message": message})
 	resp, err := c.doAuthorizedRequest("POST", "/chat/send", bytes.NewBuffer(reqBody))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		return serverError(resp, body)
+		return nil, serverError(resp, body)
 	}
-	return nil
+	var out struct {
+		Message *domain.ChatMessage `json:"message"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil || out.Message == nil || out.Message.ID == uuid.Nil {
+		return nil, nil
+	}
+	return out.Message, nil
 }
 
 // FetchChat retrieves chat messages newer than `since`.
