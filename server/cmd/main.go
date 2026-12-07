@@ -110,6 +110,9 @@ func main() {
 	if err := economy.LoadShopConfig("configs/shop.json"); err != nil {
 		panic(err)
 	}
+	if err := economy.LoadBattlePassConfig("configs/battle_pass.json"); err != nil {
+		panic(err)
+	}
 	if err := economy.LoadDailyQuestConfig("configs/daily_quests.json"); err != nil {
 		panic(err)
 	}
@@ -335,6 +338,8 @@ func main() {
 		protected.GET("/daily-rewards", api.GetDailyRewards)
 		protected.POST("/daily-rewards/claim", api.ClaimDailyReward)
 		protected.POST("/daily-rewards/month", api.ClaimMonthlyReward)
+		protected.GET("/battle-pass", api.GetBattlePass)
+		protected.POST("/battle-pass/claim", api.ClaimBattlePass)
 
 		// Tutoriel d'introduction
 		protected.GET("/tutorial", api.GetTutorial)

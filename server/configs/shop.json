@@ -29,7 +29,7 @@
             "tab": "pass",
             "name": "Passe de combat — Saison 1",
             "icon": "sword",
-            "description": "Active le passe premium pendant 30 jours et donne tout de suite un gros lot de départ. Les paliers à gagner en jouant arrivent bientôt.",
+            "description": "Active le passe premium pendant 30 jours : la piste premium des 40 paliers s'ouvre (paliers déjà franchis compris) et un gros lot de départ arrive tout de suite.",
             "pass_days": 30,
             "grants": [
                 {
@@ -58,10 +58,10 @@
                 }
             ],
             "preview": [
-                "Palier 5 : 2 tickets / premium + 1 ticket légendaire garanti",
-                "Palier 10 : accél. 3 h / premium + 25 000 or",
-                "Palier 20 : 5 tickets / premium + 1 ticket UL garanti",
-                "Palier 30 : coffre de saison / premium + 1 ticket UL garanti"
+                "Palier 5 : ticket légendaire garanti",
+                "Palier 20 : ticket ultra-légendaire garanti",
+                "Palier 30 : coffre d'équipement épique + 5 tickets",
+                "Palier 40 : ticket UL + coffre d'équipement légendaire"
             ],
             "sort": 0
         },

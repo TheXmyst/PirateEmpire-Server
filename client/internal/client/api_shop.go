@@ -134,3 +134,46 @@ func (c *APIClient) SummonGuaranteed(itemID string) (*SummonCaptainResponse, err
 	var out SummonCaptainResponse
 	return &out, c.postJSON("/tavern/summon-guaranteed", map[string]string{"item_id": itemID}, &out)
 }
+
+// PassTier : un palier du passe de combat.
+type PassTier struct {
+	Tier           int         `json:"tier"`
+	Free           []GrantLine `json:"free"`
+	Premium        []GrantLine `json:"premium"`
+	Reached        bool        `json:"reached"`
+	FreeClaimed    bool        `json:"free_claimed"`
+	PremiumClaimed bool        `json:"premium_claimed"`
+}
+
+// BattlePass : la saison en cours du passe de combat.
+type BattlePass struct {
+	Season       int         `json:"season"`
+	StartsOn     string      `json:"starts_on"`
+	EndsOn       string      `json:"ends_on"`
+	EndsAt       time.Time   `json:"ends_at"`
+	XP           int         `json:"xp"`
+	Tier         int         `json:"tier"`
+	TierXP       int         `json:"tier_xp"`
+	Premium      bool        `json:"premium"`
+	PremiumUntil *time.Time  `json:"premium_until,omitempty"`
+	Tiers        []PassTier  `json:"tiers"`
+	BonusEvery   int         `json:"bonus_every,omitempty"`
+	Bonus        []GrantLine `json:"bonus,omitempty"`
+	BonusEarned  int         `json:"bonus_earned"`
+	BonusClaimed int         `json:"bonus_claimed"`
+	Claimable    int         `json:"claimable"`
+	Granted      []GrantLine `json:"granted,omitempty"`
+	Message      string      `json:"message,omitempty"`
+}
+
+// GetBattlePass : la saison du passe.
+func (c *APIClient) GetBattlePass() (*BattlePass, error) {
+	var out BattlePass
+	return &out, c.getJSON("/battle-pass", &out)
+}
+
+// ClaimBattlePass : prendre tous les paliers atteints.
+func (c *APIClient) ClaimBattlePass() (*BattlePass, error) {
+	var out BattlePass
+	return &out, c.postJSON("/battle-pass/claim", map[string]string{}, &out)
+}
