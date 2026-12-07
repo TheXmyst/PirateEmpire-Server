@@ -754,11 +754,10 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 			}
 			key := "fleet:" + f.ID.String()
 			head := g.seaHeading(key, dx, dy, moving)
-			var types []string
+			// Tous les navires de la flotte (jusqu'à 5 avec Amirauté et
+			// Grande Armada) : le 4e et le 5e partent bien, il faut les voir.
+			types := make([]string, 0, len(f.Ships))
 			for _, sh := range f.Ships {
-				if len(types) == 3 {
-					break
-				}
 				types = append(types, sh.Type)
 			}
 			g.seaFleet(screen, &items, key, types, lead.RealX, lead.RealY, head, moving, false, t)
