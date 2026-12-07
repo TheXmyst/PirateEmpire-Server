@@ -47,6 +47,16 @@ en jouant viendront plus tard.
 - Routes : `GET /daily-rewards`, `POST /daily-rewards/claim`.
 - Colonnes joueur : `daily_reward_day` (cases prises cette semaine),
   `daily_reward_last_day` (dernier jour réclamé, AAAA-MM-JJ).
+- **Contenu selon l'Hôtel de Ville** (07/12/2026) : chaque case a un champ
+  `loot` qui pointe vers la table `login_day_N` de `server/configs/items.json`.
+  Ces tables ont des tranches d'HdV (5, 10, 15, 20, 30) : caisses, accélérateurs,
+  rhum et perles grandissent avec l'île. L'aperçu des cases montre ce que le
+  joueur recevrait à son HdV actuel. `grants` reste possible en plus (fixe).
+- **Carnet de bord du mois** (`monthly`) : chaque case prise compte un jour dans
+  le mois (heure de Paris, compteur `calendar_days` de `player_period_counters`,
+  période `m:AAAA-MM`). Paliers 7 / 14 / 21 / 28 jours, à réclamer une fois par
+  mois (`POST /daily-rewards/month {"days":7}`, prise unique via
+  `player_period_claims`, `month:7`). Repart à zéro le 1er du mois.
 
 Le ticket quotidien automatique d'avant (1 ticket à la connexion) existe
 toujours, en plus.

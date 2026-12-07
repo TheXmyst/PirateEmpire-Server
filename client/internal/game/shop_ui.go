@@ -109,9 +109,21 @@ func (g *Game) fetchShop() {
 	}()
 }
 
-// shopBadge : la récompense du jour attend.
+// shopBadge : la récompense du jour ou un palier du carnet attend.
 func (g *Game) shopBadge() bool {
-	return g.shop.daily != nil && g.shop.daily.CanClaim
+	d := g.shop.daily
+	if d == nil {
+		return false
+	}
+	if d.CanClaim {
+		return true
+	}
+	for _, m := range d.Monthly {
+		if m.Ready && !m.Claimed {
+			return true
+		}
+	}
+	return false
 }
 
 func (g *Game) openShopUI(tab string) {
@@ -292,12 +304,17 @@ type shopLayout struct {
 	// onglet Récompenses
 	cells []hudRect
 	claim hudRect
+	month hudRect   // carnet de bord du mois
+	pills []hudRect // ses paliers
 	// autres onglets
 	cards    []shopCard
 	contentH float64
 }
 
 const shopCardGap = 12.0
+
+// dailyCellH : hauteur d'une case du calendrier.
+const dailyCellH = 176.0
 
 func (g *Game) shopLayout() shopLayout {
 	s := &g.shop
@@ -324,9 +341,19 @@ func (g *Game) shopLayout() shopLayout {
 		cw := (L.area.w - 32 - float64(n-1)*gap) / float64(n)
 		cy := L.area.y + 54
 		for i := 0; i < n; i++ {
-			L.cells = append(L.cells, hudRect{L.area.x + 16 + float64(i)*(cw+gap), cy, cw, 200})
+			L.cells = append(L.cells, hudRect{L.area.x + 16 + float64(i)*(cw+gap), cy, cw, dailyCellH})
 		}
-		L.claim = hudRect{L.area.x + L.area.w/2 - 140, cy + 200 + 24, 280, 50}
+		L.claim = hudRect{L.area.x + L.area.w/2 - 140, cy + dailyCellH + 14, 280, 44}
+		L.month = hudRect{L.area.x + 16, L.claim.y + L.claim.h + 36, L.area.w - 32, 84}
+		m := 4
+		if s.daily != nil && len(s.daily.Monthly) > 0 {
+			m = len(s.daily.Monthly)
+		}
+		pg := 10.0
+		pw := (L.month.w - 24 - float64(m-1)*pg) / float64(m)
+		for i := 0; i < m; i++ {
+			L.pills = append(L.pills, hudRect{L.month.x + 12 + float64(i)*(pw+pg), L.month.y + 44, pw, 32})
+		}
 		return L
 	}
 
@@ -486,7 +513,8 @@ func (g *Game) drawShopDaily(screen *ebiten.Image, L shopLayout) {
 	} else {
 		drawText(screen, "Semaine parfaite, bravo ! Le calendrier repart lundi.", bodyFace(12.5, true), a.x+a.w/2, vy, themeGreen, alignCenter)
 	}
-	vy += 30
+	g.drawMonthlyLog(screen, L)
+	vy = L.month.y + L.month.h + 12
 
 	// Bonus VIP.
 	bonus := grantLinesText(d.VipBonus)
@@ -523,18 +551,18 @@ func (g *Game) drawDailyCell(screen *ebiten.Image, r hudRect, day client.DailyRe
 	fillRoundRect(screen, r.x, r.y, r.w, r.h, 10, fill)
 	strokeRoundRect(screen, r.x, r.y, r.w, r.h, 10, 2, border)
 
-	drawText(screen, fmt.Sprintf("Jour %d", day.Day), titleFace(17), r.x+r.w/2, r.y+10, themeText, alignCenter)
+	drawText(screen, fmt.Sprintf("Jour %d", day.Day), titleFace(17), r.x+r.w/2, r.y+8, themeText, alignCenter)
 	// Icône de la récompense principale.
 	icon, iconClr := "chest", color.Color(themeGold)
 	if len(day.Grants) > 0 {
 		icon, iconClr = grantIcon(day.Grants[0])
 	}
-	drawIcon(screen, icon, r.x+r.w/2, r.y+64, 40, iconClr)
+	drawIcon(screen, icon, r.x+r.w/2, r.y+54, 34, iconClr)
 	f := bodyFace(11, false)
-	ty := r.y + 96
+	ty := r.y + 80
 	for _, gl := range day.Grants {
 		for _, line := range wrapText(shortGrant(gl), f, r.w-12) {
-			if ty > r.y+r.h-44 {
+			if ty > r.y+r.h-36 {
 				break
 			}
 			drawText(screen, line, f, r.x+r.w/2, ty, themeText, alignCenter)
@@ -552,8 +580,86 @@ func (g *Game) drawDailyCell(screen *ebiten.Image, r hudRect, day client.DailyRe
 		state = "Demain"
 	}
 	if state != "" {
-		drawText(screen, state, bodyFace(12.5, true), r.x+r.w/2, r.y+r.h-26, clr, alignCenter)
+		drawText(screen, state, bodyFace(12.5, true), r.x+r.w/2, r.y+r.h-22, clr, alignCenter)
 	}
+}
+
+var frMonths = []string{"janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"}
+
+// monthLabel : « décembre » pour « 2026-12 ».
+func monthLabel(ym string) string {
+	var y, m int
+	if _, err := fmt.Sscanf(ym, "%d-%d", &y, &m); err != nil || m < 1 || m > 12 {
+		return "ce mois"
+	}
+	return frMonths[m-1]
+}
+
+// drawMonthlyLog : le carnet de bord du mois (jours de calendrier pris dans
+// le mois et paliers à réclamer).
+func (g *Game) drawMonthlyLog(screen *ebiten.Image, L shopLayout) {
+	d := g.shop.daily
+	if d == nil || len(d.Monthly) == 0 {
+		return
+	}
+	r := L.month
+	fillRoundRect(screen, r.x, r.y, r.w, r.h, 10, color.NRGBA{40, 26, 14, 210})
+	strokeRoundRect(screen, r.x, r.y, r.w, r.h, 10, 1.5, themeGoldDim)
+	drawIcon(screen, "scroll", r.x+22, r.y+16, 20, themeGold)
+	drawText(screen, fmt.Sprintf("Carnet de bord de %s : %d jour(s) de connexion", monthLabel(d.Month), d.MonthDays), titleFace(15), r.x+38, r.y+7, themeGold, alignLeft)
+	drawText(screen, fmt.Sprintf("Encore %d jour(s) dans le mois", d.DaysLeftInMonth), bodyFace(12, false), r.x+r.w-14, r.y+9, themeMuted, alignRight)
+	last := d.Monthly[len(d.Monthly)-1].Days
+	p := 0.0
+	if last > 0 {
+		p = math.Min(1, float64(d.MonthDays)/float64(last))
+	}
+	drawProgressBar(screen, r.x+12, r.y+31, r.w-24, 7, p, themeGold)
+	for i, m := range d.Monthly {
+		if i >= len(L.pills) {
+			break
+		}
+		pr := L.pills[i]
+		fill, border, clr := color.Color(color.NRGBA{60, 38, 20, 220}), color.Color(themeGoldDim), color.Color(themeMuted)
+		label := fmt.Sprintf("%d j : ", m.Days)
+		parts := make([]string, 0, len(m.Grants))
+		for _, gl := range m.Grants {
+			parts = append(parts, shortGrant(gl))
+		}
+		label += strings.Join(parts, " + ")
+		switch {
+		case m.Claimed:
+			fill, clr, label = color.NRGBA{30, 70, 35, 220}, themeGreen, fmt.Sprintf("%d j : pris ✓", m.Days)
+		case m.Ready:
+			a := 0.55 + 0.45*math.Sin(float64(time.Now().UnixMilli())/250)
+			fillRoundRect(screen, pr.x-3, pr.y-3, pr.w+6, pr.h+6, 10, withAlpha(themeGold, 0.25*a+0.1))
+			border, clr = themeGold, themeGold
+		}
+		fillRoundRect(screen, pr.x, pr.y, pr.w, pr.h, 8, fill)
+		strokeRoundRect(screen, pr.x, pr.y, pr.w, pr.h, 8, 1.5, border)
+		f := bodyFace(11.5, m.Ready && !m.Claimed)
+		drawText(screen, ellipsize(label, f, pr.w-10), f, pr.x+pr.w/2, pr.y+9, clr, alignCenter)
+	}
+}
+
+func (g *Game) claimMonthlyReward(days int) {
+	s := &g.shop
+	if s.busy {
+		return
+	}
+	s.busy = true
+	go func() {
+		defer func() { s.busy = false }()
+		res, err := g.api.ClaimMonthlyReward(days)
+		if err != nil {
+			g.shopNotice("Carnet de bord", friendlyError(err))
+			g.fetchDailyRewards()
+			return
+		}
+		s.daily = &res.Daily
+		s.dailyAt = time.Now()
+		g.showToast("Reçu : " + grantLinesText(res.Granted))
+		g.afterShopDelivery()
+	}()
 }
 
 // grantIcon : icône et couleur d'une ligne de récompense.
@@ -578,6 +684,10 @@ func shortGrant(l client.GrantLine) string {
 	label := l.Label
 	label = strings.Replace(label, "Accélérateur", "Accél.", 1)
 	label = strings.Replace(label, "construction", "constr.", 1)
+	label = strings.Replace(label, "Coffre d'équipement", "Coffre équip.", 1)
+	label = strings.Replace(label, " garanti", "", 1)
+	label = strings.Replace(label, "Tickets de recrutement", "tickets", 1)
+	label = strings.Replace(label, "Ticket de recrutement", "1 ticket", 1)
 	if l.Qty == 1 {
 		return label
 	}
@@ -861,6 +971,13 @@ func (g *Game) UpdateShopUI() bool {
 	if s.tab == "daily" {
 		if s.daily != nil && s.daily.CanClaim && L.claim.has(mx, my) {
 			g.claimDailyReward()
+		}
+		if s.daily != nil {
+			for i, m := range s.daily.Monthly {
+				if i < len(L.pills) && L.pills[i].has(mx, my) && m.Ready && !m.Claimed {
+					g.claimMonthlyReward(m.Days)
+				}
+			}
 		}
 		return true
 	}

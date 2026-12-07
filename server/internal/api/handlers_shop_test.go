@@ -19,7 +19,7 @@ func setupShopDB(t *testing.T) (*domain.Player, *domain.Island) {
 	if err := economy.LoadDailyRewardsConfig("../../configs/daily_rewards.json"); err != nil {
 		t.Fatal(err)
 	}
-	if err := repository.DB.AutoMigrate(&domain.ShopGift{}, &domain.Mail{}, &domain.CaptainShardWallet{}); err != nil {
+	if err := repository.DB.AutoMigrate(&domain.ShopGift{}, &domain.Mail{}, &domain.CaptainShardWallet{}, &domain.PlayerPeriodCounter{}, &domain.PlayerPeriodClaim{}); err != nil {
 		t.Fatal(err)
 	}
 	return p, island
@@ -311,9 +311,19 @@ func TestShopAndDailyConfigsValid(t *testing.T) {
 	if len(economy.DailyRewardDays()) != 7 {
 		t.Errorf("le calendrier doit avoir 7 cases")
 	}
-	day7 := economy.DailyRewardDays()[6]
-	if len(day7.Grants) != 1 || day7.Grants[0].Item != "ticket_legendary" {
-		t.Errorf("jour 7 : %+v", day7.Grants)
+	hasLegendary := false
+	for _, g := range economy.DailyRewardGrants(7, 1, nil) {
+		hasLegendary = hasLegendary || g.Item == "ticket_legendary"
+	}
+	if !hasLegendary {
+		t.Errorf("jour 7 : %+v", economy.DailyRewardGrants(7, 1, nil))
+	}
+	// Le contenu grandit avec l'Hôtel de Ville.
+	if gs := economy.DailyRewardGrants(1, 30, nil); len(gs) == 0 || gs[0].Item != "crate_wood_25k" || gs[0].Qty != 2 {
+		t.Errorf("jour 1 à HdV 30 : %+v", gs)
+	}
+	if len(economy.MonthlyMilestones()) != 4 {
+		t.Errorf("carnet du mois : 4 paliers attendus")
 	}
 	bad := `{"tabs":[{"id":"a","name":"A"}],"packs":[{"id":"x","tab":"a","name":"X","grants":[{"res":"wood","qty":5}]}]}`
 	if err := economy.LoadShopConfigData([]byte(bad)); err == nil {
@@ -362,5 +372,66 @@ func TestProductionBoostItem(t *testing.T) {
 	}
 	if itemQty(t, p, "boost_prod_24h") != 1 || itemQty(t, p, "boost_prod_48h") != 0 {
 		t.Errorf("objets mal retirés")
+	}
+}
+
+func TestDailyRewardFollowsTownHall(t *testing.T) {
+	p, island := setupShopDB(t)
+	repository.DB.Model(&domain.Building{}).Where("island_id = ? AND type = ?", island.ID, "Hôtel de Ville").Update("level", 12)
+	var th domain.Building
+	if repository.DB.Where("island_id = ? AND type = ?", island.ID, "Hôtel de Ville").First(&th).Error != nil {
+		repository.DB.Create(&domain.Building{ID: uuid.New(), IslandID: island.ID, Type: "Hôtel de Ville", Level: 12})
+	}
+	atParis(t, "2026-12-07")
+	_, out := questCall(t, GetDailyRewards, p, "")
+	day1 := out["days"].([]interface{})[0].(map[string]interface{})["grants"].([]interface{})[0].(map[string]interface{})
+	if day1["item"] != "crate_wood_5k" || day1["qty"].(float64) != 2 {
+		t.Errorf("aperçu jour 1 à HdV 12 : %v", day1)
+	}
+	if code, out := questCall(t, ClaimDailyReward, p, `{}`); code != 200 {
+		t.Fatalf("%d %v", code, out)
+	}
+	if itemQty(t, p, "crate_wood_5k") != 2 {
+		t.Errorf("jour 1 à HdV 12 : 2 caisses de 5k attendues")
+	}
+}
+
+func TestMonthlyLogbook(t *testing.T) {
+	p, island := setupShopDB(t)
+	// 7 connexions du 1er au 7 décembre (deux semaines du calendrier).
+	for d := 1; d <= 7; d++ {
+		atParis(t, time.Date(2026, 12, d, 0, 0, 0, 0, time.UTC).Format("2006-01-02"))
+		if d == 6 {
+			if code, _ := questCall(t, ClaimMonthlyReward, p, `{"days":7}`); code != 400 {
+				t.Errorf("palier 7 pris avec 5 jours : %d", code)
+			}
+		}
+		if code, out := questCall(t, ClaimDailyReward, p, `{}`); code != 200 {
+			t.Fatalf("%d/12 : %d %v", d, code, out)
+		}
+	}
+	_, out := questCall(t, GetDailyRewards, p, "")
+	if out["month_days"].(float64) != 7 || out["month"] != "2026-12" {
+		t.Fatalf("carnet : %v %v", out["month"], out["month_days"])
+	}
+	before := ticketsOf(t, island.ID)
+	code, out := questCall(t, ClaimMonthlyReward, p, `{"days":7}`)
+	if code != 200 {
+		t.Fatalf("palier 7 : %d %v", code, out)
+	}
+	if ticketsOf(t, island.ID)-before != 3 {
+		t.Errorf("palier 7 : 3 tickets attendus")
+	}
+	if code, _ := questCall(t, ClaimMonthlyReward, p, `{"days":7}`); code != 400 {
+		t.Errorf("palier 7 pris deux fois")
+	}
+	if code, _ := questCall(t, ClaimMonthlyReward, p, `{"days":14}`); code != 400 {
+		t.Errorf("palier 14 pris avec 7 jours")
+	}
+	// Janvier : le carnet repart de zéro.
+	atParis(t, "2027-01-01")
+	_, out = questCall(t, GetDailyRewards, p, "")
+	if out["month_days"].(float64) != 0 {
+		t.Errorf("janvier : %v jours", out["month_days"])
 	}
 }
