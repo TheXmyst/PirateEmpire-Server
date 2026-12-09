@@ -585,7 +585,9 @@ func (g *Game) drawDailyCell(screen *ebiten.Image, r hudRect, day client.DailyRe
 	if len(day.Grants) > 0 {
 		icon, iconClr = grantIcon(day.Grants[0])
 	}
-	drawIcon(screen, icon, r.x+r.w/2, r.y+54, 34, iconClr)
+	if len(day.Grants) == 0 || !drawItemTileCentered(screen, grantIconKey(day.Grants[0]), day.Grants[0].Rarity, r.x+r.w/2, r.y+52, 42) {
+		drawIcon(screen, icon, r.x+r.w/2, r.y+54, 34, iconClr)
+	}
 	f := bodyFace(11, false)
 	ty := r.y + 80
 	for _, gl := range day.Grants {
@@ -705,6 +707,15 @@ func grantIcon(l client.GrantLine) (string, color.Color) {
 		return "shield", themeText
 	}
 	return "chest", themeGold
+}
+
+// grantIconKey : l'objet dont on montre l'icône peinte (les tickets de
+// recrutement ne sont pas un objet du Sac mais ont leur icône).
+func grantIconKey(l client.GrantLine) string {
+	if l.Item == "" && l.Category == "tickets" {
+		return "tickets"
+	}
+	return l.Item
 }
 
 // shortGrant : « 2 x Accél. 15 min » pour une case du calendrier.

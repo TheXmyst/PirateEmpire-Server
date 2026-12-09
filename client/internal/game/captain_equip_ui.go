@@ -49,6 +49,7 @@ type equipPickRow struct {
 	r, btn  hudRect
 	unequip bool   // la pièce portée (bouton Retirer)
 	itemID  string // pièce du Sac (bouton Équiper)
+	iconID  string // pièce affichée (portée ou du Sac), pour son icône
 	name    string
 	rarity  string
 	lines   []string
@@ -120,12 +121,12 @@ func (g *Game) equipLayout(x, y, w, h float64) equipLayout {
 		cy += equipPickRowH
 	}
 	if cur := equippedIn(c, slot); cur != nil {
-		add(equipPickRow{unequip: true, name: cur.Name, rarity: cur.Rarity, lines: cur.Lines})
+		add(equipPickRow{unequip: true, iconID: cur.ID, name: cur.Name, rarity: cur.Rarity, lines: cur.Lines})
 	}
 	if g.inv.data != nil {
 		for _, it := range g.inv.data.Items {
 			if it.Category == "equipment" && it.Slot == slot && it.Qty > 0 {
-				add(equipPickRow{itemID: it.ID, name: it.Name, rarity: it.Rarity, lines: it.Lines, qty: it.Qty})
+				add(equipPickRow{itemID: it.ID, iconID: it.ID, name: it.Name, rarity: it.Rarity, lines: it.Lines, qty: it.Qty})
 			}
 		}
 	}
@@ -175,9 +176,13 @@ func (g *Game) drawCaptainEquipContent(screen *ebiten.Image, x, y, w, h float64)
 		clr := color.Color(themeMuted)
 		if cur != nil {
 			clr = rarityColor(cur.Rarity)
-			vector.StrokeRect(screen, float32(r.x+2), float32(r.y+2), float32(r.w-4), float32(r.h-4), 2.5, clr, false)
 		}
-		drawIcon(screen, "eq_"+slot, r.x+r.w/2, r.y+r.h/2, r.w*0.55, clr)
+		if cur == nil || !drawItemTile(screen, cur.ID, cur.Rarity, r.x+3, r.y+3, r.w-6) {
+			if cur != nil {
+				vector.StrokeRect(screen, float32(r.x+2), float32(r.y+2), float32(r.w-4), float32(r.h-4), 2.5, clr, false)
+			}
+			drawIcon(screen, "eq_"+slot, r.x+r.w/2, r.y+r.h/2, r.w*0.55, clr)
+		}
 		label := equipSlotName[slot]
 		if cur == nil {
 			label += " (vide)"
@@ -324,7 +329,9 @@ func (g *Game) drawEquipPicker(screen *ebiten.Image, L equipLayout, c *client.Ca
 		}
 		drawCard(view, r.x, r.y, r.w, r.h, row.unequip)
 		clr := rarityColor(row.rarity)
-		drawIcon(view, "eq_"+slot, r.x+24, r.y+r.h/2, 28, clr)
+		if !drawItemTileCentered(view, row.iconID, row.rarity, r.x+24, r.y+r.h/2, 36) {
+			drawIcon(view, "eq_"+slot, r.x+24, r.y+r.h/2, 28, clr)
+		}
 		tx := r.x + 46
 		tw := row.btn.x - tx - 8
 		name := row.name

@@ -234,7 +234,9 @@ func (g *Game) drawPassCell(screen *ebiten.Image, r hudRect, grants []client.Gra
 	if len(grants) > 0 {
 		icon, iconClr = grantIcon(grants[0])
 	}
-	drawIcon(screen, icon, r.x+r.w/2, r.y+20, 24, iconClr)
+	if len(grants) == 0 || !drawItemTileCentered(screen, grantIconKey(grants[0]), grants[0].Rarity, r.x+r.w/2, r.y+19, 30) {
+		drawIcon(screen, icon, r.x+r.w/2, r.y+20, 24, iconClr)
+	}
 	f := bodyFace(10.5, false)
 	ty := r.y + 38
 	for _, gl := range grants {
