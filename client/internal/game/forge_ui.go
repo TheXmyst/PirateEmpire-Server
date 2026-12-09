@@ -265,7 +265,9 @@ func (g *Game) DrawForgeUI(screen *ebiten.Image) {
 			}
 			drawCard(view, r.x, r.y, r.w, r.h, sel != nil && sel.ID == row.it.ID)
 			clr := rarityColor(row.it.Rarity)
-			drawIcon(view, "eq_"+row.it.Slot, r.x+24, r.y+r.h/2, 28, clr)
+			if !drawItemTileCentered(view, row.it.ID, row.it.Rarity, r.x+24, r.y+r.h/2, 36) {
+				drawIcon(view, "eq_"+row.it.Slot, r.x+24, r.y+r.h/2, 28, clr)
+			}
 			tx := r.x + 46
 			qty := fmt.Sprintf("x%d", row.it.Qty)
 			qclr := color.Color(themeMuted)
@@ -303,8 +305,10 @@ func (g *Game) drawForgePanel(screen *ebiten.Image, L forgeLayout) {
 			continue
 		}
 		clr := rarityColor(it.Rarity)
-		strokeRoundRect(screen, r.x, r.y, r.w, r.h, 12, 2, clr)
-		drawIcon(screen, "eq_"+it.Slot, r.x+r.w/2, r.y+r.h/2, r.w*0.55, clr)
+		if !drawItemTile(screen, it.ID, it.Rarity, r.x+4, r.y+4, r.w-8) {
+			strokeRoundRect(screen, r.x, r.y, r.w, r.h, 12, 2, clr)
+			drawIcon(screen, "eq_"+it.Slot, r.x+r.w/2, r.y+r.h/2, r.w*0.55, clr)
+		}
 		drawText(screen, ellipsize(it.Name, lf, r.w+30), lf, r.x+r.w/2, r.y+r.h+6, clr, alignCenter)
 	}
 	g.drawForgeResultBox(screen, b[2], it)
@@ -365,8 +369,10 @@ func (g *Game) drawForgeResultBox(screen *ebiten.Image, r hudRect, it *client.In
 			strokeRoundRect(screen, r.x-grow, r.y-grow, r.w+2*grow, r.h+2*grow, 12+grow, 3, c)
 			fillRoundRect(screen, r.x, r.y, r.w, r.h, 12, color.RGBA{255, 230, 150, a / 3})
 		}
-		strokeRoundRect(screen, r.x, r.y, r.w, r.h, 12, 2, clr)
-		drawIcon(screen, "eq_"+res.Slot, r.x+r.w/2, r.y+r.h/2, r.w*0.55, clr)
+		if !drawItemTile(screen, res.ID, res.Rarity, r.x+4, r.y+4, r.w-8) {
+			strokeRoundRect(screen, r.x, r.y, r.w, r.h, 12, 2, clr)
+			drawIcon(screen, "eq_"+res.Slot, r.x+r.w/2, r.y+r.h/2, r.w*0.55, clr)
+		}
 		drawText(screen, ellipsize(res.Name, lf, r.w+40), lf, r.x+r.w/2, r.y+r.h+6, clr, alignCenter)
 		return
 	}

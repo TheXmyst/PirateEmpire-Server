@@ -492,7 +492,9 @@ func (g *Game) drawInvRow(screen *ebiten.Image, row invRow, busy bool) {
 	icon := map[string]*ebiten.Image{
 		"wood": g.iconWood, "stone": g.iconStone, "gold": g.iconGold, "rum": g.iconRum,
 	}[it.Resource]
-	if icon != nil {
+	if drawItemTileCentered(screen, it.ID, it.Rarity, r.x+33, r.y+37, 50) {
+		// icône peinte sur le fond de sa rareté
+	} else if icon != nil {
 		drawImgScaled(screen, icon, r.x+14, r.y+20, 34, 34)
 	} else if it.Resource == "coral_pearl" {
 		drawIcon(screen, "pearl", r.x+31, r.y+37, 32, pearlColor)
