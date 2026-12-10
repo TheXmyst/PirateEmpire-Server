@@ -255,11 +255,15 @@ func (g *Game) drawGame(screen *ebiten.Image) {
 	g.DrawError(screen)
 }
 
-// Layout : l'interface est dessinée pour un écran d'au moins 1280x720.
-// Sur un écran plus petit (téléphone), on dessine le jeu « en grand » puis on
-// le réduit pour qu'il tienne entièrement à l'écran.
+// Layout : l'interface est agrandie ou réduite selon l'écran (voir
+// scaledLayout) ; la caméra est compensée pour que la carte ne soit pas zoomée.
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
+	oldBase := worldZoomBase
 	w, h := scaledLayout(outsideWidth, outsideHeight)
+	if worldZoomBase != oldBase && oldBase > 0 && g.camZoom > 0 {
+		// Taille de l'interface changée : même vue de la carte qu'avant.
+		g.camZoom *= worldZoomBase / oldBase
+	}
 	g.screenWidth = w
 	g.screenHeight = h
 	return w, h

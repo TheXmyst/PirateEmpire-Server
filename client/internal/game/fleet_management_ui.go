@@ -101,7 +101,7 @@ type fleetLayout struct {
 func (g *Game) fleetLayout() fleetLayout {
 	var l fleetLayout
 	w, h := float64(g.screenWidth), float64(g.screenHeight)
-	l.winW, l.winH = 900, 700
+	l.winW, l.winH = 900, math.Min(700, h-20)
 	l.winX, l.winY = w/2-l.winW/2, h/2-l.winH/2
 	l.contentY = l.winY + 60
 	l.contentX = l.winX + 20

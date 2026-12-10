@@ -107,9 +107,19 @@ func resetFaceCache() {
 	choiceFaces = map[string]text.Face{}
 }
 
+// minReadable : les petits textes (moins de 14 px) sont remontés d'une
+// partie de ce qui leur manque : 10 -> 12, 12 -> 13, 13 -> 13,5. Les
+// fenêtres gardent leur place prévue (textTop recentre les lignes).
+func minReadable(size float64) float64 {
+	if size < 14 {
+		return size + (14-size)*0.5
+	}
+	return size
+}
+
 func makeFace(k faceKey) text.Face {
 	loadFonts()
-	size := k.size * settings.TextScale
+	size := minReadable(k.size) * settings.TextScale
 	if k.title {
 		// Les titres sont déjà grands : ils grossissent deux fois moins que
 		// le texte, sinon ils débordent sur les lignes en dessous.

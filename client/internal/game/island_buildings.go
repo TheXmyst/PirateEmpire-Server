@@ -209,7 +209,7 @@ func (g *Game) drawIslandBuildings(screen *ebiten.Image) {
 // avec son nom et son niveau (taille fixe à l'écran, masqué si on dézoome
 // beaucoup pour ne pas encombrer).
 func (g *Game) drawBuildingNamePlates(screen *ebiten.Image, list []domain.Building) {
-	if g.camZoom < 0.45 {
+	if g.camZoom < 0.45*worldZoomBase {
 		return
 	}
 	sw, sh := float64(g.screenWidth), float64(g.screenHeight)

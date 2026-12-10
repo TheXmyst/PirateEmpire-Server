@@ -87,10 +87,20 @@ func (ui *TechUI) Load() error {
 	return nil
 }
 
+// fit : fenêtre centrée, réduite si l'écran est plus petit qu'elle.
+func (ui *TechUI) fit(g *Game) {
+	sw, sh := float64(g.screenWidth), float64(g.screenHeight)
+	ui.W = math.Min(1000, sw-20)
+	ui.H = math.Min(600, sh-20)
+	ui.X = math.Round(sw/2 - ui.W/2)
+	ui.Y = math.Round(sh/2 - ui.H/2)
+}
+
 func (ui *TechUI) Update(g *Game) {
 	if !ui.Visible {
 		return
 	}
+	ui.fit(g)
 
 	mx, my := cursorPosition()
 	cmx, cmy := float64(mx), float64(my)
@@ -237,6 +247,7 @@ func (ui *TechUI) Draw(screen *ebiten.Image, g *Game) {
 	if !ui.Visible {
 		return
 	}
+	ui.fit(g)
 
 	// Defensive guard: check if player/islands/buildings are ready
 	if g.player == nil {

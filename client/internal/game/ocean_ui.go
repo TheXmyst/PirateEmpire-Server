@@ -105,7 +105,7 @@ func (g *Game) setOceanView(on bool) {
 
 // centerOceanView : caméra sur la porte de sa mer (océan) ou sur son île.
 func (g *Game) centerOceanView() {
-	g.camZoom = 1
+	g.camZoom = worldZoomBase
 	if g.ui.OceanView {
 		if g.ui.Ocean != nil {
 			g.camX, g.camY = g.ui.Ocean.MyGate.X, g.ui.Ocean.MyGate.Y

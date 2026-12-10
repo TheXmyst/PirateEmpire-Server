@@ -37,6 +37,18 @@ var textScaleChoices = []struct {
 	{"Très grand", 1.3},
 }
 
+// Tailles de l'interface proposées (multiplie la taille automatique, choisie
+// selon l'écran : voir autoUIScale).
+var uiScaleChoices = []struct {
+	label string
+	scale float64
+}{
+	{"90 %", 0.9},
+	{"Auto", 1.0},
+	{"120 %", 1.2},
+	{"140 %", 1.4},
+}
+
 // Qualité graphique de la mer.
 const (
 	qualityAuto = "auto" // Haute, puis allégée toute seule si le jeu rame
@@ -64,6 +76,7 @@ type gameSettings struct {
 	Brightness   float64 `json:"brightness"`    // 0.5 à 1.5 (1 = normal)
 	Music        float64 `json:"music"`         // 0 à 1
 	Muted        bool    `json:"muted"`         // son coupé
+	UIScale      float64 `json:"ui_scale"`      // voir uiScaleChoices
 	TextScale    float64 `json:"text_scale"`    // voir textScaleChoices
 	Font         string  `json:"font"`          // voir fontChoices
 	PirateTitles bool    `json:"pirate_titles"` // titres en police pirate
@@ -75,6 +88,7 @@ func defaultSettings() gameSettings {
 	return gameSettings{
 		Brightness:   1,
 		Music:        1,
+		UIScale:      1,
 		TextScale:    1,
 		Font:         fontInter,
 		PirateTitles: true,
@@ -96,6 +110,15 @@ func (s *gameSettings) clamp() {
 		s.Music = d.Music
 	}
 	ok := false
+	for _, c := range uiScaleChoices {
+		if math.Abs(c.scale-s.UIScale) < 0.001 {
+			s.UIScale, ok = c.scale, true
+		}
+	}
+	if !ok {
+		s.UIScale = d.UIScale
+	}
+	ok = false
 	for _, c := range textScaleChoices {
 		if math.Abs(c.scale-s.TextScale) < 0.001 {
 			s.TextScale, ok = c.scale, true

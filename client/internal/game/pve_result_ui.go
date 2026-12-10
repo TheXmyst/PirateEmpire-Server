@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image/color"
+	"math"
 	"strings"
 
 	"github.com/TheXmyst/Sea-Dogs/client/internal/domain"
@@ -22,7 +23,7 @@ func (g *Game) DrawPveResultUI(screen *ebiten.Image) {
 
 	// Window dimensions
 	cx, cy := sw/2, sh/2
-	w, h := 800.0, 600.0
+	w, h := 800.0, math.Min(600, sh-16)
 	x, y := cx-w/2, cy-h/2
 	padding := 20.0
 
@@ -212,7 +213,7 @@ func (g *Game) UpdatePveResultUI() bool {
 
 	sw, sh := float64(g.screenWidth), float64(g.screenHeight)
 	cx, cy := sw/2, sh/2
-	w, h := 800.0, 600.0
+	w, h := 800.0, math.Min(600, sh-16)
 	x, y := cx-w/2, cy-h/2
 	padding := 20.0
 	headerH := 50.0
