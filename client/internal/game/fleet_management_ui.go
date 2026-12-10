@@ -885,17 +885,19 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 		}
 
 		// Left Info
-		uiPrint(screen, fmt.Sprintf("Île: %.0f   Flotte: %.0f   Libre: %.0f", islandStock, fleetStock, remainingCap), int(tfX), int(currentY)+5)
+		// Ligne d'infos seule, puis la saisie et ses raccourcis en dessous :
+		// plus rien ne se chevauche, même sur un écran étroit.
+		drawText(screen, fmt.Sprintf("Île : %s   ·   Flotte : %s   ·   Libre : %s", formatThousands(islandStock), formatThousands(fleetStock), formatThousands(remainingCap)),
+			bodyFace(14, false), tfX, currentY+4, themeText, alignLeft)
+		currentY += 34
 
-		// Right Controls
-		// Input Box
-		// Input Box
-		inputW := 80.0
-		inputX := tfX + tfW - inputW - 130 // Make space for buttons
+		const fieldH = 36.0
+		inputW := 120.0
+		inputX := tfX
 
 		// Input Interaction
 		cmx, cmy := cursorPosition()
-		inputHover := float64(cmx) >= inputX && float64(cmx) <= inputX+inputW && float64(cmy) >= currentY && float64(cmy) <= currentY+25
+		inputHover := float64(cmx) >= inputX && float64(cmx) <= inputX+inputW && float64(cmy) >= currentY && float64(cmy) <= currentY+fieldH
 
 		if isMouseJustPressed(ebiten.MouseButtonLeft) {
 			if inputHover {
@@ -915,7 +917,7 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 			}
 		}
 
-		registerTextField(textField{id: "fleet-transfer", x: inputX, y: currentY, w: inputW, h: 25,
+		registerTextField(textField{id: "fleet-transfer", x: inputX, y: currentY, w: inputW, h: fieldH,
 			value: &g.ui.TransferInputString, focused: g.ui.TransferInputActive, label: "Quantité", numeric: true,
 			onChange: func(v string) {
 				if val, err := strconv.ParseFloat(v, 64); err == nil {
@@ -958,13 +960,18 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 		}
 
 		// Draw logic
-		borderCol := color.RGBA{100, 100, 100, 255}
+		var borderCol color.Color = color.RGBA{100, 100, 100, 255}
 		if g.ui.TransferInputActive {
 			borderCol = color.RGBA{0, 200, 255, 255}
 		}
 
-		uiFillRect(screen, float32(inputX), float32(currentY), float32(inputW), 25, color.RGBA{10, 10, 10, 255}, vecAA)
-		uiStrokeRect(screen, float32(inputX), float32(currentY), float32(inputW), 25, 1, borderCol, vecAA)
+		if g.ui.TransferInputActive {
+			borderCol = themeGold
+		} else {
+			borderCol = themeGoldDim
+		}
+		fillRoundRect(screen, inputX, currentY, inputW, fieldH, 8, color.RGBA{14, 9, 5, 240})
+		strokeRoundRect(screen, inputX, currentY, inputW, fieldH, 8, 1.5, borderCol)
 
 		displayText := fmt.Sprintf("%.0f", g.ui.TransferAmount)
 		if g.ui.TransferInputActive {
@@ -975,24 +982,21 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 			}
 		}
 
-		uiPrint(screen, displayText, int(inputX)+5, int(currentY)+5)
+		drawText(screen, displayText, bodyFace(15, true), inputX+10, currentY+8, themeText, alignLeft)
 
 		// Quick Buttons (Pills)
 		btns := []struct {
 			label string
 			val   float64
 		}{
-			{"+100", 100}, {"+1k", 1000}, {"MAX", -1}, {"X", 0},
+			{"+100", 100}, {"+1 000", 1000}, {"MAX", -1}, {"0", 0},
 		}
-		bx := inputX + inputW + 5
+		bx := inputX + inputW + 10
 		for _, b := range btns {
-			bw := 30.0
-			if b.label == "MAX" {
-				bw = 35.0
-			}
+			bw := textWidth(b.label, bodyFace(14, true)) + 28
 
 			cmx, cmy = cursorPosition()
-			hover := float64(cmx) >= bx && float64(cmx) <= bx+bw && float64(cmy) >= currentY && float64(cmy) <= currentY+25
+			hover := float64(cmx) >= bx && float64(cmx) <= bx+bw && float64(cmy) >= currentY && float64(cmy) <= currentY+fieldH
 			col := color.RGBA{60, 60, 60, 255}
 			if hover {
 				col = color.RGBA{90, 90, 90, 255}
@@ -1011,7 +1015,7 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 						} else {
 							g.ui.TransferAmount = maxLoad
 						}
-					case "X":
+					case "0":
 						g.ui.TransferAmount = 0
 					default:
 						g.ui.TransferAmount += b.val
@@ -1021,22 +1025,15 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 				}
 			}
 
-			uiFillRect(screen, float32(bx), float32(currentY), float32(bw), 25, col, vecAA)
-			uiStrokeRect(screen, float32(bx), float32(currentY), float32(bw), 25, 1, color.RGBA{100, 100, 100, 255}, vecAA)
-
-			// Center Label
-			lX := int(bx) + 2
-			if len(b.label) > 3 {
-				lX = int(bx) + 1
-			}
-			uiPrint(screen, b.label, lX, int(currentY)+5)
-			bx += bw + 3
+			_ = col
+			drawButton(screen, bx, currentY, bw, fieldH, b.label, btnSecondary)
+			bx += bw + 8
 		}
-		currentY += 35
+		currentY += fieldH + 12
 
 		// Line C - Actions
-		actW := 140.0
-		actH := 30.0
+		actW := 170.0
+		actH := 38.0
 		// Center buttons
 		centerX := tfX + (tfW / 2)
 		loadX := centerX - actW - 10
@@ -1056,7 +1053,7 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 			loadKind = btnDisabled
 		}
 		_ = colLoad
-		drawButton(screen, loadX, currentY, actW, actH, "Charger →", loadKind)
+		drawButton(screen, loadX, currentY, actW, actH, "Charger", loadKind)
 
 		cmx, cmy = cursorPosition()
 		if canLoad && float64(cmx) >= loadX && float64(cmx) <= loadX+actW && float64(cmy) >= currentY && float64(cmy) <= currentY+actH {
@@ -1103,7 +1100,7 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 			unloadKind = btnDisabled
 		}
 		_ = colUnload
-		drawButton(screen, unloadX, currentY, actW, actH, "← Décharger", unloadKind)
+		drawButton(screen, unloadX, currentY, actW, actH, "Décharger", unloadKind)
 
 		if canUnload && float64(cmx) >= unloadX && float64(cmx) <= unloadX+actW && float64(cmy) >= currentY && float64(cmy) <= currentY+actH {
 			if isMouseJustPressed(ebiten.MouseButtonLeft) {

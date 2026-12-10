@@ -28,8 +28,8 @@ var equipSlotName = map[string]string{
 }
 
 const (
-	equipListRowH = 58.0
-	equipPickRowH = 62.0
+	equipListRowH = 72.0
+	equipPickRowH = 74.0
 )
 
 // equipLayout : positions communes au dessin et aux clics.
@@ -88,8 +88,9 @@ func (g *Game) equipLayout(x, y, w, h float64) equipLayout {
 	L.right = hudRect{rx, y, x + w - pad - rx, h}
 
 	// Emplacements : 3 à gauche du portrait, 2 à droite.
-	const S, cell = 58.0, 76.0
-	fy := y + 50
+	// cell laisse la place du nom sous chaque case, sans toucher la suivante.
+	const S, cell = 54.0, 82.0
+	fy := y + 56
 	lx := L.right.x + 26
 	rxs := L.right.x + L.right.w - 26 - S
 	L.slots = map[string]hudRect{
@@ -104,6 +105,12 @@ func (g *Game) equipLayout(x, y, w, h float64) equipLayout {
 	L.portrait = hudRect{L.right.x + L.right.w/2 - ps/2, fy + (areaH-ps)/2 - 4, ps, ps}
 
 	by := fy + areaH + 6
+	if g.selectedCaptain() != nil && g.ui.CaptainEquipSlot != "" {
+		// Choix d'une pièce : la liste prend la place du portrait et des
+		// cases, pour montrer plusieurs pièces à la fois.
+		by = fy
+		L.slots = map[string]hudRect{}
+	}
 	L.bottom = hudRect{L.right.x + 12, by, L.right.w - 24, y + h - 10 - by}
 	L.pickClose = hudRect{L.bottom.x + L.bottom.w - 96, L.bottom.y, 96, 30}
 	L.pickList = hudRect{L.bottom.x, L.bottom.y + 36, L.bottom.w, L.bottom.h - 36}
@@ -160,6 +167,11 @@ func (g *Game) drawCaptainEquipContent(screen *ebiten.Image, x, y, w, h float64)
 	drawText(screen, fmt.Sprintf("Puissance %d", c.Stats.Power), bodyFace(16, true), L.right.x+L.right.w-16, L.right.y+12, themeGold, alignRight)
 	drawText(screen, fmt.Sprintf("Niveau %d", c.Level), bodyFace(12, false), L.right.x+L.right.w-16, L.right.y+34, themeMuted, alignRight)
 
+	if g.ui.CaptainEquipSlot != "" {
+		g.drawEquipPicker(screen, L, c)
+		return
+	}
+
 	// Portrait
 	vector.DrawFilledRect(screen, float32(L.portrait.x), float32(L.portrait.y), float32(L.portrait.w), float32(L.portrait.h), color.RGBA{40, 26, 14, 255}, false)
 	if !drawPortrait(screen, c.TemplateID, L.portrait.x, L.portrait.y, L.portrait.w, rarityColor(c.Rarity), 1) {
@@ -183,11 +195,12 @@ func (g *Game) drawCaptainEquipContent(screen *ebiten.Image, x, y, w, h float64)
 			}
 			drawIcon(screen, "eq_"+slot, r.x+r.w/2, r.y+r.h/2, r.w*0.55, clr)
 		}
-		label := equipSlotName[slot]
-		if cur == nil {
-			label += " (vide)"
+		// Le nom de l'emplacement sous la case (une case vide se voit déjà).
+		lclr := color.Color(themeMuted)
+		if cur != nil {
+			lclr = themeText
 		}
-		drawText(screen, label, bodyFace(11, cur != nil), r.x+r.w/2, r.y+r.h+3, themeText, alignCenter)
+		drawText(screen, equipSlotName[slot], bodyFace(12, cur != nil), r.x+r.w/2, r.y+r.h+4, lclr, alignCenter)
 	}
 
 	if g.ui.CaptainEquipSlot == "" {
@@ -212,21 +225,21 @@ func (g *Game) drawEquipCaptainList(screen *ebiten.Image, L equipLayout) {
 		}
 		sel := g.ui.CaptainUISelectedID != nil && c.ID == *g.ui.CaptainUISelectedID
 		drawCard(view, L.left.x+6, ry, L.left.w-12, equipListRowH-6, sel)
-		ps := equipListRowH - 16
-		tx := L.left.x + 14 + ps + 8
-		if !drawPortrait(view, c.TemplateID, L.left.x+14, ry+5, ps, rarityColor(c.Rarity), 1) {
-			vector.DrawFilledCircle(view, float32(L.left.x+14+ps/2), float32(ry+5+ps/2), float32(ps/2-4), rarityColor(c.Rarity), false)
+		ps := equipListRowH - 18
+		tx := L.left.x + 14 + ps + 10
+		if !drawPortrait(view, c.TemplateID, L.left.x+14, ry+6, ps, rarityColor(c.Rarity), 1) {
+			vector.DrawFilledCircle(view, float32(L.left.x+14+ps/2), float32(ry+6+ps/2), float32(ps/2-4), rarityColor(c.Rarity), false)
 		}
-		drawLabel(view, ellipsize(c.Name, bodyFace(13, true), L.left.x+L.left.w-12-tx), tx, ry+6, 13, true, themeText)
-		drawLabel(view, fmt.Sprintf("Niv. %d · Puiss. %d", c.Level, c.Stats.Power), tx, ry+25, 11, false, themeMuted)
+		drawLabel(view, ellipsize(c.Name, bodyFace(15, true), L.left.x+L.left.w-16-tx), tx, ry+6, 15, true, themeText)
+		drawLabel(view, fmt.Sprintf("Niv. %d · Puiss. %d", c.Level, c.Stats.Power), tx, ry+28, 12, false, themeMuted)
 		// Pastilles : emplacements remplis
 		for k, slot := range equipSlots {
-			cx := float32(tx + 5 + float64(k)*13)
-			cy := float32(ry + equipListRowH - 15)
+			cx := float32(tx + 6 + float64(k)*16)
+			cy := float32(ry + equipListRowH - 18)
 			if cur := equippedIn(c, slot); cur != nil {
-				vector.DrawFilledCircle(view, cx, cy, 4, rarityColor(cur.Rarity), false)
+				vector.DrawFilledCircle(view, cx, cy, 5, rarityColor(cur.Rarity), false)
 			} else {
-				vector.StrokeCircle(view, cx, cy, 4, 1.2, themeMuted, false)
+				vector.StrokeCircle(view, cx, cy, 5, 1.2, themeMuted, false)
 			}
 		}
 	}
@@ -329,10 +342,11 @@ func (g *Game) drawEquipPicker(screen *ebiten.Image, L equipLayout, c *client.Ca
 		}
 		drawCard(view, r.x, r.y, r.w, r.h, row.unequip)
 		clr := rarityColor(row.rarity)
-		if !drawItemTileCentered(view, row.iconID, row.rarity, r.x+24, r.y+r.h/2, 36) {
-			drawIcon(view, "eq_"+slot, r.x+24, r.y+r.h/2, 28, clr)
+		is := r.h - 12
+		if !drawItemTileCentered(view, row.iconID, row.rarity, r.x+8+is/2, r.y+r.h/2, is) {
+			drawIcon(view, "eq_"+slot, r.x+8+is/2, r.y+r.h/2, is*0.7, clr)
 		}
-		tx := r.x + 46
+		tx := r.x + 8 + is + 12
 		tw := row.btn.x - tx - 8
 		name := row.name
 		if row.unequip {
@@ -340,13 +354,13 @@ func (g *Game) drawEquipPicker(screen *ebiten.Image, L equipLayout, c *client.Ca
 		} else if row.qty > 1 {
 			name += fmt.Sprintf("  x%d", row.qty)
 		}
-		drawText(view, ellipsize(name, bodyFace(13, true), tw), bodyFace(13, true), tx, r.y+6, clr, alignLeft)
-		lf := bodyFace(11, false)
+		drawText(view, ellipsize(name, bodyFace(15, true), tw), bodyFace(15, true), tx, r.y+7, clr, alignLeft)
+		lf := bodyFace(12.5, false)
 		for i, l := range wrapText(strings.Join(row.lines, " · "), lf, tw) {
 			if i == 2 {
 				break
 			}
-			drawText(view, l, lf, tx, r.y+25+float64(i)*lineH(14), themeText, alignLeft)
+			drawText(view, l, lf, tx, r.y+30+float64(i)*lineH(16), themeText, alignLeft)
 		}
 		kind, label := btnPrimary, "Équiper"
 		if row.unequip {

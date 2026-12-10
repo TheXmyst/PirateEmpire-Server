@@ -205,14 +205,11 @@ func (g *Game) touchButtons() []touchButton {
 	}
 
 	if g.state != StateLogin && (g.showDevMenu || g.IsModalOpen()) {
-		// Fenêtre ouverte : elle prend toute la place (interface agrandie),
-		// on ne garde que « Fermer » au doigt pour ne pas couvrir son coin.
-		if touchSeen() {
-			if g.showDevMenu {
-				add("close", "Fermer", false, func() { g.showDevMenu = false })
-			} else {
-				add("close", "Fermer", false, func() { pressVirtualKey(ebiten.KeyEscape) })
-			}
+		// Fenêtre ouverte : elle prend toute la place et a sa propre croix,
+		// on n'ajoute rien (sinon deux croix côte à côte). Le menu dev, lui,
+		// n'a pas de croix : on garde « Fermer » au doigt.
+		if touchSeen() && g.showDevMenu {
+			add("close", "Fermer", false, func() { g.showDevMenu = false })
 		}
 		return btns
 	}

@@ -119,7 +119,14 @@ func (g *Game) captainCardRect() hudRect {
 	name := ellipsize(g.player.Username, titleFace(22), 200)
 	sub := g.captainCardSubtitle()
 	w := math.Max(textWidth(name, titleFace(22)), textWidth(sub, bodyFace(12, false)))
-	return hudRect{hudMargin, hudMargin, math.Min(captainCard+8+w+18, 300), captainCard}
+	return hudRect{hudMargin, hudMargin, math.Min(captainCard+8+w+18, g.captainCardMaxW()), captainCard}
+}
+
+// captainCardMaxW : la carte du joueur s'arrête avant la barre des
+// ressources (écart de 10 px), et au plus à 300 px.
+func (g *Game) captainCardMaxW() float64 {
+	bar, _ := g.resourceRects()
+	return math.Max(captainCard+60, math.Min(300, bar.x-10-hudMargin))
 }
 
 func (g *Game) captainCardSubtitle() string {
@@ -206,8 +213,9 @@ func (g *Game) drawCaptainCard(screen *ebiten.Image) {
 		drawIcon(screen, "crown", kx, ky, 15, themeGold)
 	}
 	tx := r.x + r.h + 8
-	drawText(screen, ellipsize(g.player.Username, titleFace(22), 200), titleFace(22), tx, r.y+6, themeGold, alignLeft)
-	drawText(screen, g.captainCardSubtitle(), bodyFace(12, false), tx, r.y+34, themeText, alignLeft)
+	tw := r.x + r.w - 14 - tx
+	drawText(screen, ellipsize(g.player.Username, titleFace(22), math.Min(200, tw)), titleFace(22), tx, r.y+6, themeGold, alignLeft)
+	drawText(screen, ellipsize(g.captainCardSubtitle(), bodyFace(12, false), tw), bodyFace(12, false), tx, r.y+34, themeText, alignLeft)
 }
 
 var hudResources = [4]domain.ResourceType{domain.Wood, domain.Stone, domain.Rum, domain.Gold}

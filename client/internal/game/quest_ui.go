@@ -12,6 +12,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/client/internal/client"
 	"github.com/google/uuid"
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
 // quest_ui.go : le journal de quêtes.
@@ -394,9 +395,24 @@ func (g *Game) drawQuestTracker(screen *ebiten.Image) {
 		}
 		drawText(screen, lbl, bodyFace(11, true), r.x+r.w-12, by-5, clr, alignRight)
 	case q.claimable() > 0:
-		drawText(screen, "Des récompenses t'attendent !", f, r.x+12, r.y+40, themeGreen, alignLeft)
+		drawTrackerLines(screen, "Des récompenses t'attendent !", f, r, themeGreen)
 	default:
-		drawText(screen, "Histoire terminée, bravo capitaine !", f, r.x+12, r.y+40, themeMuted, alignLeft)
+		drawTrackerLines(screen, "Histoire terminée, bravo capitaine !", f, r, themeMuted)
+	}
+}
+
+// drawTrackerLines : un message de l'encart, sur 2 lignes au plus, sans
+// jamais sortir du cadre.
+func drawTrackerLines(screen *ebiten.Image, s string, f text.Face, r hudRect, clr color.Color) {
+	lines := wrapText(s, f, r.w-24)
+	for i, l := range lines {
+		if i == 2 {
+			break
+		}
+		if i == 1 && len(lines) > 2 {
+			l = ellipsize(l+" "+lines[2], f, r.w-24)
+		}
+		drawText(screen, l, f, r.x+12, r.y+36+float64(i)*lineH(17), clr, alignLeft)
 	}
 }
 

@@ -38,19 +38,15 @@ func (g *Game) DrawCaptainUI(screen *ebiten.Image) {
 	closeY := y + padding
 	drawCloseButton(screen, closeX+closeBtnSize/2, closeY+closeBtnSize/2, 16)
 
-	// Tabs
-	tabW := 150.0
-	tabH := 30.0
-	tabY := y + 10 // Top aligned
-
-	// Titre et onglets
-	drawText(screen, "Capitaines", titleFace(28), x+w/2, y+10, themeGold, alignCenter)
-	drawTab(screen, x+padding, tabY, tabW, tabH, "Liste", g.ui.CaptainUITab == "list" || g.ui.CaptainUITab == "")
-	drawTab(screen, x+padding+tabW+10, tabY, tabW, tabH, "Améliorer", g.ui.CaptainUITab == "upgrade")
-	drawTab(screen, x+w-padding-closeBtnSize-14-tabW, tabY, tabW, tabH, "Équipement", g.ui.CaptainUITab == "equip")
+	// Titre à gauche, onglets à sa droite, croix au bout : rien ne se chevauche.
+	drawText(screen, "Capitaines", titleFace(28), x+padding+4, y+12, themeGold, alignLeft)
+	tabs := captainTabRects(x, y, w)
+	drawTab(screen, tabs[0].x, tabs[0].y, tabs[0].w, tabs[0].h, "Liste", g.ui.CaptainUITab == "list" || g.ui.CaptainUITab == "")
+	drawTab(screen, tabs[1].x, tabs[1].y, tabs[1].w, tabs[1].h, "Améliorer", g.ui.CaptainUITab == "upgrade")
+	drawTab(screen, tabs[2].x, tabs[2].y, tabs[2].w, tabs[2].h, "Équipement", g.ui.CaptainUITab == "equip")
 
 	// Content bounds
-	contentY := tabY + tabH + 10
+	contentY := y + captainContentTop
 	contentH := h - (contentY - y) - 20
 
 	// Busy state
@@ -72,6 +68,25 @@ func (g *Game) DrawCaptainUI(screen *ebiten.Image) {
 	default:
 		g.drawCaptainListContent(screen, x, contentY, w, contentH)
 	}
+}
+
+// captainListRowH : hauteur d'une ligne de la liste des capitaines.
+const captainListRowH = 72.0
+
+// captainContentTop : hauteur de l'en-tête (titre + onglets).
+const captainContentTop = 66.0
+
+// captainTabRects : les 3 onglets, entre le titre et la croix.
+func captainTabRects(x, y, w float64) [3]hudRect {
+	x0 := x + 20 + 4 + textWidth("Capitaines", titleFace(28)) + 24
+	x1 := x + w - 20 - 30 - 16
+	gap := 8.0
+	tw := math.Min(190, (x1-x0-2*gap)/3)
+	var out [3]hudRect
+	for i := range out {
+		out[i] = hudRect{x0 + float64(i)*(tw+gap), y + 12, tw, 42}
+	}
+	return out
 }
 
 // formatStars formats stars as "★★★☆☆" based on current and max stars
@@ -124,28 +139,17 @@ func (g *Game) UpdateCaptainUI() bool {
 			return true
 		}
 
-		// Tabs
-		tabW := 150.0
-		tabH := 30.0
-		tabY := y + 10
-
-		// Tab List Click
-		if fmx >= x+padding && fmx <= x+padding+tabW && fmy >= tabY && fmy <= tabY+tabH {
+		tabs := captainTabRects(x, y, w)
+		switch {
+		case tabs[0].has(fmx, fmy):
 			g.ui.CaptainUITab = "list"
 			g.ui.CaptainUIScroll = 0
-			return true // Consume click
-		}
-
-		// Tab Upgrade Click
-		if fmx >= x+padding+tabW+10 && fmx <= x+padding+tabW+10+tabW && fmy >= tabY && fmy <= tabY+tabH {
+			return true
+		case tabs[1].has(fmx, fmy):
 			g.ui.CaptainUITab = "upgrade"
 			g.ui.CaptainUIScroll = 0
-			return true // Consume click
-		}
-
-		// Onglet Équipement (à droite, avant la croix)
-		eqX := x + w - padding - closeBtnSize - 14 - tabW
-		if fmx >= eqX && fmx <= eqX+tabW && fmy >= tabY && fmy <= tabY+tabH {
+			return true
+		case tabs[2].has(fmx, fmy):
 			g.ui.CaptainUITab = "equip"
 			g.ui.CaptainUIScroll = 0
 			g.ui.CaptainEquipSlot = ""
@@ -157,7 +161,7 @@ func (g *Game) UpdateCaptainUI() bool {
 	}
 
 	// Content Logic Delegation
-	contentY := y + 10 + 30 + 10 // tabY + tabH + 10
+	contentY := y + captainContentTop
 	contentH := h - (contentY - y) - 20
 
 	switch g.ui.CaptainUITab {
@@ -238,7 +242,7 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 	if len(g.captains) == 0 {
 		uiPrint(screen, "Aucun capitaine", int(leftX+padding), int(y+padding))
 	} else {
-		lineHeight := 50.0
+		lineHeight := captainListRowH
 		scrollRegion(screen, &g.ui.CaptainUIScroll, leftX, y, leftW, leftH, float64(len(g.captains))*lineHeight+padding*2)
 		screen := clipTo(screen, leftX, y+2, leftW, leftH-4)
 
@@ -254,23 +258,21 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 				continue // hors de la zone visible
 			}
 
-			// Background for selected item
-			drawCard(screen, leftX+6, itemY, leftW-12, lineHeight-5, isSelected)
+			// Ligne : portrait, nom en entier sur la 1re ligne, rareté et
+			// étoiles sur la 2e (les étoiles ne mangent plus le nom).
+			rowH := lineHeight - 6
+			drawCard(screen, leftX+6, itemY, leftW-12, rowH, isSelected)
+			ps := rowH - 12
 			textX := leftX + 36
-			if drawPortrait(screen, captain.TemplateID, leftX+11, itemY+4, lineHeight-13, rarityColor(captain.Rarity), 1) {
-				textX = leftX + 11 + lineHeight - 13 + 10
+			if drawPortrait(screen, captain.TemplateID, leftX+12, itemY+6, ps, rarityColor(captain.Rarity), 1) {
+				textX = leftX + 12 + ps + 12
 			} else {
-				vector.DrawFilledCircle(screen, float32(leftX+22), float32(itemY+lineHeight/2-2), 6, rarityColor(captain.Rarity), false)
+				vector.DrawFilledCircle(screen, float32(leftX+22), float32(itemY+rowH/2), 6, rarityColor(captain.Rarity), false)
 			}
-
-			// Nom, rareté, étoiles
-			nameY := int(itemY + 5)
-			drawLabel(screen, ellipsize(captain.Name, bodyFace(14, true), leftX+leftW-112-textX), textX, float64(nameY), 14, true, themeText)
-			drawLabel(screen, rarityLabel(captain.Rarity), textX, float64(nameY)+20, 12, false, rarityColor(captain.Rarity))
-
-			// Stars
-			maxStars := captainMaxStars(captain.Rarity)
-			drawStars(screen, leftX+leftW-20, float64(nameY)+12, captain.Stars, maxStars, 7, true)
+			right := leftX + leftW - 16
+			drawLabel(screen, ellipsize(captain.Name, bodyFace(15, true), right-textX), textX, itemY+9, 15, true, themeText)
+			drawLabel(screen, rarityLabel(captain.Rarity), textX, itemY+35, 13, false, rarityColor(captain.Rarity))
+			drawStars(screen, right, itemY+43, captain.Stars, captainMaxStars(captain.Rarity), 7, true)
 		}
 	}
 
@@ -285,7 +287,10 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 		}
 
 		if selectedCaptain != nil {
-			detailY := y + padding
+			// La fiche défile si elle est plus haute que la colonne.
+			full := screen
+			screen := clipTo(full, rightX, y+2, rightW, rightH-4)
+			detailY := y + padding - g.ui.CaptainDetailScroll
 			lineSpacing := 20.0
 
 			// Portrait à gauche, nom / rareté / étoiles / niveau à sa droite
@@ -320,7 +325,16 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 				drawProgressBar(screen, headX, detailY+22, headW, 7,
 					float64(selectedCaptain.XP)/float64(selectedCaptain.NextLevelXP), themeGold)
 			}
-			detailY += lineSpacing * 2
+			// Statut, sous la barre d'XP.
+			statusText, statusClr := "Disponible", color.Color(themeGreen)
+			if selectedCaptain.InjuredUntil != nil && selectedCaptain.InjuredUntil.After(time.Now()) {
+				remaining := time.Until(*selectedCaptain.InjuredUntil)
+				statusText, statusClr = fmt.Sprintf("Blessé (encore %d min)", int(remaining.Minutes())+1), themeOrange
+			} else if selectedCaptain.AssignedShipID != nil {
+				statusText, statusClr = "Assigné à un navire", themeMuted
+			}
+			drawText(screen, statusText, bodyFace(13, true), headX, detailY+38, statusClr, alignLeft)
+			detailY += lineSpacing*2 + 26
 			detailY = math.Max(detailY, portraitBottom)
 
 			// Talent (texte calculé par le serveur pour le niveau actuel)
@@ -369,18 +383,13 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 				}
 				detailY += 8
 			}
-			drawLabel(screen, "Talent à 100 % sur le navire amiral, à 50 % sur un autre navire de la flotte.", rightX+padding, detailY, 11.5, false, themeMuted)
-			detailY += lineSpacing + 6
-
-			// Status
-			statusText := "Statut: Disponible"
-			if selectedCaptain.InjuredUntil != nil && selectedCaptain.InjuredUntil.After(time.Now()) {
-				remaining := time.Until(*selectedCaptain.InjuredUntil)
-				statusText = fmt.Sprintf("Statut: Blessé (%dm)", int(remaining.Minutes()))
-			} else if selectedCaptain.AssignedShipID != nil {
-				statusText = "Statut: Assigné à un navire"
+			noteF := bodyFace(12, false)
+			for _, l := range wrapText("Talent à 100 % sur le navire amiral, à 50 % sur un autre navire de la flotte.", noteF, rightW-padding*2) {
+				drawText(screen, l, noteF, rightX+padding, detailY, themeMuted, alignLeft)
+				detailY += lineH(16)
 			}
-			uiPrint(screen, statusText, int(rightX+padding), int(detailY))
+			detailY += padding
+			scrollRegion(full, &g.ui.CaptainDetailScroll, rightX, y, rightW, rightH, detailY+g.ui.CaptainDetailScroll-y)
 		}
 	} else {
 		uiPrint(screen, "Sélectionnez un capitaine", int(rightX+padding), int(y+padding))
@@ -478,7 +487,7 @@ func (g *Game) updateCaptainListTab(x, y, w, h float64) bool {
 	if isMouseJustPressed(ebiten.MouseButtonLeft) {
 		// Click on captain in list (left column)
 		if fmx >= leftX && fmx <= leftX+leftW && fmy >= y && fmy <= y+h {
-			lineHeight := 50.0
+			lineHeight := captainListRowH
 			// Calculate which captain was clicked based on scroll position
 			relativeY := fmy - y
 			clickedIndex := int((relativeY + g.ui.CaptainUIScroll - padding) / lineHeight)
@@ -486,6 +495,7 @@ func (g *Game) updateCaptainListTab(x, y, w, h float64) bool {
 			if clickedIndex >= 0 && clickedIndex < len(g.captains) {
 				captainID := g.captains[clickedIndex].ID
 				g.ui.CaptainUISelectedID = &captainID
+				g.ui.CaptainDetailScroll = 0
 				return true
 			}
 		}
