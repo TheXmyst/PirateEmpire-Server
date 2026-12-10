@@ -118,15 +118,12 @@ func TestAscendCaptainFlow(t *testing.T) {
 		t.Fatal("11e demi-étoile acceptée")
 	}
 
-	// Plus le capitaine de la semaine : refusé.
+	// Plus le capitaine de la semaine : la montée reste ouverte (fragments
+	// achetés en boutique, choix de Kevin 10/12).
 	economy.SetDevWeekCaptain(p.ID, "old_salt")
 	db.First(&is, "id = ?", island.ID)
 	is.Resources[domain.Gold] = 1e7
 	saveIslandResources(db, &is)
-	if code, out := questCall(t, AscendCaptain, p, body); code != 400 {
-		t.Fatalf("pas capitaine de la semaine : %d %v", code, out)
-	}
-	economy.SetDevWeekCaptain(p.ID, "sailor_john")
 	if code, out := questCall(t, AscendCaptain, p, body); code != 200 {
 		t.Fatalf("peu commun -> rare : %d %v", code, out)
 	}

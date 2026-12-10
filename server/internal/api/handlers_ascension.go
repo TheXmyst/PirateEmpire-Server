@@ -109,8 +109,6 @@ func ascendCheck(c *domain.Captain, week economy.CaptainTemplate, shards, tears,
 		} else {
 			out.Reason = "Monte d'abord ses 5 étoiles"
 		}
-	case !out.IsWeekCaptain:
-		out.Reason = fmt.Sprintf("Réservé au capitaine de la semaine (%s)", week.Name)
 	case out.Cost == nil:
 		out.Reason = "Montée indisponible"
 	case shards < out.Cost.Shards:

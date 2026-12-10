@@ -164,10 +164,17 @@ func (g *Game) drawAscensionBanner(screen *ebiten.Image, x, y, w float64) {
 		title += " (triche dev)"
 	}
 	drawText(screen, title, bodyFace(16, true), tx, y+8, themeGold, alignLeft)
-	sub := fmt.Sprintf("Lui seul peut monter de rareté · encore %s · ensuite : %s", formatLeft(time.Until(info.EndsAt)), info.Next.Name)
-	drawText(screen, ellipsize(sub, bodyFace(13, false), w-(tx-x)-210), bodyFace(13, false), tx, y+34, themeMuted, alignLeft)
-	have := fmt.Sprintf("Larmes de Kraken : %d   ·   Cœurs : %d", info.Tears, info.Hearts)
-	drawText(screen, have, bodyFace(13, true), x+w-16, y+34, themeText, alignRight)
+	// Stock à droite, mesuré : le sous-titre s'arrête avant (il le
+	// chevauchait sur téléphone).
+	haveFace := bodyFace(13, true)
+	have := fmt.Sprintf("Larmes : %d  ·  Cœurs : %d", info.Tears, info.Hearts)
+	haveW := textWidth(have, haveFace)
+	drawText(screen, have, haveFace, x+w-16, y+34, themeText, alignRight)
+	sub := fmt.Sprintf("En vedette · encore %s · ensuite : %s", formatLeft(time.Until(info.EndsAt)), info.Next.Name)
+	subW := (x + w - 16 - haveW - 24) - tx
+	if subW > 40 {
+		drawText(screen, ellipsize(sub, bodyFace(13, false), subW), bodyFace(13, false), tx, y+34, themeMuted, alignLeft)
+	}
 }
 
 // ascendCostText : « 80 fragments · 30 Larmes · 20 000 or ».

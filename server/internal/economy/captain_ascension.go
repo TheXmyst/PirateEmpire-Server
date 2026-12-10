@@ -12,7 +12,8 @@ package economy
 //   - on monte d'une rareté à la fois, avec un capitaine « au maximum » :
 //     5 étoiles jaunes s'il est encore dans sa rareté d'origine, sinon
 //     10 demi-étoiles de couleur (AscStars) dans sa rareté actuelle ;
-//   - seul le capitaine de la semaine peut monter (le même pour tous les
+//   - tout capitaine peut monter ; le capitaine de la semaine est mis en
+//     avant (le même pour tous les
 //     joueurs, tiré chaque lundi à 0 h, heure de Paris, sans répétition sur
 //     un cycle de 40 semaines) ;
 //   - les étoiles jaunes restent ; après une montée, chaque amélioration
