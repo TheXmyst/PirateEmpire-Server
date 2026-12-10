@@ -100,7 +100,7 @@ func (g *Game) onDockButton(id string) {
 // enterSeaView passe en mer, la caméra centrée sur l'île du joueur.
 func (g *Game) enterSeaView() {
 	g.state = StateWorldMap
-	g.camZoom = 1
+	g.camZoom = worldZoomBase
 	g.camX, g.camY = 0, 0
 	if g.player != nil && len(g.player.Islands) > 0 {
 		g.camX = float64(g.player.Islands[0].X)
@@ -120,7 +120,7 @@ func (g *Game) enterSeaView() {
 // enterIslandView revient sur l'île avec le zoom et la position de départ.
 func (g *Game) enterIslandView() {
 	g.state = StatePlaying
-	g.camZoom = 1
+	g.camZoom = worldZoomBase
 	g.camX, g.camY = 0, 0
 	g.clearSeaNavMarker()
 }

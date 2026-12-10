@@ -389,7 +389,7 @@ func (g *Game) touchCamera() {
 		return
 	}
 	if g.camZoom <= 0 {
-		g.camZoom = 1
+		g.camZoom = worldZoomBase
 	}
 	g.camX -= p.panDX / g.camZoom
 	g.camY -= p.panDY / g.camZoom
@@ -400,12 +400,7 @@ func (g *Game) touchCamera() {
 		wx := (p.pinchCenterX-sw)/g.camZoom + g.camX
 		wy := (p.pinchCenterY-sh)/g.camZoom + g.camY
 		z := g.camZoom * p.zoomFactor
-		if z < 0.5 {
-			z = 0.5
-		}
-		if z > 3.0 {
-			z = 3.0
-		}
+		z = clampCamZoom(z)
 		g.camZoom = z
 		g.camX = wx - (p.pinchCenterX-sw)/z
 		g.camY = wy - (p.pinchCenterY-sh)/z

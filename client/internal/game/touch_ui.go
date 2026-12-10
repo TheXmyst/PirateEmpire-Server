@@ -22,21 +22,62 @@ const (
 	designHeight = 720.0
 )
 
-// layoutScale : taille d'un pixel du jeu en pixels de la page (1 sur PC,
-// environ 0.5 sur un téléphone en paysage).
+// layoutScale : taille d'un pixel du jeu en pixels de la page.
 var layoutScale = 1.0
+
+// worldZoomBase : zoom de départ de la caméra (île et mer). L'interface est
+// agrandie par layoutScale, mais la carte doit garder la même étendue
+// visible qu'avant : on compense donc avec le zoom de la caméra.
+var worldZoomBase = 1.0
+
+// Taille minimale de l'écran logique : toutes les fenêtres y tiennent.
+const (
+	minLogicalW = 1000.0
+	minLogicalH = 560.0
+)
+
+// autoUIScale : taille de l'interface choisie selon l'écran (en points de
+// la page, sans le réglage du joueur).
+//   - téléphone en paysage (moins de 500 points de haut) : environ +30 % par
+//     rapport à l'ancienne échelle, qui réduisait tout à ~55 % ;
+//   - tablette, petit portable : un peu plus grand que 1280x720 ;
+//   - grand écran de PC : agrandi, mais moins que l'écran (sinon les
+//     fenêtres deviendraient énormes en 2K/4K).
+func autoUIScale(w, h float64) float64 {
+	fit := math.Min(w/designWidth, h/designHeight)
+	switch {
+	case h <= 500:
+		return fit * 1.3
+	case h <= 900 && fit < 1.25:
+		return fit * 1.1
+	case fit > 1:
+		return 1 + (fit-1)*0.6
+	}
+	return fit
+}
+
+// clampCamZoom : zoom de la caméra entre 0,5 et 3 fois le zoom de départ.
+func clampCamZoom(z float64) float64 {
+	return math.Max(0.5*worldZoomBase, math.Min(3*worldZoomBase, z))
+}
 
 func scaledLayout(outsideWidth, outsideHeight int) (int, int) {
 	if outsideWidth <= 0 || outsideHeight <= 0 {
 		return outsideWidth, outsideHeight
 	}
-	s := math.Min(float64(outsideWidth)/designWidth, float64(outsideHeight)/designHeight)
-	if s >= 1 {
-		layoutScale = 1
-		return outsideWidth, outsideHeight
+	w, h := float64(outsideWidth), float64(outsideHeight)
+	k := autoUIScale(w, h) * settings.UIScale
+	// Jamais plus petit que l'écran minimal (les fenêtres doivent tenir).
+	k = math.Min(k, math.Min(w/minLogicalW, h/minLogicalH))
+	if k <= 0 || math.IsNaN(k) {
+		k = 1
 	}
-	layoutScale = s
-	return int(math.Ceil(float64(outsideWidth) / s)), int(math.Ceil(float64(outsideHeight) / s))
+	// Ancienne échelle (le jeu ne faisait que rétrécir) : la caméra garde
+	// la même vue qu'avec elle.
+	old := math.Min(1, math.Min(w/designWidth, h/designHeight))
+	layoutScale = k
+	worldZoomBase = old / k
+	return int(math.Ceil(w / k)), int(math.Ceil(h / k))
 }
 
 // Update : d'abord le tactile et le clavier du téléphone, puis le jeu.
@@ -163,12 +204,17 @@ func (g *Game) touchButtons() []touchButton {
 		x -= size + gap
 	}
 
-	if g.state != StateLogin && touchSeen() {
-		if g.showDevMenu {
-			add("close", "Fermer", false, func() { g.showDevMenu = false })
-		} else if g.IsModalOpen() {
-			add("close", "Fermer", false, func() { pressVirtualKey(ebiten.KeyEscape) })
+	if g.state != StateLogin && (g.showDevMenu || g.IsModalOpen()) {
+		// Fenêtre ouverte : elle prend toute la place (interface agrandie),
+		// on ne garde que « Fermer » au doigt pour ne pas couvrir son coin.
+		if touchSeen() {
+			if g.showDevMenu {
+				add("close", "Fermer", false, func() { g.showDevMenu = false })
+			} else {
+				add("close", "Fermer", false, func() { pressVirtualKey(ebiten.KeyEscape) })
+			}
 		}
+		return btns
 	}
 	add("gear", "Réglages", false, g.toggleSettings)
 	if fullscreenAvailable() && !isFullscreenNow() {

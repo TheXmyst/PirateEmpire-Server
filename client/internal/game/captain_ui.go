@@ -25,7 +25,7 @@ func (g *Game) DrawCaptainUI(screen *ebiten.Image) {
 
 	// Window dimensions
 	cx, cy := sw/2, sh/2
-	w, h := 900.0, 600.0
+	w, h := 900.0, math.Min(600, sh-20)
 	x, y := cx-w/2, cy-h/2
 
 	scrollBlocker(x, y, w, h)
@@ -96,7 +96,7 @@ func (g *Game) UpdateCaptainUI() bool {
 	// Recalculate dims (must match Draw)
 	sw, sh := float64(g.screenWidth), float64(g.screenHeight)
 	cx, cy := sw/2, sh/2
-	w, h := 900.0, 600.0
+	w, h := 900.0, math.Min(600, sh-20)
 	x, y := cx-w/2, cy-h/2
 	padding := 20.0
 

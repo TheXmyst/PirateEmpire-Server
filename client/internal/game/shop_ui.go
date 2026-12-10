@@ -40,6 +40,9 @@ type shopUI struct {
 	data    *client.Shop
 	busy    bool
 	scrollY float64
+	// areaY : défilement des onglets Récompenses et Passe quand l'écran est
+	// trop court pour les afficher en entier (téléphone).
+	areaY float64
 
 	// Passe de combat : la saison et la page de paliers affichée.
 	pass     *client.BattlePass
@@ -311,6 +314,9 @@ type shopCard struct {
 
 type shopLayout struct {
 	win, close, area, list hudRect
+	// view : partie visible de l'onglet. Pour Récompenses et Passe, area a sa
+	// hauteur naturelle et défile dans view.
+	view hudRect
 	tabs                   []hudRect
 	// onglet Récompenses
 	cells []hudRect
@@ -324,8 +330,12 @@ type shopLayout struct {
 
 const shopCardGap = 12.0
 
+// shopTabNaturalH : hauteur dont les onglets Récompenses et Passe ont besoin.
+// Sur un écran plus court, ils défilent.
+var shopTabNaturalH = map[string]float64{"daily": 490, "pass": 492}
+
 // dailyCellH : hauteur d'une case du calendrier.
-const dailyCellH = 176.0
+const dailyCellH = 196.0
 
 func (g *Game) shopLayout() shopLayout {
 	s := &g.shop
@@ -342,6 +352,14 @@ func (g *Game) shopLayout() shopLayout {
 		tx += tw + 6
 	}
 	L.area = hudRect{x + 20, y + 104, w - 40, h - 104 - 46}
+	L.view = L.area
+	if natural := shopTabNaturalH[s.tab]; natural > L.view.h {
+		maxY := natural - L.view.h
+		s.areaY = math.Max(0, math.Min(s.areaY, maxY))
+		L.area = hudRect{L.view.x, L.view.y - s.areaY, L.view.w, natural}
+	} else {
+		s.areaY = 0
+	}
 
 	if s.tab == "daily" {
 		n := 7
@@ -469,11 +487,15 @@ func (g *Game) drawShopUI(screen *ebiten.Image) {
 			vector.DrawFilledCircle(screen, float32(r.x+r.w-12), float32(r.y+10), 5, themeRed, vecAA)
 		}
 	}
-	drawInset(screen, L.area.x, L.area.y, L.area.w, L.area.h)
-	if s.tab == "daily" {
-		g.drawShopDaily(screen, L)
-	} else if s.tab == "pass" {
-		g.drawShopPass(screen, L)
+	drawInset(screen, L.view.x, L.view.y, L.view.w, L.view.h)
+	if s.tab == "daily" || s.tab == "pass" {
+		clip := clipTo(screen, L.view.x, L.view.y+2, L.view.w, L.view.h-4)
+		if s.tab == "daily" {
+			g.drawShopDaily(clip, L)
+		} else {
+			g.drawShopPass(clip, L)
+		}
+		scrollRegion(screen, &s.areaY, L.view.x, L.view.y, L.view.w, L.view.h, L.area.h)
 	} else {
 		g.drawShopPacks(screen, L)
 	}
@@ -999,12 +1021,15 @@ func (g *Game) UpdateShopUI() bool {
 	for i, t := range g.shopTabs() {
 		if L.tabs[i].has(mx, my) {
 			if s.tab != t.ID {
-				s.tab, s.scrollY = t.ID, 0
+				s.tab, s.scrollY, s.areaY = t.ID, 0, 0
 			}
 			return true
 		}
 	}
 	if s.busy {
+		return true
+	}
+	if (s.tab == "daily" || s.tab == "pass") && !L.view.has(mx, my) {
 		return true
 	}
 	if s.tab == "daily" {

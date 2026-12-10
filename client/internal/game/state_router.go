@@ -91,12 +91,7 @@ func (g *Game) updateByState() error {
 			} else {
 				g.camZoom /= 1.1
 			}
-			if g.camZoom < 0.5 {
-				g.camZoom = 0.5
-			}
-			if g.camZoom > 3.0 {
-				g.camZoom = 3.0
-			}
+			g.camZoom = clampCamZoom(g.camZoom)
 
 			// Adjust Pos to zoom towards center? Simple logic for now.
 			// Ideally zoom towards mouse.

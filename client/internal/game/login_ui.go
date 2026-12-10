@@ -151,11 +151,24 @@ func (g *Game) loginLayout() loginRects {
 		top = 0.205*float64(b.Dy())*scale + 10
 	}
 	bottom := h - 46
-	py := math.Max(8, math.Min(top+6, bottom-loginPanelH))
 	px := w/2 - loginPanelW/2
-
 	fx := w/2 - loginFieldW/2
 	var r loginRects
+
+	// Écran court (téléphone en paysage) : panneau plus serré, pour rester
+	// sous le logo au lieu de passer dessus.
+	if bottom-top-6 < loginPanelH {
+		const ph = 330.0
+		py := math.Max(8, math.Min(top+2, bottom-ph))
+		r.panel = hudRect{px, py, loginPanelW, ph}
+		r.user = hudRect{fx, py + 60, loginFieldW, 44}
+		r.pass = hudRect{fx, py + 126, loginFieldW, 44}
+		r.remember = hudRect{fx, py + 178, loginFieldW, 26}
+		r.main = hudRect{fx, py + 212, loginFieldW, 46}
+		r.toggle = hudRect{fx, py + 280, loginFieldW, 38}
+		return r
+	}
+	py := math.Max(8, math.Min(top+6, bottom-loginPanelH))
 	r.panel = hudRect{px, py, loginPanelW, loginPanelH}
 	r.user = hudRect{fx, py + 70, loginFieldW, loginFieldH}
 	r.pass = hudRect{fx, py + 146, loginFieldW, loginFieldH}

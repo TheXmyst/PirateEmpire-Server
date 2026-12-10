@@ -33,13 +33,14 @@ type settingsLayout struct {
 	bright, music    uiBox // pistes des curseurs
 	mute             uiBox
 	sizes            []uiBox
+	uiScales         []uiBox
 	fonts            []uiBox
 	preview          uiBox
 	titles           uiBox
 	quality          []uiBox
 	lowRes           uiBox
 	reset, done      uiBox
-	rowY             [7]float64 // haut des intitulés de chaque ligne
+	rowY             [8]float64 // haut des intitulés de chaque ligne
 }
 
 type uiBox struct{ x, y, w, h float64 }
@@ -49,7 +50,9 @@ func (b uiBox) has(px, py float64) bool {
 }
 
 func (g *Game) settingsLayout() settingsLayout {
-	const w, h = 580.0, 694.0
+	// Deux colonnes : la fenêtre tient aussi sur un téléphone en paysage.
+	const pad, gap, col = 30.0, 36.0, 400.0
+	const w, h = 2*pad + gap + 2*col, 500.0
 	L := settingsLayout{w: w, h: h}
 	L.x = math.Round(float64(g.screenWidth)/2 - w/2)
 	L.y = math.Round(float64(g.screenHeight)/2 - h/2)
@@ -57,56 +60,51 @@ func (g *Game) settingsLayout() settingsLayout {
 		L.y = 8
 	}
 	L.closeCX, L.closeCY = L.x+w-30, L.y+30
-	pad := 30.0
-	inner := w - 2*pad
+	inner := col
+	tabs := func(left, y float64, n int) []uiBox {
+		tw := (inner - float64(n-1)*8) / float64(n)
+		var out []uiBox
+		for i := 0; i < n; i++ {
+			out = append(out, uiBox{left + float64(i)*(tw+8), y + 30, tw, 42})
+		}
+		return out
+	}
+
+	// Colonne de gauche : écran et son.
 	left := L.x + pad
-	y := L.y + 68
-
-	// Luminosité
-	L.rowY[0] = y
-	L.bright = uiBox{left + 8, y + 36, inner - 96, 10}
+	y := L.y + 72
+	L.rowY[0] = y // Luminosité
+	L.bright = uiBox{left + 8, y + 38, inner - 96, 10}
 	y += 76
-	// Musique
-	L.rowY[1] = y
-	L.music = uiBox{left + 8, y + 36, inner - 96 - 170, 10}
-	L.mute = uiBox{left + inner - 140, y + 22, 140, 38}
+	L.rowY[1] = y // Musique (bouton « Couper le son » à droite de l'intitulé)
+	L.music = uiBox{left + 8, y + 38, inner - 96, 10}
+	L.mute = uiBox{left + inner - 150, y - 8, 150, 36}
 	y += 80
-	// Taille du texte
-	L.rowY[2] = y
-	n := float64(len(textScaleChoices))
-	tw := (inner - (n-1)*8) / n
-	for i := range textScaleChoices {
-		L.sizes = append(L.sizes, uiBox{left + float64(i)*(tw+8), y + 28, tw, 40})
-	}
-	y += 82
-	// Police
-	L.rowY[3] = y
-	n = float64(len(fontChoices))
-	tw = (inner - (n-1)*8) / n
-	for i := range fontChoices {
-		L.fonts = append(L.fonts, uiBox{left + float64(i)*(tw+8), y + 28, tw, 40})
-	}
-	y += 78
-	L.preview = uiBox{left, y, inner, 52}
-	y += 66
-	// Titres pirates
-	L.rowY[4] = y
-	L.titles = uiBox{left + inner - 140, y - 6, 140, 38}
-	y += 50
-	// Qualité graphique (mer)
-	L.rowY[5] = y
-	n = float64(len(qualityChoices))
-	tw = (inner - (n-1)*8) / n
-	for i := range qualityChoices {
-		L.quality = append(L.quality, uiBox{left + float64(i)*(tw+8), y + 28, tw, 40})
-	}
-	y += 86
-	// Résolution réduite (mer)
-	L.rowY[6] = y
-	L.lowRes = uiBox{left + inner - 140, y - 6, 140, 38}
+	L.rowY[7] = y // Taille de l'interface
+	L.uiScales = tabs(left, y, len(uiScaleChoices))
+	y += 88
+	L.rowY[2] = y // Taille du texte
+	L.sizes = tabs(left, y, len(textScaleChoices))
 
-	L.reset = uiBox{left, L.y + h - 60, 180, 42}
-	L.done = uiBox{left + inner - 180, L.y + h - 60, 180, 42}
+	// Colonne de droite : textes et mer.
+	left = L.x + pad + col + gap
+	y = L.y + 72
+	L.rowY[3] = y // Police
+	L.fonts = tabs(left, y, len(fontChoices))
+	y += 84
+	L.preview = uiBox{left, y, inner, 50}
+	y += 70
+	L.rowY[4] = y // Titres pirates
+	L.titles = uiBox{left + inner - 130, y - 8, 130, 36}
+	y += 48
+	L.rowY[5] = y // Qualité graphique (mer)
+	L.quality = tabs(left, y, len(qualityChoices))
+	y += 92
+	L.rowY[6] = y // Résolution réduite (mer)
+	L.lowRes = uiBox{left + inner - 130, y - 8, 130, 36}
+
+	L.reset = uiBox{L.x + pad, L.y + h - 62, 190, 44}
+	L.done = uiBox{L.x + w - pad - 190, L.y + h - 62, 190, 44}
 	return L
 }
 
@@ -210,6 +208,11 @@ func (g *Game) updateSettingsUI() {
 				resetFaceCache()
 			}
 		}
+		for i, b := range L.uiScales {
+			if b.has(mx, my) {
+				settings.UIScale = uiScaleChoices[i].scale
+			}
+		}
 		for i, b := range L.fonts {
 			if b.has(mx, my) {
 				settings.Font = fontChoices[i].id
@@ -259,9 +262,14 @@ func (g *Game) drawSettingsUI(screen *ebiten.Image) {
 	drawCloseButton(screen, L.closeCX, L.closeCY, 18)
 
 	left := L.x + 30
-	right := L.x + L.w - 30
+	right := L.x + 30 + 400 // bord droit de la colonne de gauche
+	left2 := L.x + 30 + 400 + 36
+	right2 := L.x + L.w - 30
 	label := func(s string, y float64) {
-		drawLabel(screen, s, left, y, 15, true, themeGold)
+		drawLabel(screen, s, left, y, 16, true, themeGold)
+	}
+	label2 := func(s string, y float64) {
+		drawLabel(screen, s, left2, y, 16, true, themeGold)
 	}
 
 	// Luminosité
@@ -279,7 +287,7 @@ func (g *Game) drawSettingsUI(screen *ebiten.Image) {
 	if settings.Muted {
 		volClr = themeMuted
 	}
-	drawText(screen, volTxt, bodyFace(14, true), L.music.x+L.music.w+84, L.music.y-4, volClr, alignRight)
+	drawText(screen, volTxt, bodyFace(14, true), right, L.music.y-4, volClr, alignRight)
 	if settings.Muted {
 		drawButton(screen, L.mute.x, L.mute.y, L.mute.w, L.mute.h, "Son coupé", btnDanger)
 	} else {
@@ -287,6 +295,12 @@ func (g *Game) drawSettingsUI(screen *ebiten.Image) {
 	}
 
 	// Taille du texte
+	label("Taille de l'interface", L.rowY[7])
+	for i, c := range uiScaleChoices {
+		b := L.uiScales[i]
+		drawTab(screen, b.x, b.y, b.w, b.h, c.label, math.Abs(settings.UIScale-c.scale) < 0.001)
+	}
+
 	label("Taille du texte", L.rowY[2])
 	for i, c := range textScaleChoices {
 		b := L.sizes[i]
@@ -294,7 +308,7 @@ func (g *Game) drawSettingsUI(screen *ebiten.Image) {
 	}
 
 	// Police : chaque choix est écrit dans sa propre police.
-	label("Police", L.rowY[3])
+	label2("Police", L.rowY[3])
 	for i, c := range fontChoices {
 		b := L.fonts[i]
 		active := settings.Font == c.id
@@ -317,7 +331,7 @@ func (g *Game) drawSettingsUI(screen *ebiten.Image) {
 	drawText(screen, sample, pf, p.x+14, p.y+p.h/2-14*0.62, themeText, alignLeft)
 
 	// Titres pirates
-	label("Titres en police pirate", L.rowY[4])
+	label2("Titres en police pirate", L.rowY[4])
 	tb := L.titles
 	if settings.PirateTitles {
 		drawButton(screen, tb.x, tb.y, tb.w, tb.h, "Oui", btnPrimary)
@@ -326,9 +340,9 @@ func (g *Game) drawSettingsUI(screen *ebiten.Image) {
 	}
 
 	// Qualité graphique de la mer
-	label("Qualité graphique (mer)", L.rowY[5])
+	label2("Qualité graphique (mer)", L.rowY[5])
 	if note := seaAutoNote(); note != "" {
-		drawText(screen, note, bodyFace(12, false), right, L.rowY[5]+3, themeMuted, alignRight)
+		drawText(screen, note, bodyFace(13, false), right2, L.rowY[5]+3, themeMuted, alignRight)
 	}
 	for i, c := range qualityChoices {
 		b := L.quality[i]
@@ -336,7 +350,7 @@ func (g *Game) drawSettingsUI(screen *ebiten.Image) {
 	}
 
 	// Résolution réduite
-	label("Mer en résolution réduite", L.rowY[6])
+	label2("Mer en résolution réduite", L.rowY[6])
 	lb := L.lowRes
 	switch {
 	case settings.LowRes:

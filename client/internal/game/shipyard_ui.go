@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"math"
 	"strings"
 	"time"
 
@@ -44,7 +45,7 @@ func (g *Game) DrawShipyardMenu(screen *ebiten.Image) {
 
 	w, h := float64(g.screenWidth), float64(g.screenHeight)
 	cx, cy := w/2, h/2
-	winW, winH := 1000.0, 700.0
+	winW, winH := 1000.0, math.Min(700, h-20)
 	winX, winY := cx-winW/2, cy-winH/2
 
 	// Semi-transparent overlay

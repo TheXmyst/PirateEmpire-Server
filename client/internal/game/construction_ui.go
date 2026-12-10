@@ -122,7 +122,7 @@ func (g *Game) DrawConstructionMenu(screen *ebiten.Image) {
 	}
 	w, h := float64(g.screenWidth), float64(g.screenHeight)
 	cx, cy := w/2, h/2
-	winW, winH := 500.0, 600.0
+	winW, winH := 540.0, math.Min(600, h-24)
 
 	drawDimBackground(screen, 110)
 
@@ -278,7 +278,7 @@ func (g *Game) UpdateConstructionMenu() {
 		fmx, fmy := float64(mx), float64(my)
 		w, h := float64(g.screenWidth), float64(g.screenHeight)
 		cx, cy := w/2, h/2
-		winW, winH := 500.0, 600.0
+		winW, winH := 540.0, math.Min(600, h-24)
 		winX, winY := cx-winW/2, cy-winH/2
 
 		// Check Close (Top Right)
