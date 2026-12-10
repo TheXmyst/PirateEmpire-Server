@@ -155,6 +155,7 @@ type UIState struct {
 	ShowCaptainUI       bool       // Show Captain roster/encyclopedia UI
 	CaptainUISelectedID *uuid.UUID // Selected captain ID for details panel
 	CaptainUIScroll     float64    // Scroll position for captain list
+	CaptainDetailScroll float64    // défilement de la fiche (colonne de droite)
 	CaptainUIError      string     // Error message from API
 	CaptainUIBusy       bool       // Busy state while loading captains
 	HoverCaptainButton  bool       // Hover state for Captain button

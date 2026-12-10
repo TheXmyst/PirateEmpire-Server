@@ -73,6 +73,7 @@ var itemTiles = func() map[string]itemTile {
 	m["pearls_50"] = itemTile{"treasure_grid_05", "rare"}
 	m["pearls_100"] = itemTile{"treasure_grid_10", "epic"}
 	m["pearls_200"] = itemTile{"treasure_grid_10", "legendary"}
+	m["coral_pearls"] = itemTile{"treasure_grid_05", "rare"} // perles de corail (compteur du Sac)
 	// Coffres.
 	m["chest_welcome"] = itemTile{"treasure_grid_11", "legendary"}
 	for i, r := range []string{"common", "uncommon", "rare", "epic", "legendary"} {

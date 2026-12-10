@@ -85,8 +85,8 @@ func (g *Game) passLayoutFor(a hudRect) passLayout {
 	var P passLayout
 	y0 := a.y + 86
 	labelW := 78.0
-	P.prev = hudRect{a.x + 16 + labelW, y0 + 26, 30, 198}
-	P.next = hudRect{a.x + a.w - 16 - 30, y0 + 26, 30, 198}
+	P.prev = hudRect{a.x + 16 + labelW, y0 + 26, 30, 218}
+	P.next = hudRect{a.x + a.w - 16 - 30, y0 + 26, 30, 218}
 	gap := 6.0
 	x0 := P.prev.x + P.prev.w + gap
 	cw := (P.next.x - gap - x0 - float64(passPageSize-1)*gap) / passPageSize
@@ -101,12 +101,12 @@ func (g *Game) passLayoutFor(a hudRect) passLayout {
 			}
 			x := x0 + float64(i)*(cw+gap)
 			P.tiers = append(P.tiers, t)
-			P.free = append(P.free, hudRect{x, y0 + 26, cw, 96})
-			P.prem = append(P.prem, hudRect{x, y0 + 128, cw, 96})
+			P.free = append(P.free, hudRect{x, y0 + 26, cw, 106})
+			P.prem = append(P.prem, hudRect{x, y0 + 138, cw, 106})
 		}
 	}
-	P.claim = hudRect{a.x + 16, y0 + 238, 250, 42}
-	P.strip = hudRect{a.x + 16, y0 + 292, a.w - 32, a.h - (y0 + 292 - a.y) - 10}
+	P.claim = hudRect{a.x + 16, y0 + 258, 250, 42}
+	P.strip = hudRect{a.x + 16, y0 + 312, a.w - 32, a.h - (y0 + 312 - a.y) - 10}
 	return P
 }
 
@@ -230,22 +230,27 @@ func (g *Game) drawPassCell(screen *ebiten.Image, r hudRect, grants []client.Gra
 	}
 	fillRoundRect(screen, r.x, r.y, r.w, r.h, 8, fill)
 	strokeRoundRect(screen, r.x, r.y, r.w, r.h, 8, 1.5, border)
-	icon, iconClr := "chest", color.Color(themeGold)
-	if len(grants) > 0 {
-		icon, iconClr = grantIcon(grants[0])
+	tiles, th := rewardTileRects(len(grants), 2, r.x+6, r.y+8, r.w-12, 54, 4)
+	for k, gl := range grants {
+		g.drawRewardTile(screen, gl, tiles[k].x, tiles[k].y, tiles[k].w)
+		g.shop.tips = append(g.shop.tips, tipSpot{tiles[k], grantTip(gl)})
 	}
-	if len(grants) == 0 || !drawItemTileCentered(screen, grantIconKey(grants[0]), grants[0].Rarity, r.x+r.w/2, r.y+19, 30) {
-		drawIcon(screen, icon, r.x+r.w/2, r.y+20, 24, iconClr)
+	f := bodyFace(12, false)
+	ty := r.y + 8 + th + 5
+	maxLines := 2
+	if len(grants) > 1 {
+		maxLines = 1
 	}
-	f := bodyFace(10.5, false)
-	ty := r.y + 38
 	for _, gl := range grants {
-		for _, line := range wrapText(shortGrant(gl), f, r.w-8) {
-			if ty > r.y+r.h-14 {
+		for k, line := range wrapText(grantName(gl), f, r.w-8) {
+			if k == maxLines || ty > r.y+r.h-16 {
 				break
 			}
+			if k == maxLines-1 {
+				line = ellipsize(line, f, r.w-8)
+			}
 			drawText(screen, line, f, r.x+r.w/2, ty, themeText, alignCenter)
-			ty += lineH(13)
+			ty += lineH(15)
 		}
 	}
 	switch {

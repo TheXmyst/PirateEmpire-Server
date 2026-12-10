@@ -56,6 +56,11 @@ type shopUI struct {
 
 	// Petite fenêtre d'information (paiement indisponible, cadeau envoyé...).
 	noticeTitle, notice string
+
+	// Bulles d'aide des tuiles de récompense : les zones dessinées à la
+	// dernière image, et celle touchée (mobile).
+	tips []tipSpot
+	tip  *tipSpot
 }
 
 // ---------------------------------------------------------------------------
@@ -309,7 +314,27 @@ type shopCard struct {
 	r          hudRect
 	buy, gift  hudRect
 	descLines  []string
-	grantLines []string
+	grantLines []string // aperçus (« • … »)
+	tilesH     float64  // hauteur des tuiles du contenu
+}
+
+// packTileRects : les tuiles du contenu d'une offre, à gauche, sur la
+// largeur w (rangées de tuiles de 52 px).
+func packTileRects(n int, x, y, w float64) ([]hudRect, float64) {
+	const size, gap = 52.0, 8.0
+	if n <= 0 {
+		return nil, 0
+	}
+	per := int((w + gap) / (size + gap))
+	if per < 1 {
+		per = 1
+	}
+	out := make([]hudRect, 0, n)
+	for i := 0; i < n; i++ {
+		out = append(out, hudRect{x + float64(i%per)*(size+gap), y + float64(i/per)*(size+gap), size, size})
+	}
+	rows := (n + per - 1) / per
+	return out, float64(rows)*size + float64(rows-1)*gap
 }
 
 type shopLayout struct {
@@ -332,10 +357,10 @@ const shopCardGap = 12.0
 
 // shopTabNaturalH : hauteur dont les onglets Récompenses et Passe ont besoin.
 // Sur un écran plus court, ils défilent.
-var shopTabNaturalH = map[string]float64{"daily": 490, "pass": 492}
+var shopTabNaturalH = map[string]float64{"daily": 506, "pass": 520}
 
 // dailyCellH : hauteur d'une case du calendrier.
-const dailyCellH = 196.0
+const dailyCellH = 212.0
 
 func (g *Game) shopLayout() shopLayout {
 	s := &g.shop
@@ -425,15 +450,14 @@ func (g *Game) shopLayout() shopLayout {
 			cy += rowH + shopCardGap
 			rowH = 0
 		}
-		textW := colW - 92
+		textW := colW - 106
 		c := shopCard{pack: p}
 		c.descLines = wrapText(p.Description, desc, textW)
-		content := "Contenu : " + grantLinesText(p.Grants)
-		c.grantLines = wrapText(content, small, textW)
+		_, c.tilesH = packTileRects(len(p.Grants), 0, 0, textW)
 		for _, pv := range p.Preview {
 			c.grantLines = append(c.grantLines, wrapText("• "+pv, small, textW)...)
 		}
-		ch := 44 + float64(len(c.descLines))*lineH(17) + 8 + float64(len(c.grantLines))*lineH(16) + 62
+		ch := 44 + float64(len(c.descLines))*lineH(17) + 10 + c.tilesH + 8 + float64(len(c.grantLines))*lineH(16) + 62
 		ch = math.Max(ch, 170)
 		c.r = hudRect{L.list.x + 12 + float64(col)*(colW+shopCardGap), cy, colW, ch}
 		rowH = math.Max(rowH, ch)
@@ -476,6 +500,7 @@ func (g *Game) drawShopUI(screen *ebiten.Image) {
 		return
 	}
 	L := g.shopLayout()
+	s.tips = s.tips[:0]
 	drawDimBackground(screen, 160)
 	scrollBlocker(L.win.x, L.win.y, L.win.w, L.win.h)
 	drawWindowFrame(screen, L.win.x, L.win.y, L.win.w, L.win.h, "Boutique")
@@ -507,6 +532,7 @@ func (g *Game) drawShopUI(screen *ebiten.Image) {
 	}
 	f := bodyFace(12.5, true)
 	drawText(screen, ellipsize(foot, f, L.area.w), f, L.win.x+L.win.w/2, L.win.y+L.win.h-32, clr, alignCenter)
+	g.drawShopTip(screen, L)
 
 	if s.gift != nil {
 		g.drawShopGift(screen)
@@ -602,24 +628,20 @@ func (g *Game) drawDailyCell(screen *ebiten.Image, r hudRect, day client.DailyRe
 	strokeRoundRect(screen, r.x, r.y, r.w, r.h, 10, 2, border)
 
 	drawText(screen, fmt.Sprintf("Jour %d", day.Day), titleFace(17), r.x+r.w/2, r.y+8, themeText, alignCenter)
-	// Icône de la récompense principale.
-	icon, iconClr := "chest", color.Color(themeGold)
-	if len(day.Grants) > 0 {
-		icon, iconClr = grantIcon(day.Grants[0])
+	// Les récompenses en tuiles (2 par rangée), puis leur nom en dessous.
+	tiles, th := rewardTileRects(len(day.Grants), 2, r.x+8, r.y+38, r.w-16, 60, 6)
+	for i, gl := range day.Grants {
+		g.drawRewardTile(screen, gl, tiles[i].x, tiles[i].y, tiles[i].w)
+		g.shop.tips = append(g.shop.tips, tipSpot{tiles[i], grantTip(gl)})
 	}
-	if len(day.Grants) == 0 || !drawItemTileCentered(screen, grantIconKey(day.Grants[0]), day.Grants[0].Rarity, r.x+r.w/2, r.y+52, 42) {
-		drawIcon(screen, icon, r.x+r.w/2, r.y+54, 34, iconClr)
-	}
-	f := bodyFace(11, false)
-	ty := r.y + 80
+	f := bodyFace(12, false)
+	ty := r.y + 38 + th + 8
 	for _, gl := range day.Grants {
-		for _, line := range wrapText(shortGrant(gl), f, r.w-12) {
-			if ty > r.y+r.h-36 {
-				break
-			}
-			drawText(screen, line, f, r.x+r.w/2, ty, themeText, alignCenter)
-			ty += lineH(14)
+		if ty > r.y+r.h-40 {
+			break
 		}
+		drawText(screen, ellipsize(grantName(gl), f, r.w-10), f, r.x+r.w/2, ty, themeText, alignCenter)
+		ty += lineH(16)
 	}
 	state, clr := "", color.Color(themeMuted)
 	switch {
@@ -808,18 +830,28 @@ func (g *Game) drawShopCard(screen *ebiten.Image, c shopCard) {
 	if icon == "" {
 		icon = "chest"
 	}
-	vector.DrawFilledCircle(screen, float32(r.x+44), float32(r.y+50), 30, color.NRGBA{20, 12, 6, 200}, vecAA)
-	vector.StrokeCircle(screen, float32(r.x+44), float32(r.y+50), 30, 2, iconClr, vecAA)
-	drawIcon(screen, icon, r.x+44, r.y+50, 34, iconClr)
+	if len(c.pack.Grants) == 1 && c.pack.Icon != "crown" && grantIconKey(c.pack.Grants[0]) != "" && drawItemTile(screen, grantIconKey(c.pack.Grants[0]), c.pack.Grants[0].Rarity, r.x+14, r.y+16, 72) {
+		// Un seul objet : son icône peinte en médaillon.
+	} else {
+		vector.DrawFilledCircle(screen, float32(r.x+50), float32(r.y+52), 34, color.NRGBA{20, 12, 6, 200}, vecAA)
+		vector.StrokeCircle(screen, float32(r.x+50), float32(r.y+52), 34, 2, iconClr, vecAA)
+		drawIcon(screen, icon, r.x+50, r.y+52, 38, iconClr)
+	}
 
-	tx := r.x + 84
+	tx := r.x + 98
 	drawText(screen, c.pack.Name, bodyFace(16, true), tx, r.y+14, themeText, alignLeft)
 	ty := r.y + 44
 	for _, l := range c.descLines {
 		drawText(screen, l, bodyFace(12.5, false), tx, ty, themeMuted, alignLeft)
 		ty += lineH(17)
 	}
-	ty += 8
+	ty += 10
+	tiles, _ := packTileRects(len(c.pack.Grants), tx, ty, r.w-106)
+	for k, gl := range c.pack.Grants {
+		g.drawRewardTile(screen, gl, tiles[k].x, tiles[k].y, tiles[k].w)
+		s.tips = append(s.tips, tipSpot{tiles[k], grantTip(gl)})
+	}
+	ty += c.tilesH + 8
 	for _, l := range c.grantLines {
 		drawText(screen, l, bodyFace(12, false), tx, ty, themeGold, alignLeft)
 		ty += lineH(16)
@@ -1021,7 +1053,7 @@ func (g *Game) UpdateShopUI() bool {
 	for i, t := range g.shopTabs() {
 		if L.tabs[i].has(mx, my) {
 			if s.tab != t.ID {
-				s.tab, s.scrollY, s.areaY = t.ID, 0, 0
+				s.tab, s.scrollY, s.areaY, s.tip = t.ID, 0, 0, nil
 			}
 			return true
 		}
@@ -1031,6 +1063,15 @@ func (g *Game) UpdateShopUI() bool {
 	}
 	if (s.tab == "daily" || s.tab == "pass") && !L.view.has(mx, my) {
 		return true
+	}
+	// Toucher une récompense montre son nom (et le clic continue).
+	s.tip = nil
+	for i := range s.tips {
+		if s.tips[i].r.has(mx, my) {
+			t := s.tips[i]
+			s.tip = &t
+			break
+		}
 	}
 	if s.tab == "daily" {
 		if s.daily != nil && s.daily.CanClaim && L.claim.has(mx, my) {
@@ -1066,4 +1107,39 @@ func (g *Game) UpdateShopUI() bool {
 		}
 	}
 	return true
+}
+
+// drawShopTip : la bulle de la récompense survolée (PC) ou touchée (mobile),
+// seulement si sa tuile est visible.
+func (g *Game) drawShopTip(screen *ebiten.Image, L shopLayout) {
+	s := &g.shop
+	if s.gift != nil || s.notice != "" {
+		return
+	}
+	vis := L.view
+	if s.tab != "daily" && s.tab != "pass" {
+		vis = L.list
+	}
+	show := func(t tipSpot) bool {
+		if t.r.y+t.r.h/2 < vis.y || t.r.y+t.r.h/2 > vis.y+vis.h {
+			return false
+		}
+		g.drawTipBubble(screen, t.text, t.r)
+		return true
+	}
+	if !pointer.usingTouch {
+		for _, t := range s.tips {
+			if isHovered(t.r.x, t.r.y, t.r.w, t.r.h) && show(t) {
+				return
+			}
+		}
+	}
+	if s.tip != nil {
+		for _, t := range s.tips { // la tuile a pu bouger (défilement)
+			if t.text == s.tip.text && math.Abs(t.r.x-s.tip.r.x) < 1 {
+				show(t)
+				return
+			}
+		}
+	}
 }

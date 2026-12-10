@@ -42,6 +42,22 @@ const (
 	bagTabMisc
 )
 
+// bagWalletItems : les tickets de recrutement et les perles de corail ne
+// sont pas des objets du serveur (ce sont des compteurs du joueur), mais on
+// les montre dans Boosts & Divers comme des objets, avec leur icône.
+func bagWalletItems(inv *client.Inventory) []client.InventoryItem {
+	var out []client.InventoryItem
+	if inv.Tickets > 0 {
+		out = append(out, client.InventoryItem{ID: "tickets", Name: "Tickets de recrutement", Category: "wallet_tickets",
+			Qty: inv.Tickets, Usable: true, Description: "Pour recruter des capitaines à la Taverne."})
+	}
+	if inv.CoralPearls > 0 {
+		out = append(out, client.InventoryItem{ID: "coral_pearls", Name: "Perles de corail", Category: "wallet_pearls",
+			Resource: "coral_pearl", Qty: inv.CoralPearls, Usable: true, Description: "Pour fusionner des pièces d'équipement à la Forge."})
+	}
+	return out
+}
+
 // bagTabOf : l'onglet d'un objet (hors « Tout »).
 func bagTabOf(it client.InventoryItem) int {
 	switch it.Category {
@@ -104,7 +120,7 @@ func (g *Game) bagItems(tab int) []client.InventoryItem {
 		return nil
 	}
 	var out []client.InventoryItem
-	for _, it := range v.data.Items {
+	for _, it := range append(bagWalletItems(v.data), v.data.Items...) {
 		if it.Qty <= 0 {
 			continue
 		}
@@ -141,7 +157,11 @@ func (g *Game) bagItems(tab int) []client.InventoryItem {
 				return bagSlotRank(a.Slot) < bagSlotRank(b.Slot)
 			}
 		case a.Category != b.Category:
-			// coffres avant les caisses, boucliers avant les tickets...
+			// tickets et perles d'abord, puis coffres avant les caisses,
+			// boucliers avant les tickets garantis...
+			if wa, wb := strings.HasPrefix(a.Category, "wallet_"), strings.HasPrefix(b.Category, "wallet_"); wa != wb {
+				return wa
+			}
 			return a.Category < b.Category
 		}
 		return a.Name < b.Name
@@ -164,7 +184,7 @@ func (g *Game) bagTabCount(tab int) int {
 		return 0
 	}
 	n := 0
-	for _, it := range g.inv.data.Items {
+	for _, it := range append(bagWalletItems(g.inv.data), g.inv.data.Items...) {
 		if it.Qty > 0 && (tab == bagTabAll || bagTabOf(it) == tab) {
 			n++
 		}
@@ -336,8 +356,10 @@ func (g *Game) bagRow(it client.InventoryItem, r hudRect) invRow {
 		switch it.Category {
 		case "chest":
 			row.label = "Ouvrir"
-		case "summon_ticket":
+		case "summon_ticket", "wallet_tickets":
 			row.label = "À la Taverne"
+		case "wallet_pearls":
+			row.label = "À la Forge"
 		}
 		if it.Qty > 1 && (it.Category == "chest" || it.Category == "resource") {
 			row.hasAll = true
@@ -382,13 +404,6 @@ func (g *Game) drawInventoryUI(screen *ebiten.Image) {
 	drawDimBackground(screen, 150)
 	drawWindowFrame(screen, L.win.x, L.win.y, L.win.w, L.win.h, "Sac")
 	drawCloseButton(screen, L.close.x+16, L.close.y+16, 16)
-	if v.data != nil {
-		info := fmt.Sprintf("Tickets : %d", v.data.Tickets)
-		if v.data.CoralPearls > 0 {
-			info += fmt.Sprintf("   ·   Perles : %d", v.data.CoralPearls)
-		}
-		drawText(screen, info, bodyFace(15, true), L.close.x-16, L.win.y+20, themeGold, alignRight)
-	}
 
 	// Onglets
 	for i, t := range bagTabs {
@@ -1008,8 +1023,11 @@ func (g *Game) UpdateInventoryUI() bool {
 				if row.kind != btnDisabled {
 					v.picker = it.ID
 				}
-			case "summon_ticket":
+			case "summon_ticket", "wallet_tickets":
 				g.openTavernFromBag()
+			case "wallet_pearls":
+				g.inv.open, g.inv.picker, g.inv.loot = false, "", nil
+				g.openForgeUI()
 			case "production_boost":
 				g.openBoostForItem(it)
 			default:
