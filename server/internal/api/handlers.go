@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"math/rand"
 	"net/http"
 	"os"
@@ -2187,6 +2188,9 @@ func GetCaptains(c echo.Context) error {
 		// Stats de duel et équipement porté
 		Stats     economy.CaptainStats `json:"stats"`
 		Equipment []EquippedItem       `json:"equipment"`
+		// Montée de rareté (10/12/2026)
+		AscendCheck
+		TalentBonusPct int `json:"talent_bonus_pct,omitempty"` // talent en plus (raretés gagnées)
 	}
 
 	// Load shards
@@ -2196,6 +2200,15 @@ func GetCaptains(c echo.Context) error {
 		for _, w := range wallets {
 			shardsMap[w.TemplateID] = w.Shards
 		}
+	}
+
+	// Montée de rareté : capitaine de la semaine, Larmes, Cœurs et or.
+	ascCfg := economy.GetAscensionConfig()
+	weekCaptain, _ := economy.WeekCaptainFor(playerID, nowFunc())
+	tears, hearts := itemCount(db, playerID, ascCfg.TearsItem), itemCount(db, playerID, ascCfg.HeartItem)
+	gold := 0.0
+	if island, err := loadItemIsland(db, playerID); err == nil {
+		gold = island.Resources[domain.Gold]
 	}
 
 	responses := make([]CaptainResponse, 0, len(captains))
@@ -2211,6 +2224,11 @@ func GetCaptains(c echo.Context) error {
 		maxStars := economy.GetMaxStars(captain.Rarity)
 		if captain.Stars < maxStars && cost > 0 && shards >= cost {
 			canUpgrade = true
+		}
+		// Capitaine monté : prochaine demi-étoile de couleur.
+		if economy.IsAscended(&captain) {
+			cost, _ = economy.HalfStarCost(captain.Rarity, captain.AscStars)
+			canUpgrade = captain.AscStars < economy.MaxAscStars && cost > 0 && shards >= cost
 		}
 
 		// Log captain passive computation (once per request, not spammy)
@@ -2245,6 +2263,8 @@ func GetCaptains(c echo.Context) error {
 			CanUpgrade:                 canUpgrade,
 			Stats:                      economy.ComputeCaptainStats(&captain),
 			Equipment:                  equippedItems(&captain),
+			AscendCheck:                ascendCheck(&captain, weekCaptain, shards, tears, hearts, gold),
+			TalentBonusPct:             int(math.Round((economy.TalentMultiplier(&captain) - 1) * 100)),
 		}
 		responses = append(responses, response)
 	}
@@ -2691,6 +2711,27 @@ func UpgradeCaptainStars(c echo.Context) error {
 	if captain.PlayerID != playerID {
 		tx.Rollback()
 		return c.JSON(http.StatusForbidden, map[string]string{"error": "Ce capitaine ne vous appartient pas"})
+	}
+
+	// Capitaine monté de rareté : une demi-étoile de couleur (10/12/2026).
+	if economy.IsAscended(&captain) {
+		ascBefore := captain.AscStars
+		cost, after, err := upgradeHalfStar(tx, playerID, &captain)
+		if err != nil {
+			tx.Rollback()
+			return gearError(c, err)
+		}
+		if err := tx.Commit().Error; err != nil {
+			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Échec de la sauvegarde"})
+		}
+		fmt.Printf("[STARS] half-star player=%s captain=%s rarity=%s asc=%d->%d cost=%d remaining=%d\n",
+			playerID, captain.ID, captain.Rarity, ascBefore, captain.AscStars, cost, after)
+		return c.JSON(http.StatusOK, map[string]interface{}{
+			"message":      "Demi-étoile gagnée",
+			"captain":      captain.ToDTO(),
+			"shards_after": after,
+			"cost":         cost,
+		})
 	}
 
 	// Check if already at max stars (Stars == MaxStars means fully upgraded)

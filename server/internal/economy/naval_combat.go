@@ -616,12 +616,18 @@ func GetCaptainInjuryDuration(rarity domain.CaptainRarity) time.Duration {
 	switch rarity {
 	case domain.RarityCommon:
 		return 30 * time.Minute
+	case domain.RarityUncommon:
+		return time.Hour
 	case domain.RarityRare:
 		return 2 * time.Hour
+	case domain.RarityEpic:
+		return 210 * time.Minute
 	case domain.RarityLegendary:
 		return 5 * time.Hour
 	case domain.RarityUltra:
 		return 8 * time.Hour
+	case domain.RarityLR:
+		return 10 * time.Hour
 	default:
 		return 30 * time.Minute // Default to common
 	}

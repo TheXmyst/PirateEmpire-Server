@@ -140,9 +140,10 @@ type UIState struct {
 	DraggingMilitiaGunner  bool // True when dragging gunner slider
 
 	// Dev Tools
-	LocalizationMode bool // Localization mode: hide DevMenu, show coords overlay
-	DevActionBusy    bool // Busy state while executing dev action and refreshing status
-	DevSimTier       int  // Selected enemy tier for combat simulator (default 1)
+	LocalizationMode bool    // Localization mode: hide DevMenu, show coords overlay
+	DevActionBusy    bool    // Busy state while executing dev action and refreshing status
+	DevSimTier       int     // Selected enemy tier for combat simulator (default 1)
+	DevMenuScroll    float64 // défilement du corps du menu dev (F1)
 	// Remise à niveau des technos (menu dev, dev_tech_rollback_ui.go)
 	DevTechView       bool
 	DevTechUser       string

@@ -74,7 +74,7 @@ func bagTabOf(it client.InventoryItem) int {
 var categoryLabelFR = map[string]string{
 	"speedup": "Accélérateur", "resource": "Caisse", "chest": "Coffre", "shield": "Bouclier",
 	"summon_ticket": "Ticket garanti", "production_boost": "Boost de production",
-	"equipment": "Équipement de capitaine",
+	"equipment": "Équipement de capitaine", "material": "Matériau (montée de rareté)",
 }
 
 // Emplacements d'équipement (même ordre que la fiche du capitaine).

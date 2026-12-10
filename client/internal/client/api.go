@@ -583,6 +583,15 @@ type Captain struct {
 	// Stats de duel et équipement porté (calculés par le serveur)
 	Stats     CaptainStats   `json:"stats"`
 	Equipment []EquippedItem `json:"equipment"`
+	// Montée de rareté (10/12/2026)
+	AscStars       int            `json:"asc_stars"`     // demi-étoiles de couleur (0..10)
+	NativeRarity   string         `json:"native_rarity"` // rareté d'origine
+	CanAscend      bool           `json:"can_ascend"`
+	AscendReason   string         `json:"ascend_reason,omitempty"`
+	AscendTo       string         `json:"ascend_to,omitempty"`
+	AscendCost     *AscensionCost `json:"ascend_cost,omitempty"`
+	IsWeekCaptain  bool           `json:"is_week_captain"`
+	TalentBonusPct int            `json:"talent_bonus_pct,omitempty"`
 }
 
 func (c *APIClient) GetCaptains() ([]Captain, error) {

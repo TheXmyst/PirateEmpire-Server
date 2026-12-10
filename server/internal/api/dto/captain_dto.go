@@ -15,6 +15,8 @@ type CaptainDTO struct {
     Level          int        `json:"level"`
     XP             int        `json:"xp"`
     Stars          int        `json:"stars"`
+    AscStars       int        `json:"asc_stars"`     // demi-étoiles de couleur (0..10)
+    NativeRarity   string     `json:"native_rarity"` // rareté d'origine (Taverne)
     SkillID        string     `json:"skill_id"`
     AssignedShipID *string    `json:"assigned_ship_id,omitempty"`
     InjuredUntil   *time.Time `json:"injured_until,omitempty"`

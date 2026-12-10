@@ -209,6 +209,8 @@ func rarityColor(r string) color.Color {
 		return color.RGBA{240, 190, 60, 255}
 	case "ultra":
 		return color.RGBA{214, 120, 255, 255}
+	case "lr":
+		return color.RGBA{235, 60, 55, 255} // LR : rouge (montée de rareté)
 	case "epic":
 		return color.RGBA{190, 120, 230, 255}
 	case "uncommon":
@@ -225,6 +227,8 @@ func rarityLabel(r string) string {
 		return "Légendaire"
 	case "ultra":
 		return "UL · Ultra rare"
+	case "lr":
+		return "LR · Légende rouge"
 	case "epic":
 		return "Épique"
 	case "uncommon":

@@ -105,6 +105,9 @@ var itemTiles = func() map[string]itemTile {
 	m["tickets"] = itemTile{"boost_grid_12", "rare"} // tickets de recrutement (Taverne)
 	m["ticket_legendary"] = itemTile{"boost_grid_13", "legendary"}
 	m["ticket_ultra"] = itemTile{"boost_grid_14", "ultra"}
+	// Montée de rareté des capitaines (10/12/2026) : icônes provisoires.
+	m["mat_kraken_tear"] = itemTile{"mat_tear", "epic"}
+	m["mat_leviathan_heart"] = itemTile{"mat_heart", "lr"}
 	return m
 }()
 
@@ -310,7 +313,7 @@ func drawRarityFrame(screen *ebiten.Image, rarity string, x, y, size float64) {
 func buildRarityFrame(rarity string, s int) *image.NRGBA {
 	cr, cg, cb, _ := rarityColor(rarity).RGBA()
 	base := [3]float64{float64(cr >> 8), float64(cg >> 8), float64(cb >> 8)}
-	glow := rarity == "epic" || rarity == "legendary" || rarity == "ultra"
+	glow := rarity == "epic" || rarity == "legendary" || rarity == "ultra" || rarity == "lr"
 	img := image.NewNRGBA(image.Rect(0, 0, s, s))
 	S := float64(s)
 	rad := S * 0.16

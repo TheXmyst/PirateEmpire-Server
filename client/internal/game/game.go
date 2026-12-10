@@ -44,9 +44,9 @@ type Game struct {
 
 	waterShader *ebiten.Shader
 
-	bgImage  *ebiten.Image
-	bgScale  float64 // taille du monde / taille de l'image (1 sur PC)
-	loginBG  *ebiten.Image
+	bgImage *ebiten.Image
+	bgScale float64 // taille du monde / taille de l'image (1 sur PC)
+	loginBG *ebiten.Image
 
 	iconWood      *ebiten.Image
 	iconGold      *ebiten.Image
@@ -162,14 +162,15 @@ type Game struct {
 	// Journal de quêtes (quest_ui.go)
 	quest     questUI
 	inv       invUI
-	forge     forgeUI     // fenêtre de la Forge (forge_ui.go)
-	shop      shopUI      // Boutique et récompenses de connexion
-	boost     boostUI     // choix du bâtiment / du boost de production
-	mail      mailUI      // messagerie (mail_ui.go)
-	mailAdmin mailAdminUI // annonce admin du menu dev (mail_admin_ui.go)
-	giveAdmin giveAdminUI // dons d'objets du menu dev (dev_give_items_ui.go)
-	devAccess devAccessUI // accès dev donné à d'autres joueurs (dev_access_ui.go)
-	rum       rumGateUI   // fenêtre « Rhum à bord » avant un départ (rum_gate_ui.go)
+	forge     forgeUI        // fenêtre de la Forge (forge_ui.go)
+	asc       ascensionState // montée de rareté des capitaines (ascension_ui.go)
+	shop      shopUI         // Boutique et récompenses de connexion
+	boost     boostUI        // choix du bâtiment / du boost de production
+	mail      mailUI         // messagerie (mail_ui.go)
+	mailAdmin mailAdminUI    // annonce admin du menu dev (mail_admin_ui.go)
+	giveAdmin giveAdminUI    // dons d'objets du menu dev (dev_give_items_ui.go)
+	devAccess devAccessUI    // accès dev donné à d'autres joueurs (dev_access_ui.go)
+	rum       rumGateUI      // fenêtre « Rhum à bord » avant un départ (rum_gate_ui.go)
 	tut       tutorialUI
 
 	settingsUI settingsUIState // fenêtre Réglages (settings_ui.go)

@@ -573,26 +573,34 @@ type CaptainRarity string
 
 const (
 	RarityCommon    CaptainRarity = "common"
+	RarityUncommon  CaptainRarity = "uncommon" // peu commun : par montée seulement
 	RarityRare      CaptainRarity = "rare"
+	RarityEpic      CaptainRarity = "epic" // épique : par montée seulement
 	RarityLegendary CaptainRarity = "legendary"
 	RarityUltra     CaptainRarity = "ultra" // UL : ultra rare
+	RarityLR        CaptainRarity = "lr"    // LR : par montée seulement
 )
 
 // Captain represents a ship captain owned by a player
 type Captain struct {
-	ID             uuid.UUID     `json:"id" gorm:"type:uuid;primary_key;"`
-	PlayerID       uuid.UUID     `json:"player_id" gorm:"type:uuid;index"`
-	TemplateID     string        `json:"template_id"` // e.g. "black_gale", "red_isabella"
-	Name           string        `json:"name"`
-	Rarity         CaptainRarity `json:"rarity"` // common, rare, legendary, ultra
-	Level          int           `json:"level" gorm:"default:1"`
-	XP             int           `json:"xp" gorm:"default:0"`
-	Stars          int           `json:"stars" gorm:"default:0"`                              // 0-based, max depends on rarity
-	SkillID        string        `json:"skill_id"`                                            // identifier for the main skill
-	AssignedShipID *uuid.UUID    `json:"assigned_ship_id" gorm:"type:uuid;index"`             // nullable, indexed
-	InjuredUntil   *time.Time    `json:"injured_until,omitempty" gorm:"column:injured_until"` // Nullable, captain injury until this time
-	CreatedAt      time.Time     `json:"created_at"`
-	UpdatedAt      time.Time     `json:"updated_at"`
+	ID         uuid.UUID     `json:"id" gorm:"type:uuid;primary_key;"`
+	PlayerID   uuid.UUID     `json:"player_id" gorm:"type:uuid;index"`
+	TemplateID string        `json:"template_id"` // e.g. "black_gale", "red_isabella"
+	Name       string        `json:"name"`
+	Rarity     CaptainRarity `json:"rarity"` // rareté actuelle (common ... lr), voir economy.RarityLadder
+	Level      int           `json:"level" gorm:"default:1"`
+	XP         int           `json:"xp" gorm:"default:0"`
+	Stars      int           `json:"stars" gorm:"default:0"` // 0-based, max depends on rarity
+	// AscStars : demi-étoiles de couleur gagnées dans la rareté actuelle
+	// quand le capitaine est monté au-dessus de sa rareté d'origine (0..10).
+	// Ses 5 étoiles jaunes (Stars) restent ; les demi-étoiles les remplacent
+	// à l'affichage. Remis à 0 à chaque montée de rareté.
+	AscStars       int        `json:"asc_stars" gorm:"default:0"`
+	SkillID        string     `json:"skill_id"`                                            // identifier for the main skill
+	AssignedShipID *uuid.UUID `json:"assigned_ship_id" gorm:"type:uuid;index"`             // nullable, indexed
+	InjuredUntil   *time.Time `json:"injured_until,omitempty" gorm:"column:injured_until"` // Nullable, captain injury until this time
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
 
 	// Equipment : pièces portées, emplacement -> id d'objet (configs/items.json).
 	// Lecture seule pour GORM : on ne l'écrit que par un UPDATE dédié

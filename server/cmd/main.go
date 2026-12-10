@@ -87,6 +87,10 @@ func main() {
 	if err := economy.LoadCaptainStatsConfig("configs/captain_stats.json"); err != nil {
 		panic(err)
 	}
+	// Montée de rareté des capitaines (après les objets : Larmes et Cœurs)
+	if err := economy.LoadAscensionConfig("configs/captain_ascension.json"); err != nil {
+		panic(err)
+	}
 	// Quêtes de progression (après les bâtiments : les quêtes Bâtiments en dépendent)
 	if err := economy.LoadQuestConfig("configs/quests.json"); err != nil {
 		panic(err)
@@ -259,6 +263,8 @@ func main() {
 		protected.POST("/captains/assign", api.AssignCaptain)
 		protected.POST("/captains/unassign", api.UnassignCaptain)
 		protected.POST("/captains/upgrade-stars", api.UpgradeCaptainStars)
+		protected.POST("/captains/ascend", api.AscendCaptain) // montée de rareté (10/12/2026)
+		protected.GET("/ascension", api.GetAscension)
 		protected.POST("/captains/equip", api.EquipCaptain, api.CountsForQuests(economy.DailyCounterEquips))
 		protected.POST("/captains/unequip", api.UnequipCaptain)
 		// Forge : fusion d'équipement (07/12/2026)
@@ -378,6 +384,7 @@ func main() {
 			devRoutes.POST("/grant-captain", api.DevGrantCaptain)
 			devRoutes.POST("/grant-tickets", api.DevGrantTickets)
 			devRoutes.POST("/grant-pearls", api.DevGrantPearls)
+			devRoutes.POST("/ascension", api.DevAscension)
 			devRoutes.POST("/simulate-engagement", api.DevSimulateEngagement)
 			devRoutes.POST("/set-ship-militia", api.DevSetShipMilitia)
 			devRoutes.POST("/set-ship-crew", api.DevSetShipMilitia)

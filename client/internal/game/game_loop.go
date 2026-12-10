@@ -218,9 +218,6 @@ func (g *Game) drawGame(screen *ebiten.Image) {
 		g.DrawLocalizationOverlay(screen)
 	}
 
-	if g.showDevMenu && !g.ui.LocalizationMode {
-		g.DrawDevTool(screen)
-	}
 
 	g.DrawShipyardMenu(screen)
 	g.DrawTavernUI(screen)
@@ -232,6 +229,10 @@ func (g *Game) drawGame(screen *ebiten.Image) {
 	g.DrawBuildingTooltips(screen)
 	g.DrawBuildingModal(screen)
 	g.DrawBuildButton(screen)
+	// Menu dev au-dessus de la barre du bas (sur téléphone, il la recouvre).
+	if g.showDevMenu && !g.ui.LocalizationMode {
+		g.DrawDevTool(screen)
+	}
 	g.DrawConstructionMenu(screen)
 	g.DrawFleetUI(screen)
 	g.DrawSocialUI(screen)
