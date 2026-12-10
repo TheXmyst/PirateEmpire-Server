@@ -233,13 +233,19 @@ func (g *Game) DrawForgeUI(screen *ebiten.Image) {
 	drawWindowFrame(screen, win.x, win.y, win.w, win.h, "Forge")
 	drawCloseButton(screen, L.close.x+16, L.close.y+16, 16)
 
-	drawText(screen, "Fusionne 2 pièces identiques pour tenter d'obtenir une pièce plus rare.",
-		bodyFace(13, false), win.x+22, win.y+58, themeMuted, alignLeft)
+	// Le compteur de perles va sur la ligne du titre, à gauche de la croix :
+	// même avec un très grand nombre, il ne passe plus sur la phrase.
+	pf := bodyFace(15, true)
 	pearls := fmt.Sprintf("Perles de corail : %s", formatThousands(float64(g.forgePearls())))
-	px := win.x + win.w - 40 - textWidth(pearls, bodyFace(15, true)) - 22
-	fillRoundRect(screen, px, win.y+58, 14, 14, 7, pearlColor)
-	fillRoundRect(screen, px+3, win.y+61, 4, 4, 2, color.RGBA{255, 255, 255, 220})
-	drawText(screen, pearls, bodyFace(15, true), win.x+win.w-40, win.y+57, themeGold, alignRight)
+	right := L.close.x - 18
+	pw := textWidth(pearls, pf)
+	px := right - pw - 22
+	fillRoundRect(screen, px, win.y+22, 14, 14, 7, pearlColor)
+	fillRoundRect(screen, px+3, win.y+25, 4, 4, 2, color.RGBA{255, 255, 255, 220})
+	drawText(screen, pearls, pf, right, win.y+21, themeGold, alignRight)
+	df := bodyFace(13, false)
+	drawText(screen, ellipsize("Fusionne 2 pièces identiques pour tenter d'obtenir une pièce plus rare.", df, win.w-44),
+		df, win.x+22, win.y+58, themeMuted, alignLeft)
 
 	// Liste des pièces du Sac.
 	lr := L.list
