@@ -2,16 +2,13 @@ package game
 
 import (
 	"fmt"
-	"image"
 	"image/color"
-	"math"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/TheXmyst/Sea-Dogs/client/internal/client"
 	"github.com/google/uuid"
-	"github.com/hajimehoshi/ebiten/v2"
 )
 
 // inventory_ui.go : le Sac et les accélérateurs.
@@ -32,9 +29,15 @@ type invUI struct {
 	busy      bool
 	lastFetch time.Time
 
-	open    bool
-	scrollY float64
-	err     string
+	open   bool
+	err    string
+	tab    int        // onglet du Sac (voir bagTabs)
+	scroll [5]float64 // défilement de chaque onglet
+	eqSlot string     // filtre Équipements : emplacement ("" = tous)
+	eqRar  string     // filtre Équipements : rareté ("" = toutes)
+	selID  string     // pièce d'équipement choisie (encart de droite)
+	picker string     // accélérateur dont on choisit le chrono ("" = fermé)
+	loot   *bagLoot   // récapitulatif du dernier coffre ouvert
 }
 
 // ---------------------------------------------------------------------------
@@ -87,6 +90,7 @@ func (g *Game) useItem(id string, qty int) {
 	}
 	v.busy = true
 	v.err = ""
+	from := g.lootSource(id, qty) // avant que l'objet ne quitte le Sac
 	go func() {
 		defer func() { v.busy = false }()
 		res, err := g.api.UseItem(id, qty)
@@ -96,11 +100,16 @@ func (g *Game) useItem(id string, qty int) {
 		}
 		v.data = &res.Inventory
 		v.lastFetch = time.Now()
-		msg := res.Message
-		if txt := g.grantsTextOf(res.Granted); txt != "" {
-			msg = "Reçu : " + txt
+		if v.open && len(res.Granted) > 0 {
+			// Récapitulatif dans le Sac (un seul, même pour « Tout (N) »).
+			v.loot = &bagLoot{from: from, grants: res.Granted}
+		} else {
+			msg := res.Message
+			if txt := g.grantsTextOf(res.Granted); txt != "" {
+				msg = "Reçu : " + txt
+			}
+			g.showToast(msg)
 		}
-		g.showToast(msg)
 		g.refreshStatusSoon()
 	}()
 }
@@ -389,246 +398,6 @@ func speedupTotalText(items []client.ItemGrant) string {
 		return ""
 	}
 	return "accél. " + humanDuration(secs)
-}
-
-// ---------------------------------------------------------------------------
-// Sac : géométrie partagée par l'affichage et les clics
-
-type invRow struct {
-	item           client.InventoryItem
-	r, use, useAll hudRect
-	hasUse, hasAll bool
-}
-
-type invLayout struct {
-	win, close, list hudRect
-	rows             []invRow
-	contentH         float64
-}
-
-const invRowH, invRowGap = 74.0, 8.0
-
-func (g *Game) invLayout() invLayout {
-	w := math.Min(640, float64(g.screenWidth)-40)
-	h := math.Min(560, float64(g.screenHeight)-40)
-	L := invLayout{win: hudRect{float64(g.screenWidth)/2 - w/2, float64(g.screenHeight)/2 - h/2, w, h}}
-	x, y := L.win.x, L.win.y
-	L.close = hudRect{x + w - 46, y + 11, 32, 32}
-	L.list = hudRect{x + 20, y + 70, w - 40, h - 70 - 34}
-	if g.inv.data == nil {
-		return L
-	}
-	cy := L.list.y + 10 - g.inv.scrollY
-	for _, it := range g.inv.data.Items {
-		row := invRow{item: it, r: hudRect{L.list.x + 10, cy, L.list.w - 20, invRowH}}
-		bx := row.r.x + row.r.w - 12 - 110
-		if it.Usable {
-			row.use, row.hasUse = hudRect{bx, cy + 10, 110, 30}, true
-			if it.Qty > 1 && it.Category != "shield" && it.Category != "production_boost" {
-				row.useAll, row.hasAll = hudRect{bx, cy + 44, 110, 24}, true
-			}
-		}
-		L.rows = append(L.rows, row)
-		cy += invRowH + invRowGap
-	}
-	L.contentH = cy + g.inv.scrollY - L.list.y
-	return L
-}
-
-// ---------------------------------------------------------------------------
-// Sac : affichage
-
-func (g *Game) drawInventoryUI(screen *ebiten.Image) {
-	v := &g.inv
-	if !v.open {
-		return
-	}
-	L := g.invLayout()
-	drawDimBackground(screen, 150)
-	drawWindowFrame(screen, L.win.x, L.win.y, L.win.w, L.win.h, "Sac")
-	drawCloseButton(screen, L.close.x+16, L.close.y+16, 16)
-	if v.data != nil && v.data.Tickets > 0 {
-		drawText(screen, fmt.Sprintf("Tickets de recrutement : %d", v.data.Tickets), bodyFace(13, true),
-			L.close.x-14, L.win.y+20, themeGold, alignRight)
-	}
-
-	drawInset(screen, L.list.x, L.list.y, L.list.w, L.list.h)
-	clip := screen.SubImage(image.Rect(int(L.list.x), int(L.list.y+2), int(L.list.x+L.list.w), int(L.list.y+L.list.h-2))).(*ebiten.Image)
-	switch {
-	case v.data == nil:
-		drawText(screen, "Ouverture du Sac…", bodyFace(15, false), L.list.x+L.list.w/2, L.list.y+40, themeMuted, alignCenter)
-	case len(L.rows) == 0:
-		drawText(screen, "Ton Sac est vide. Les quêtes et les coffres le rempliront !", bodyFace(15, false),
-			L.list.x+L.list.w/2, L.list.y+40, themeMuted, alignCenter)
-	}
-	for _, row := range L.rows {
-		if row.r.y+row.r.h < L.list.y || row.r.y > L.list.y+L.list.h {
-			continue
-		}
-		g.drawInvRow(clip, row, v.busy)
-	}
-	scrollRegion(screen, &v.scrollY, L.list.x, L.list.y, L.list.w, L.list.h, L.contentH)
-
-	foot := "Les accélérateurs s'utilisent avec le bouton « Accélérer » d'un chrono."
-	clr := color.Color(themeMuted)
-	if v.err != "" {
-		foot, clr = v.err, themeOrange
-	}
-	f := bodyFace(13, v.err != "")
-	drawText(screen, ellipsize(foot, f, L.list.w), f, L.list.x+L.list.w/2, L.win.y+L.win.h-26, clr, alignCenter)
-}
-
-var categoryLabelFR = map[string]string{
-	"speedup": "Accélérateur", "resource": "Caisse", "chest": "Coffre", "shield": "Bouclier",
-	"summon_ticket": "Ticket garanti", "production_boost": "Boost de production",
-	"equipment": "Équipement de capitaine",
-}
-
-func (g *Game) drawInvRow(screen *ebiten.Image, row invRow, busy bool) {
-	it, r := row.item, row.r
-	drawCard(screen, r.x, r.y, r.w, r.h, it.Category == "chest")
-
-	// Pastille de catégorie, avec l'icône de la ressource pour les caisses.
-	icon := map[string]*ebiten.Image{
-		"wood": g.iconWood, "stone": g.iconStone, "gold": g.iconGold, "rum": g.iconRum,
-	}[it.Resource]
-	if drawItemTileCentered(screen, it.ID, it.Rarity, r.x+33, r.y+37, 50) {
-		// icône peinte sur le fond de sa rareté
-	} else if icon != nil {
-		drawImgScaled(screen, icon, r.x+14, r.y+20, 34, 34)
-	} else if it.Resource == "coral_pearl" {
-		drawIcon(screen, "pearl", r.x+31, r.y+37, 32, pearlColor)
-	} else if rar, ok := eqChestFromID(it.ID); ok {
-		drawIcon(screen, "chest", r.x+31, r.y+37, 32, rarityColor(rar))
-	} else {
-		clr := color.Color(themeGold)
-		if it.Category == "summon_ticket" {
-			clr = rarityColor(it.Rarity)
-		}
-		if it.Category == "production_boost" {
-			clr = themeGreen
-		}
-		if it.Category == "equipment" {
-			clr = rarityColor(it.Rarity)
-		}
-		name := map[string]string{"speedup": "clock", "chest": "bag", "shield": "shield", "summon_ticket": "ticket", "production_boost": "boost"}[it.Category]
-		if it.Category == "speedup" {
-			name, clr = speedupStyle(it.Scope)
-		}
-		if it.Category == "equipment" {
-			name = "eq_" + it.Slot
-		}
-		drawIcon(screen, name, r.x+31, r.y+37, 32, clr)
-	}
-
-	textW := r.w - 70 - 140
-	tx := r.x + 62
-	title := bodyFace(15, true)
-	name := ellipsize(it.Name, title, textW-50)
-	drawText(screen, name, title, tx, r.y+10, themeText, alignLeft)
-	drawText(screen, fmt.Sprintf("x%d", it.Qty), bodyFace(15, true), tx+textWidth(name, title)+10, r.y+10, themeGold, alignLeft)
-
-	desc := it.Description
-	if desc == "" {
-		desc = categoryLabelFR[it.Category]
-	}
-	body := bodyFace(12, false)
-	for i, l := range wrapText(desc, body, textW) {
-		if i == 2 {
-			break
-		}
-		drawText(screen, l, body, tx, r.y+34+float64(i)*lineH(16), themeMuted, alignLeft)
-	}
-
-	if row.hasUse {
-		kind := btnPrimary
-		if busy {
-			kind = btnDisabled
-		}
-		label := "Utiliser"
-		if it.Category == "chest" {
-			label = "Ouvrir"
-		}
-		if it.Category == "summon_ticket" {
-			label = "À la Taverne"
-		}
-		drawButton(screen, row.use.x, row.use.y, row.use.w, row.use.h, label, kind)
-		if it.ID == "chest_welcome" {
-			tutMark("bag.chest", row.use)
-		}
-	} else if it.Category == "speedup" {
-		drawText(screen, "Sur un chrono", bodyFace(12, true), r.x+r.w-12-55, r.y+r.h/2-8, themeMuted, alignCenter)
-	} else if it.Category == "equipment" {
-		drawText(screen, "Capitaines >", bodyFace(12, true), r.x+r.w-12-55, r.y+8, themeMuted, alignCenter)
-		drawText(screen, "Équipement", bodyFace(12, true), r.x+r.w-12-55, r.y+26, themeMuted, alignCenter)
-	}
-	if row.hasAll {
-		kind := btnSecondary
-		if busy {
-			kind = btnDisabled
-		}
-		drawButton(screen, row.useAll.x, row.useAll.y, row.useAll.w, row.useAll.h, fmt.Sprintf("Tout (%d)", it.Qty), kind)
-	}
-}
-
-// ---------------------------------------------------------------------------
-// Sac : clics
-
-func (g *Game) openInventoryUI() {
-	g.closeMainPanels()
-	v := &g.inv
-	v.open = true
-	v.err = ""
-	v.scrollY = 0
-	if !v.busy {
-		g.fetchInventory()
-	}
-}
-
-// UpdateInventoryUI : clics dans le Sac. Renvoie true si l'entrée a été utilisée.
-func (g *Game) UpdateInventoryUI() bool {
-	v := &g.inv
-	if !v.open {
-		return false
-	}
-	if g.boost.open || g.boost.shownFrame == pointer.frame {
-		return true // la liste des bâtiments à booster est par-dessus
-	}
-	if isKeyJustPressed(ebiten.KeyEscape) {
-		v.open = false
-		return true
-	}
-	if !isMouseJustPressed(ebiten.MouseButtonLeft) {
-		return true
-	}
-	L := g.invLayout()
-	mx, my := cursorPositionF()
-	if L.close.has(mx, my) || !L.win.has(mx, my) {
-		v.open = false
-		return true
-	}
-	if !L.list.has(mx, my) {
-		return true
-	}
-	for _, row := range L.rows {
-		switch {
-		case row.hasUse && row.use.has(mx, my):
-			if row.item.Category == "summon_ticket" {
-				g.openTavernFromBag()
-				return true
-			}
-			if row.item.Category == "production_boost" {
-				g.openBoostForItem(row.item)
-				return true
-			}
-			g.useItem(row.item.ID, 1)
-			return true
-		case row.hasAll && row.useAll.has(mx, my):
-			g.useItem(row.item.ID, row.item.Qty)
-			return true
-		}
-	}
-	return true
 }
 
 // ---------------------------------------------------------------------------
