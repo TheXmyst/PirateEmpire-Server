@@ -317,7 +317,7 @@ type shopLayout struct {
 	// view : partie visible de l'onglet. Pour Récompenses et Passe, area a sa
 	// hauteur naturelle et défile dans view.
 	view hudRect
-	tabs                   []hudRect
+	tabs []hudRect
 	// onglet Récompenses
 	cells []hudRect
 	claim hudRect
