@@ -705,6 +705,20 @@
             "description": "Un recrutement à la Taverne qui donne forcément un capitaine ultra-légendaire (UL)."
         },
         {
+            "id": "mat_kraken_tear",
+            "name": "Larme de Kraken",
+            "category": "material",
+            "sort": 460,
+            "description": "Sert à faire monter la rareté du capitaine de la semaine (Capitaines > Améliorer). Lâchée par les ennemis d'élite."
+        },
+        {
+            "id": "mat_leviathan_heart",
+            "name": "Cœur de Léviathan",
+            "category": "material",
+            "sort": 461,
+            "description": "Très rare. Indispensable pour monter un capitaine en UL (1 Cœur) puis en LR (3 Cœurs)."
+        },
+        {
             "id": "chest_welcome",
             "name": "Coffre de bienvenue",
             "category": "chest",

@@ -14,13 +14,22 @@ const (
 	MaxStarsUltra     = 5
 )
 
-// Hard cap for naval bonuses (safety limit) : 5 étoiles UL = 12,5 % de PV
+// Hard cap for naval bonuses (safety limit) : un LR à 5 étoiles jaunes et
+// 10 demi-étoiles rouges = 3 % x 5,5 = 16,5 % de PV (10/12/2026).
 const (
-	MaxNavalHPBonusPct            = 0.125
-	MaxNavalSpeedBonusPct         = 0.0625
-	MaxNavalDamageReductionPct    = 0.0625
-	MaxRumConsumptionReductionPct = 0.0625
+	MaxNavalHPBonusPct            = 0.165
+	MaxNavalSpeedBonusPct         = 0.0825
+	MaxNavalDamageReductionPct    = 0.0825
+	MaxRumConsumptionReductionPct = 0.0825
 )
+
+// navalHPPerStar : PV de flotte par étoile selon la rareté ; vitesse,
+// réduction de dégâts et rhum = la moitié.
+var navalHPPerStar = map[domain.CaptainRarity]float64{
+	domain.RarityCommon: 0.01, domain.RarityUncommon: 0.0125, domain.RarityRare: 0.015,
+	domain.RarityEpic: 0.0175, domain.RarityLegendary: 0.02, domain.RarityUltra: 0.025,
+	domain.RarityLR: 0.03,
+}
 
 // GetMaxStars returns the maximum stars for a given rarity
 func GetMaxStars(rarity domain.CaptainRarity) int {
@@ -33,6 +42,8 @@ func GetMaxStars(rarity domain.CaptainRarity) int {
 		return MaxStarsLegendary
 	case domain.RarityUltra:
 		return MaxStarsUltra
+	case domain.RarityUncommon, domain.RarityEpic, domain.RarityLR:
+		return 5 // raretés obtenues par montée : on garde les 5 étoiles
 	default:
 		return 0
 	}
@@ -94,36 +105,17 @@ func ComputeNavalBonuses(captain domain.Captain) NavalBonusDTO {
 
 	var bonus NavalBonusDTO
 
-	// Fixed per-star increments (no progress-based scaling)
-	switch captain.Rarity {
-	case domain.RarityCommon:
-		// Common: +1.0% HP, +0.5% Speed, +0.5% DR, -0.5% Rum per star
-		bonus.NavalHPBonusPct = float64(stars) * 0.01            // 1.0% per star
-		bonus.NavalSpeedBonusPct = float64(stars) * 0.005         // 0.5% per star
-		bonus.NavalDamageReductionPct = float64(stars) * 0.005   // 0.5% per star
-		bonus.RumConsumptionReductionPct = float64(stars) * 0.005 // 0.5% per star (reduction)
-	case domain.RarityRare:
-		// Rare: +1.5% HP, +0.75% Speed, +0.75% DR, -0.75% Rum per star
-		bonus.NavalHPBonusPct = float64(stars) * 0.015           // 1.5% per star
-		bonus.NavalSpeedBonusPct = float64(stars) * 0.0075       // 0.75% per star
-		bonus.NavalDamageReductionPct = float64(stars) * 0.0075  // 0.75% per star
-		bonus.RumConsumptionReductionPct = float64(stars) * 0.0075 // 0.75% per star (reduction)
-	case domain.RarityLegendary:
-		// Legendary: +2.0% HP, +1.0% Speed, +1.0% DR, -1.0% Rum per star
-		bonus.NavalHPBonusPct = float64(stars) * 0.02            // 2.0% per star
-		bonus.NavalSpeedBonusPct = float64(stars) * 0.01        // 1.0% per star
-		bonus.NavalDamageReductionPct = float64(stars) * 0.01   // 1.0% per star
-		bonus.RumConsumptionReductionPct = float64(stars) * 0.01 // 1.0% per star (reduction)
-	case domain.RarityUltra:
-		// UL : +2,5 % PV, +1,25 % vitesse, réduction de dégâts et rhum par étoile
-		bonus.NavalHPBonusPct = float64(stars) * 0.025
-		bonus.NavalSpeedBonusPct = float64(stars) * 0.0125
-		bonus.NavalDamageReductionPct = float64(stars) * 0.0125
-		bonus.RumConsumptionReductionPct = float64(stars) * 0.0125
-	default:
-		// Unknown rarity: no bonuses
-		return NavalBonusDTO{}
+	hp, ok := navalHPPerStar[captain.Rarity]
+	if !ok {
+		return NavalBonusDTO{} // rareté inconnue : aucun bonus
 	}
+	// Étoiles jaunes + demi-étoiles de couleur (après une montée de rareté),
+	// chacune vaut half_star_naval_share d'une étoile.
+	n := float64(stars) + GetAscensionConfig().HalfStarNavalShare*float64(ClampedAscStars(&captain))
+	bonus.NavalHPBonusPct = n * hp
+	bonus.NavalSpeedBonusPct = n * hp / 2
+	bonus.NavalDamageReductionPct = n * hp / 2
+	bonus.RumConsumptionReductionPct = n * hp / 2
 
 	// Apply hard caps (safety)
 	if bonus.NavalHPBonusPct > MaxNavalHPBonusPct {

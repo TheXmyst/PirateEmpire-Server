@@ -282,6 +282,10 @@ func rawCaptainEffects(c *domain.Captain) CaptainEffects {
 		e.TicketChance = lerp(l, 0.10, 0.25)
 	}
 
+	// Montée de rareté : le talent gagne talent_pct_per_step par rareté
+	// gagnée (avant les étoiles et l'équipement, qui ne sont pas multipliés).
+	scaleTalent(&e, TalentMultiplier(c))
+
 	// Étoiles : bonus pour toute la flotte.
 	stars := ComputeNavalBonuses(*c)
 	e.HPPct += stars.NavalHPBonusPct
@@ -405,6 +409,7 @@ func CaptainEffectLines(c *domain.Captain) []string {
 	}
 	tmp := *c
 	tmp.Stars = 0
+	tmp.AscStars = 0 // demi-étoiles de couleur : affichées avec les étoiles
 	tmp.Seconds = nil
 	tmp.Equipment = nil // talent seul (l'équipement a sa propre liste)
 	e := ComputeCaptainEffects(&tmp)

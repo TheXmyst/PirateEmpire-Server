@@ -1,0 +1,18 @@
+{
+    "_comment": "Montée de rareté des capitaines (10/12/2026). Échelle : common < uncommon < rare < epic < legendary < ultra (UL) < lr. On monte d'une rareté à la fois avec un capitaine au maximum (5 étoiles jaunes dans sa rareté d'origine, sinon 10 demi-étoiles de couleur) qui est le capitaine de la semaine. steps : prix pour ATTEINDRE la rareté (fragments du capitaine, Larmes de Kraken, Cœurs de Léviathan, or). half_star_base : coût des demi-étoiles de couleur après une montée (demi-étoile de l'étoile k = base x k / 2, arrondi au-dessus). talent_pct_per_step : force du talent en plus par rareté gagnée. half_star_stat_pct : stats du duel en plus par demi-étoile. half_star_naval_share : part d'une étoile du bonus de flotte par demi-étoile. weekly : semaine 0 = le lundi epoch (heure de Paris), ordre des 40 capitaines tiré avec seed, sans répétition sur 40 semaines. Relancer le serveur après modification. Voir docs/montee-rarete.md.",
+    "talent_pct_per_step": 0.10,
+    "half_star_stat_pct": 0.01,
+    "half_star_naval_share": 0.05,
+    "half_star_base": {"uncommon": 15, "rare": 20, "epic": 30, "legendary": 40, "ultra": 60, "lr": 90},
+    "steps": {
+        "uncommon":  {"shards": 80,  "tears": 30,  "hearts": 0, "gold": 20000},
+        "rare":      {"shards": 120, "tears": 60,  "hearts": 0, "gold": 50000},
+        "epic":      {"shards": 180, "tears": 100, "hearts": 0, "gold": 100000},
+        "legendary": {"shards": 260, "tears": 160, "hearts": 0, "gold": 200000},
+        "ultra":     {"shards": 380, "tears": 250, "hearts": 1, "gold": 400000},
+        "lr":        {"shards": 550, "tears": 400, "hearts": 3, "gold": 800000}
+    },
+    "tears_item": "mat_kraken_tear",
+    "heart_item": "mat_leviathan_heart",
+    "weekly": {"epoch": "2026-12-07", "seed": 20261207}
+}

@@ -28,6 +28,9 @@ const (
 	// Boost de production : +percent % de production pour un bâtiment
 	// producteur pendant seconds secondes.
 	ItemCategoryProductionBoost = "production_boost"
+	// Matériau : se garde dans le Sac et sert ailleurs (montée de rareté des
+	// capitaines : Larmes de Kraken, Cœurs de Léviathan). Pas de bouton Utiliser.
+	ItemCategoryMaterial = "material"
 )
 
 // ProductionBuildings : bâtiments qui produisent, et leur ressource.
@@ -201,6 +204,7 @@ func LoadItemsConfigData(data []byte) error {
 			if err := validateEquipment(it.ID, it.Equipment); err != nil {
 				return err
 			}
+		case ItemCategoryMaterial:
 		default:
 			return fmt.Errorf("item %q: unknown category %q", it.ID, it.Category)
 		}

@@ -68,9 +68,12 @@ func defaultCaptainStatsConfig() CaptainStatsConfig {
 	return CaptainStatsConfig{
 		Base: map[string]StatBlock{
 			"common":    {HP: 400, Atk: 40, Def: 25, Spd: 40, Crit: 5},
+			"uncommon":  {HP: 447, Atk: 45, Def: 28, Spd: 44, Crit: 5.5},
 			"rare":      {HP: 500, Atk: 50, Def: 31, Spd: 48, Crit: 6},
+			"epic":      {HP: 557, Atk: 56, Def: 35, Spd: 53, Crit: 6.5},
 			"legendary": {HP: 620, Atk: 62, Def: 39, Spd: 58, Crit: 7},
 			"ultra":     {HP: 760, Atk: 76, Def: 48, Spd: 70, Crit: 8},
+			"lr":        {HP: 930, Atk: 93, Def: 59, Spd: 85, Crit: 9},
 		},
 		Level80Mult:    4,
 		Level80SpdMult: 2,
@@ -98,7 +101,7 @@ func LoadCaptainStatsConfigData(data []byte) error {
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return fmt.Errorf("failed to parse captain stats config: %w", err)
 	}
-	for _, r := range AllRarities {
+	for _, r := range RarityLadder {
 		if _, ok := cfg.Base[string(r)]; !ok {
 			return fmt.Errorf("captain stats: no base for rarity %q", r)
 		}
@@ -163,7 +166,10 @@ func ComputeCaptainStats(c *domain.Captain) CaptainStats {
 	_, prof := CaptainProfile(c.TemplateID)
 	grow := ScaleFloat(c.Level, 1, cfg.Level80Mult)
 	growSpd := ScaleFloat(c.Level, 1, cfg.Level80SpdMult)
-	star := 1 + cfg.StarPct*float64(maxInt(c.Stars, 0))
+	// Étoiles jaunes + demi-étoiles de couleur (montée de rareté) : les stats
+	// continuent de monter, elles ne repartent jamais à zéro.
+	star := 1 + cfg.StarPct*float64(maxInt(c.Stars, 0)) +
+		GetAscensionConfig().HalfStarStatPct*float64(ClampedAscStars(c))
 	round := func(v float64) int { return int(math.Round(v)) }
 
 	out.Profile = prof.Name

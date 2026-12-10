@@ -1,10 +1,13 @@
 {
-    "_comment": "Stats des capitaines (duel des capitaines, 25 % des combats de flotte). Stat = base de la rareté (niveau 1) x croissance du niveau (x1 au niveau 1 -> level80_mult au niveau 80 ; la vitesse monte jusqu'à level80_spd_mult) x profil x (1 + star_pct par étoile), + équipement. Critique en % : base + jusqu'à level80_crit points au niveau 80 + points du profil. by_captain : profil de chaque capitaine (template_id) ; sans entrée = balanced.",
+    "_comment": "Stats des capitaines (duel des capitaines, 25 % des combats de flotte). Stat = base de la rareté (niveau 1) x croissance du niveau (x1 au niveau 1 -> level80_mult au niveau 80 ; la vitesse monte jusqu'à level80_spd_mult) x profil x (1 + star_pct par étoile jaune + half_star_stat_pct de configs/captain_ascension.json par demi-étoile de couleur), + équipement. Peu commun, épique et LR : raretés obtenues par montée seulement (10/12/2026). Critique en % : base + jusqu'à level80_crit points au niveau 80 + points du profil. by_captain : profil de chaque capitaine (template_id) ; sans entrée = balanced.",
     "base": {
         "common":    {"hp": 400, "atk": 40, "def": 25, "spd": 40, "crit": 5},
+        "uncommon":  {"hp": 447, "atk": 45, "def": 28, "spd": 44, "crit": 5.5},
         "rare":      {"hp": 500, "atk": 50, "def": 31, "spd": 48, "crit": 6},
+        "epic":      {"hp": 557, "atk": 56, "def": 35, "spd": 53, "crit": 6.5},
         "legendary": {"hp": 620, "atk": 62, "def": 39, "spd": 58, "crit": 7},
-        "ultra":     {"hp": 760, "atk": 76, "def": 48, "spd": 70, "crit": 8}
+        "ultra":     {"hp": 760, "atk": 76, "def": 48, "spd": 70, "crit": 8},
+        "lr":        {"hp": 930, "atk": 93, "def": 59, "spd": 85, "crit": 9}
     },
     "level80_mult": 4,
     "level80_spd_mult": 2,

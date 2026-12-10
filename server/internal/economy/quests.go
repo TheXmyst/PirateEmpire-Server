@@ -657,17 +657,8 @@ func equippedPieces(c domain.Captain) int {
 }
 
 func rarityRank(r string) int {
-	switch r {
-	case string(domain.RarityUltra):
-		return 4
-	case string(domain.RarityLegendary):
-		return 3
-	case string(domain.RarityRare):
-		return 2
-	case string(domain.RarityCommon):
-		return 1
-	}
-	return 0
+	// 1 = commun ... 7 = LR (montée de rareté, 10/12/2026)
+	return RarityIndex(domain.CaptainRarity(r)) + 1
 }
 
 // QuestDone : l'objectif est-il atteint ?

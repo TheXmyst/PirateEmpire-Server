@@ -5,6 +5,10 @@ import (
     "github.com/google/uuid"
 )
 
+// NativeRarityOf : rareté d'origine d'un modèle de capitaine (celle de la
+// Taverne). Renseignée par le paquet economy au démarrage ; vide si inconnue.
+var NativeRarityOf = func(templateID string) CaptainRarity { return "" }
+
 // ToDTO converts a domain Captain to its API DTO representation.
 func (c *Captain) ToDTO() dto.CaptainDTO {
     var assigned *string
@@ -22,6 +26,8 @@ func (c *Captain) ToDTO() dto.CaptainDTO {
         Level:          c.Level,
         XP:             c.XP,
         Stars:          c.Stars,
+        AscStars:       c.AscStars,
+        NativeRarity:   string(nativeOrCurrent(c)),
         SkillID:        c.SkillID,
         AssignedShipID: assigned,
         InjuredUntil:   c.InjuredUntil,
@@ -45,6 +51,7 @@ func (c *Captain) FromDTO(d dto.CaptainDTO) error {
     c.Level = d.Level
     c.XP = d.XP
     c.Stars = d.Stars
+    c.AscStars = d.AscStars
     c.SkillID = d.SkillID
     if d.AssignedShipID != nil && *d.AssignedShipID != "" {
         parsed, err := uuid.Parse(*d.AssignedShipID)
@@ -59,4 +66,11 @@ func (c *Captain) FromDTO(d dto.CaptainDTO) error {
     c.CreatedAt = d.CreatedAt
     c.UpdatedAt = d.UpdatedAt
     return nil
+}
+
+func nativeOrCurrent(c *Captain) CaptainRarity {
+    if r := NativeRarityOf(c.TemplateID); r != "" {
+        return r
+    }
+    return c.Rarity
 }

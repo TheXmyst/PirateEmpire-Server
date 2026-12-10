@@ -211,6 +211,7 @@ func (g *Game) loadCaptainsForUI() {
 		}
 
 		g.captains = captains
+		g.fetchAscension()
 
 		// Select first captain if none selected and we have captains
 		if g.ui.CaptainUISelectedID == nil && len(captains) > 0 {
@@ -272,7 +273,7 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 			right := leftX + leftW - 16
 			drawLabel(screen, ellipsize(captain.Name, bodyFace(15, true), right-textX), textX, itemY+9, 15, true, themeText)
 			drawLabel(screen, rarityLabel(captain.Rarity), textX, itemY+35, 13, false, rarityColor(captain.Rarity))
-			drawStars(screen, right, itemY+43, captain.Stars, captainMaxStars(captain.Rarity), 7, true)
+			drawCaptainStars(screen, right, itemY+43, captain, 7, true)
 		}
 	}
 
@@ -309,8 +310,7 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 			detailY += lineSpacing * 3
 
 			// Stars
-			maxStars := captainMaxStars(selectedCaptain.Rarity)
-			drawStars(screen, headX, detailY+8, selectedCaptain.Stars, maxStars, 9, false)
+			drawCaptainStars(screen, headX, detailY+8, *selectedCaptain, 9, false)
 			detailY += lineSpacing * 2
 
 			// Niveau et XP
@@ -339,6 +339,10 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 
 			// Talent (texte calculé par le serveur pour le niveau actuel)
 			drawLabel(screen, "Talent", rightX+padding, detailY, 14, true, themeGold)
+			if selectedCaptain.TalentBonusPct > 0 {
+				drawText(screen, fmt.Sprintf("+%d %% grâce à la montée de rareté", selectedCaptain.TalentBonusPct),
+					bodyFace(12, true), rightX+padding+70, detailY+2, rarityColor(selectedCaptain.Rarity), alignLeft)
+			}
 			detailY += lineSpacing + 2
 			lineF := bodyFace(13, false)
 			for _, eff := range selectedCaptain.EffectLines {
@@ -396,13 +400,29 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 	}
 }
 
+// upgradeRowH : hauteur d'une ligne de l'onglet Améliorer.
+const upgradeRowH = 84.0
+
+// upgradeLayout : bandeau du capitaine de la semaine puis liste.
+func upgradeLayout(x, y, w, h float64) (banner, list hudRect) {
+	padding := 20.0
+	banner = hudRect{x + padding, y, w - padding*2, ascensionBannerH}
+	list = hudRect{x + padding, y + ascensionBannerH, w - padding*2, h - ascensionBannerH}
+	return
+}
+
+// upgradeButton : bouton d'une ligne (Améliorer ou Élever).
+func upgradeButton(list hudRect, itemY float64) hudRect {
+	return hudRect{list.x + list.w - 132, itemY + 20, 112, 42}
+}
+
 // drawCaptainUpgradeContent draws the upgrade view
 func (g *Game) drawCaptainUpgradeContent(screen *ebiten.Image, x, y, w, h float64) {
 	padding := 20.0
-	// Full width list
-	listX := x + padding
-	listW := w - padding*2
-	listH := h
+	banner, list := upgradeLayout(x, y, w, h)
+	g.drawAscensionBanner(screen, banner.x, banner.y, banner.w)
+	listX, listW, listH := list.x, list.w, list.h
+	y = list.y
 
 	drawInset(screen, listX, y, listW, listH)
 
@@ -411,7 +431,7 @@ func (g *Game) drawCaptainUpgradeContent(screen *ebiten.Image, x, y, w, h float6
 		return
 	}
 
-	lineHeight := 80.0
+	lineHeight := upgradeRowH
 	scrollRegion(screen, &g.ui.CaptainUIScroll, listX, y, listW, listH, float64(len(g.captains))*lineHeight+padding*2)
 	screen = clipTo(screen, listX, y+2, listW, listH-4)
 
@@ -425,50 +445,53 @@ func (g *Game) drawCaptainUpgradeContent(screen *ebiten.Image, x, y, w, h float6
 			continue
 		}
 
-		drawCard(screen, listX+6, itemY+4, listW-12, lineHeight-8, false)
+		// Le capitaine de la semaine ressort (cadre doré).
+		drawCard(screen, listX+6, itemY+4, listW-12, lineHeight-8, captain.IsWeekCaptain)
 		// Médaillon de rareté
-		vector.DrawFilledCircle(screen, float32(listX+44), float32(itemY+40), 28, color.RGBA{60, 38, 20, 255}, false)
-		if !drawPortrait(screen, captain.TemplateID, listX+16, itemY+12, 56, rarityColor(captain.Rarity), 1) {
-			vector.StrokeCircle(screen, float32(listX+44), float32(itemY+40), 28, 3, rarityColor(captain.Rarity), false)
+		vector.DrawFilledCircle(screen, float32(listX+44), float32(itemY+42), 28, color.RGBA{60, 38, 20, 255}, false)
+		if !drawPortrait(screen, captain.TemplateID, listX+16, itemY+14, 56, rarityColor(captain.Rarity), 1) {
+			vector.StrokeCircle(screen, float32(listX+44), float32(itemY+42), 28, 3, rarityColor(captain.Rarity), false)
 			if r := []rune(captain.Name); len(r) > 0 {
-				drawText(screen, strings.ToUpper(string(r[0])), titleFace(28), listX+44, itemY+22, rarityColor(captain.Rarity), alignCenter)
+				drawText(screen, strings.ToUpper(string(r[0])), titleFace(28), listX+44, itemY+24, rarityColor(captain.Rarity), alignCenter)
 			}
 		}
 
 		// Nom et rareté
-		drawLabel(screen, captain.Name, listX+86, itemY+18, 15, true, themeText)
+		drawLabel(screen, ellipsize(captain.Name, bodyFace(15, true), 150), listX+86, itemY+16, 15, true, themeText)
 		drawLabel(screen, rarityLabel(captain.Rarity), listX+86, itemY+40, 12.5, false, rarityColor(captain.Rarity))
-
-		// Stars
-		maxStars := captainMaxStars(captain.Rarity)
-		drawStars(screen, listX+230, itemY+38, captain.Stars, maxStars, 9, false)
-
-		// Progress / Cost
-		// Need logic to show "MAX" if max stars
-		if captain.Stars >= maxStars {
-			drawLabel(screen, "Étoiles au maximum", listX+380, itemY+30, 13, true, themeGold)
-		} else {
-			// Shards Progress
-			progressText := fmt.Sprintf("%d / %d éclats", captain.Shards, captain.NextStarCost)
-			drawLabel(screen, progressText, listX+380, itemY+20, 13, true, themeText)
-			p := 0.0
-			if captain.NextStarCost > 0 {
-				p = float64(captain.Shards) / float64(captain.NextStarCost)
-			}
-			drawProgressBar(screen, listX+380, itemY+44, 200, 8, p, themeGold)
-
-			// Upgrade Button
-			btnX := listX + listW - 120
-			btnY := itemY + 20
-			btnW := 100.0
-			btnH := 40.0
-
-			kind := btnDisabled
-			if captain.CanUpgrade {
-				kind = btnPrimary
-			}
-			drawButton(screen, btnX, btnY, btnW, btnH, "Améliorer", kind)
+		if captain.IsWeekCaptain {
+			drawText(screen, "Capitaine de la semaine", bodyFace(11, true), listX+86, itemY+58, themeGold, alignLeft)
 		}
+
+		// Étoiles (jaunes, puis demi-étoiles de couleur après une montée)
+		drawCaptainStars(screen, listX+250, itemY+42, captain, 9, false)
+
+		btn := upgradeButton(list, itemY)
+		tx := listX + 390
+		textW := btn.x - tx - 12
+		if captainStarsFull(captain) {
+			g.drawAscendRow(screen, captain, tx, itemY+6, textW, btn)
+			continue
+		}
+		// Fragments pour la prochaine étoile (ou demi-étoile de couleur)
+		what := "Prochaine étoile"
+		if captainAscended(captain) {
+			what = "Prochaine demi-étoile"
+		}
+		drawLabel(screen, what, tx, itemY+14, 12, false, themeMuted)
+		progressText := fmt.Sprintf("%d / %d fragments", captain.Shards, captain.NextStarCost)
+		drawLabel(screen, progressText, tx, itemY+32, 13, true, themeText)
+		p := 0.0
+		if captain.NextStarCost > 0 {
+			p = math.Min(1, float64(captain.Shards)/float64(captain.NextStarCost))
+		}
+		drawProgressBar(screen, tx, itemY+56, math.Min(200, textW), 8, p, themeGold)
+
+		kind := btnDisabled
+		if captain.CanUpgrade {
+			kind = btnPrimary
+		}
+		drawButton(screen, btn.x, btn.y, btn.w, btn.h, "Améliorer", kind)
 	}
 }
 
@@ -506,53 +529,48 @@ func (g *Game) updateCaptainListTab(x, y, w, h float64) bool {
 // updateCaptainUpgradeTab handles input for the upgrade tab
 func (g *Game) updateCaptainUpgradeTab(x, y, w, h float64) bool {
 	padding := 20.0
-	listX := x + padding
-	listW := w - padding*2
+	_, list := upgradeLayout(x, y, w, h)
 
 	mx, my := cursorPosition()
 	fmx, fmy := float64(mx), float64(my)
 
 	// Le défilement est géré par ui_scroll.go.
-	if fmy < y || fmy > y+h {
+	if fmy < list.y || fmy > list.y+list.h {
 		return false
 	}
 
 	if isMouseJustPressed(ebiten.MouseButtonLeft) {
-		// Upgrade Button Clicks
-		lineHeight := 80.0
-		currentY := y + padding
-
+		currentY := list.y + padding
 		for i := 0; i < len(g.captains); i++ {
 			captain := g.captains[i]
-			itemY := currentY - g.ui.CaptainUIScroll + float64(i)*lineHeight
-			if itemY+lineHeight < y || itemY > y+h {
+			itemY := currentY - g.ui.CaptainUIScroll + float64(i)*upgradeRowH
+			if itemY+upgradeRowH < list.y || itemY > list.y+list.h {
 				continue
 			}
-
-			btnX := listX + listW - 120
-			btnY := itemY + 20
-			btnW := 100.0
-			btnH := 40.0
-
-			if fmx >= btnX && fmx <= btnX+btnW && fmy >= btnY && fmy <= btnY+btnH {
-				if captain.CanUpgrade {
-					// Trigger Upgrade
-					g.Log("Upgrading captain %s", captain.Name)
-					// Disable button to prevent double click
-					g.ui.CaptainUIBusy = true
-					go func(id uuid.UUID) {
-						err := g.api.UpgradeCaptainStars(id)
-						g.ui.CaptainUIBusy = false
-						if err != nil {
-							g.Log("Upgrade failed: %v", err)
-						} else {
-							// Reload captains to reflect change
-							g.loadCaptainsForUI()
-						}
-					}(captain.ID)
-				}
+			if !upgradeButton(list, itemY).has(fmx, fmy) {
+				continue
+			}
+			if captainStarsFull(captain) {
+				g.clickAscend(captain)
 				return true
 			}
+			if captain.CanUpgrade {
+				g.Log("Upgrading captain %s", captain.Name)
+				// Disable button to prevent double click
+				g.ui.CaptainUIBusy = true
+				go func(id uuid.UUID) {
+					err := g.api.UpgradeCaptainStars(id)
+					g.ui.CaptainUIBusy = false
+					if err != nil {
+						g.Log("Upgrade failed: %v", err)
+						g.showToast(friendlyError(err))
+					} else {
+						// Reload captains to reflect change
+						g.loadCaptainsForUI()
+					}
+				}(captain.ID)
+			}
+			return true
 		}
 	}
 	return false
