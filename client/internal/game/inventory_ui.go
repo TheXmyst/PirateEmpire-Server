@@ -32,7 +32,7 @@ type invUI struct {
 	open   bool
 	err    string
 	tab    int        // onglet du Sac (voir bagTabs)
-	scroll [5]float64 // défilement de chaque onglet
+	scroll [6]float64 // défilement de chaque onglet
 	eqSlot string     // filtre Équipements : emplacement ("" = tous)
 	eqRar  string     // filtre Équipements : rareté ("" = toutes)
 	selID  string     // pièce d'équipement choisie (encart de droite)

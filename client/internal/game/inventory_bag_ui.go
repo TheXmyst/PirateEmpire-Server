@@ -32,6 +32,7 @@ var bagTabs = []bagTab{
 	{"res", "Ressources & Coffres", "Ressources"},
 	{"equip", "Équipements", "Équip."},
 	{"misc", "Boosts & Divers", "Divers"},
+	{"frags", "Fragments", "Frag."},
 }
 
 const (
@@ -40,6 +41,7 @@ const (
 	bagTabRes
 	bagTabEquip
 	bagTabMisc
+	bagTabFrags // fragments de capitaine (pas des objets du Sac)
 )
 
 // bagWalletItems : les tickets de recrutement et les perles de corail ne
@@ -180,6 +182,9 @@ func bagSlotRank(slot string) int {
 
 // bagTabCount : nombre d'objets différents d'un onglet (sans les filtres).
 func (g *Game) bagTabCount(tab int) int {
+	if tab == bagTabFrags {
+		return len(g.bagFragCaptains())
+	}
 	if g.inv.data == nil {
 		return 0
 	}
@@ -229,6 +234,7 @@ type invLayout struct {
 	rows             []invRow
 	tiles            []invTile
 	sections         []invSection
+	frags            []fragCard
 	detail           hudRect // encart de la pièce choisie (Équipements)
 	detailBtn        hudRect
 	contentH         float64
@@ -286,6 +292,10 @@ func (g *Game) invLayout() invLayout {
 		return L
 	}
 	scroll := v.scroll[v.tab]
+	if v.tab == bagTabFrags {
+		g.layoutFragCards(&L, scroll)
+		return L
+	}
 	items := g.bagItems(v.tab)
 
 	if v.tab == bagTabEquip {
@@ -432,6 +442,12 @@ func (g *Game) drawInventoryUI(screen *ebiten.Image) {
 	}
 	empty := ""
 	switch {
+	case v.tab == bagTabFrags && len(L.frags) == 0:
+		empty = "Aucun fragment. Les doublons de la Taverne en donnent."
+		if len(g.captains) == 0 && g.ui.CaptainUIBusy {
+			empty = "Chargement des capitaines…"
+		}
+	case v.tab == bagTabFrags:
 	case v.data == nil:
 		empty = "Ouverture du Sac…"
 	case g.bagTabCount(bagTabAll) == 0:
@@ -464,6 +480,12 @@ func (g *Game) drawInventoryUI(screen *ebiten.Image) {
 		}
 		g.drawBagTile(clip, t, t.item.ID == v.selID)
 	}
+	for _, f := range L.frags {
+		if f.r.y+f.r.h < L.list.y || f.r.y > L.list.y+L.list.h {
+			continue
+		}
+		g.drawFragCard(clip, f)
+	}
 	scrollRegion(screen, &v.scroll[v.tab], L.list.x, L.list.y, gridW, L.list.h, L.contentH)
 	if v.tab == bagTabEquip {
 		g.drawBagDetail(screen, L)
@@ -477,6 +499,8 @@ func (g *Game) drawInventoryUI(screen *ebiten.Image) {
 		foot = "« Accélérer… » montre tes chronos en cours. Le jeu prend d'abord les accélérateurs les plus adaptés."
 	case v.tab == bagTabEquip:
 		foot = "Les pièces s'équipent dans Capitaines › Équipement."
+	case v.tab == bagTabFrags:
+		foot = "Touche un capitaine pour l'améliorer. Les fragments viennent des doublons de la Taverne."
 	}
 	if foot != "" {
 		f := bodyFace(14, v.err != "")
@@ -906,6 +930,7 @@ func (g *Game) openInventoryUI() {
 	if !v.busy {
 		g.fetchInventory()
 	}
+	g.loadCaptainsForUI() // pour l'onglet Fragments
 }
 
 // openCaptainEquipFromBag : « Équiper » sur une pièce du Sac -> fiche
@@ -978,6 +1003,9 @@ func (g *Game) UpdateInventoryUI() bool {
 		if r.has(mx, my) {
 			v.tab = i
 			v.err = ""
+			if i == bagTabFrags {
+				g.loadCaptainsForUI() // fragments à jour
+			}
 			return true
 		}
 	}
@@ -1001,6 +1029,13 @@ func (g *Game) UpdateInventoryUI() bool {
 	}
 	if !L.list.has(mx, my) {
 		return true
+	}
+	for _, f := range L.frags {
+		if f.r.has(mx, my) {
+			g.inv.open, g.inv.picker, g.inv.loot = false, "", nil
+			g.openCaptainUpgradeFromBag()
+			return true
+		}
 	}
 	for _, t := range L.tiles {
 		if t.cell.has(mx, my) {
