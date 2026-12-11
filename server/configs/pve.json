@@ -12,7 +12,7 @@
                 "sloop"
             ],
             "morale": 40,
-            "hull_factor": 0.8,
+            "hull_factor": 0.5,
             "captain_level_min": 1,
             "captain_level_max": 10,
             "captain_rarity": "common",
@@ -66,7 +66,7 @@
                 "frigate"
             ],
             "morale": 70,
-            "hull_factor": 1.0,
+            "hull_factor": 1.1,
             "captain_level_min": 30,
             "captain_level_max": 40,
             "captain_rarity": "common",
@@ -124,7 +124,7 @@
                 "frigate"
             ],
             "morale": 75,
-            "hull_factor": 1.0,
+            "hull_factor": 1.3,
             "captain_level_min": 50,
             "captain_level_max": 60,
             "captain_rarity": "rare",
@@ -157,7 +157,7 @@
                 "galleon"
             ],
             "morale": 75,
-            "hull_factor": 1.0,
+            "hull_factor": 1.1,
             "captain_level_min": 55,
             "captain_level_max": 65,
             "captain_rarity": "rare",
@@ -190,7 +190,7 @@
                 "galleon"
             ],
             "morale": 80,
-            "hull_factor": 1.0,
+            "hull_factor": 1.6,
             "captain_level_min": 60,
             "captain_level_max": 70,
             "captain_rarity": "legendary",
@@ -223,7 +223,7 @@
                 "galleon"
             ],
             "morale": 85,
-            "hull_factor": 1.0,
+            "hull_factor": 1.4,
             "captain_level_min": 65,
             "captain_level_max": 75,
             "captain_rarity": "legendary",
@@ -257,7 +257,7 @@
                 "manowar"
             ],
             "morale": 90,
-            "hull_factor": 1.0,
+            "hull_factor": 1.4,
             "captain_level_min": 70,
             "captain_level_max": 80,
             "captain_rarity": "legendary",
@@ -312,7 +312,7 @@
                 "frigate",
                 "frigate"
             ],
-            "hull_mult": 1.8,
+            "hull_mult": 1.4,
             "morale": 55,
             "captain_rarity": "epic",
             "captain_level": 50,
@@ -354,7 +354,7 @@
                 "galleon",
                 "galleon"
             ],
-            "hull_mult": 1.2,
+            "hull_mult": 1.6,
             "morale": 70,
             "captain_rarity": "legendary",
             "captain_level": 70,

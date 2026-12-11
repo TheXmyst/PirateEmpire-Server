@@ -68,7 +68,7 @@ type CaptainEffects struct {
 const (
 	maxRumReduction       = 0.30
 	maxDamageTakenBonus   = 0.40
-	maxEngagementBonusPct = 0.60
+	maxEngagementBonusPct = 0.40
 	maxStackedReduction   = 0.80
 )
 

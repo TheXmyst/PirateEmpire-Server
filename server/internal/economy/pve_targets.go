@@ -537,7 +537,7 @@ func GenerateNpcFleet(tier int, targetID string) domain.Fleet {
 			Name:      fmt.Sprintf("NPC %s %d", shipType, i+1),
 			Type:      shipType,
 			Health:    baseStats.HP * tc.HullFactor,
-			MaxHealth: baseStats.HP,
+			MaxHealth: baseStats.HP * math.Max(1, tc.HullFactor), // coque renforcée au-delà de 1
 			State:     "Ready",
 			// No PlayerID, IslandID, FleetID for NPC ships (runtime only)
 		}

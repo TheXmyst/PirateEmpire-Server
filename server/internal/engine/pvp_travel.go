@@ -175,7 +175,8 @@ func ProcessPvpTravelFleets(db *gorm.DB) {
 func consumeTravelRum(fleet *domain.Fleet, captains []domain.Captain) float64 {
 	eff := economy.ComputeCaptainEffects(economy.FleetCaptain(fleet, captains))
 	pursuing := fleet.State != domain.FleetStateReturningFromAttack
-	speed := economy.ComputeTravelSpeed(fleet, false) * 0.1 // isNPC=false, per tick (0.1s)
+	speed := economy.ComputeTravelSpeed(fleet, false) * 0.1     // isNPC=false, per tick (0.1s)
+	speed *= cachedTechMods(fleet.IslandID).TravelSpeedFactor() // technos voiles et cartes (11/12/2026)
 	speed *= economy.CaptainSpeedMultiplier(eff, economy.FleetMorale(fleet), pursuing)
 	speed *= economy.OverloadSpeedFactor(fleet, eff.CargoPct)
 
@@ -184,7 +185,7 @@ func consumeTravelRum(fleet *domain.Fleet, captains []domain.Captain) float64 {
 		speed *= 0.8
 	}
 
-	consPerTick := economy.ComputeRumConsumption(len(fleet.Ships), false) * 0.1 * (1 - eff.RumReductionPct)
+	consPerTick := economy.FleetRumPerSecond(fleet) * 0.1 * (1 - eff.RumReductionPct)
 	if fleet.Cargo == nil {
 		fleet.Cargo = make(map[domain.ResourceType]float64)
 	}
@@ -502,7 +503,8 @@ func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.
 	engResult := economy.ComputeEngagementMorale(*attackerFleet, npcFleet, attackerCaptain, &target.Captain)
 
 	// Execute
-	combatRes, err := economy.ExecuteNavalCombat(attackerFleet, &npcFleet, attackerCaptain, &target.Captain, engResult, time.Now().UnixNano())
+	attackerTech := islandTechMods(db, attackerFleet.IslandID)
+	combatRes, err := economy.ExecuteNavalCombatWithTech(attackerFleet, &npcFleet, attackerCaptain, &target.Captain, engResult, time.Now().UnixNano(), attackerTech, economy.NewTechModifiers())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -521,7 +523,7 @@ func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.
 		if rand.Float64() < economy.GetPveTier(target.Tier).TicketChance*factor {
 			loot[domain.CaptainTicket] = 1
 		}
-		applyLootBonus(loot, attackerCaptain)
+		applyLootBonus(loot, attackerCaptain, attackerTech.LootBonus)
 	}
 
 	// Navires coulés (règles du PvE : aucun en victoire), milice perdue,
@@ -592,7 +594,8 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 	engResult := economy.ComputeEngagementMorale(*attackerFleet, defenderFleet, attackerCaptain, defenderCaptain)
 
 	// Execute combat
-	combatRes, err := economy.ExecuteNavalCombat(attackerFleet, &defenderFleet, attackerCaptain, defenderCaptain, engResult, time.Now().UnixNano())
+	combatRes, err := economy.ExecuteNavalCombatWithTech(attackerFleet, &defenderFleet, attackerCaptain, defenderCaptain, engResult, time.Now().UnixNano(),
+		islandTechMods(db, attackerFleet.IslandID), economy.PlayerTechMods(&targetIsland.Player))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -628,7 +631,19 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 		// plafonné par la cale libre (+ bonus de cargaison du capitaine)
 		attEff := economy.ComputeCaptainEffects(attackerCaptain)
 		freeCargo := economy.LootRoom(attackerFleet, attEff.CargoPct)
-		loot = economy.ComputePvpLootWithBonus(targetIsland.Resources, defenderTH, freeCargo, attEff.LootPct)
+		// Pillage juste (11/12/2026) : taux réduit si le défenseur a bien
+		// moins d'HdV, réserve = max(2 000 x HdV, 8 h de production).
+		attackerTH := defenderTH
+		var homeIsl domain.Island
+		if db.Preload("Buildings").Select("id").First(&homeIsl, "id = ?", attackerFleet.IslandID).Error == nil {
+			attackerTH = economy.TownHallLevel(&homeIsl)
+		}
+		attTech := islandTechMods(db, attackerFleet.IslandID)
+		loot = economy.ComputeFairPvpLoot(economy.PvpLootInput{
+			Defender: targetIsland.Resources, DefenderTH: defenderTH, AttackerTH: attackerTH,
+			DefenderProduction: economy.IslandProductionPerHour(targetIsland.Buildings),
+			FreeCargo:          freeCargo, LootBonus: attEff.LootPct + attTech.LootBonus,
+		})
 		for res, stolen := range loot {
 			targetIsland.Resources[res] -= stolen
 		}
@@ -659,6 +674,7 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 	// coulent pas en défense, comme avant).
 	for i := range def.Fleets {
 		f := &def.Fleets[i]
+		persistHullDamage(db, f, &combatRes, nil)
 		applyCombatOutcome(db, combatSide{
 			fleet:   f,
 			captain: economy.FleetCaptain(f, defenderCaps),
@@ -872,7 +888,7 @@ func handleReturningFromAttack(db *gorm.DB, fleet *domain.Fleet) {
 				// reste à bord pour la prochaine sortie)
 				for resType, amount := range fleet.Cargo {
 					if resType == domain.Rum {
-						amount = economy.RumToUnload(amount, len(fleet.Ships))
+						amount = economy.FleetRumToUnload(amount, fleet)
 						keptRum = fleet.Cargo[resType] - amount
 					}
 					if amount > 0 {

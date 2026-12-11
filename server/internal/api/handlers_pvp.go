@@ -3,7 +3,6 @@ package api
 import (
 	"fmt"
 	"net/http"
-	"time"
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/api/dto"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/auth"
@@ -37,6 +36,9 @@ type PvpTargetDTO struct {
 	SeaName string `json:"sea_name,omitempty"`
 	// Ships : types des navires d'une flotte.
 	Ships []string `json:"ships,omitempty"`
+	// LootPct : part des ressources pillables au-delà de la réserve (25 %
+	// réduit selon l'écart d'HdV, 11/12/2026). 0 pour une flotte.
+	LootPct int `json:"loot_pct,omitempty"`
 }
 
 // GetPvpTargetsResponse response structure
@@ -82,7 +84,12 @@ func GetPvpTargets(c echo.Context) error {
 	if err := db.Select("id, guild_id").First(&me, "id = ?", player.ID).Error; err == nil {
 		myGuild = me.GuildID
 	}
-	dtos := pvpTargetDTOs(targets, myGuild, friendSet(player.ID))
+	var myIsl domain.Island
+	myTH := 0
+	if db.Preload("Buildings").Select("id").First(&myIsl, "id = ?", island.ID).Error == nil {
+		myTH = economy.TownHallLevel(&myIsl)
+	}
+	dtos := pvpTargetDTOs(targets, myGuild, friendSet(player.ID), myTH)
 
 	// Diagnostic log
 	ids := make([]string, 0, len(dtos))
@@ -110,7 +117,7 @@ func friendSet(playerID uuid.UUID) map[uuid.UUID]bool {
 
 // pvpTargetDTOs met les cibles au format attendu par le client (structure
 // PveTarget côté client) et marque les alliés (guilde, amis).
-func pvpTargetDTOs(targets []economy.PvpTarget, myGuild *uuid.UUID, isFriend map[uuid.UUID]bool) []PvpTargetDTO {
+func pvpTargetDTOs(targets []economy.PvpTarget, myGuild *uuid.UUID, isFriend map[uuid.UUID]bool, myTH int) []PvpTargetDTO {
 	dtos := make([]PvpTargetDTO, len(targets))
 	for i, t := range targets {
 		id := t.IslandID.String()
@@ -130,6 +137,9 @@ func pvpTargetDTOs(targets []economy.PvpTarget, myGuild *uuid.UUID, isFriend map
 			Protected: t.Protected,
 			SeaName:   t.SeaName,
 			Ships:     t.Ships,
+		}
+		if !t.IsFleet && myTH > 0 {
+			dtos[i].LootPct = int(economy.PvpLootRateFor(myTH, t.TownHallLvl, 0)*100 + 0.5)
 		}
 		if t.FleetID != nil {
 			dtos[i].FleetID = t.FleetID.String()
@@ -175,7 +185,7 @@ func GetSeaFleets(c echo.Context) error {
 		targets := economy.SeaFleetsFromIslands(me, all, inOcean, x, y, names)
 		// Les amis sont lus en base sous le verrou du monde : aucune écriture
 		// ne peut avoir lieu en même temps.
-		dtos = pvpTargetDTOs(targets, me.Player.GuildID, friendSet(playerID))
+		dtos = pvpTargetDTOs(targets, me.Player.GuildID, friendSet(playerID), 0)
 	})
 	if !found {
 		return c.JSON(http.StatusNotFound, map[string]string{"error": "Île introuvable"})
@@ -198,161 +208,10 @@ type AttackPvpResponse struct {
 	Loot         map[string]float64  `json:"loot"`
 }
 
-// AttackPvp handles PvP combat initiation
+// AttackPvp : ancienne attaque PvP instantanée (sans trajet). Le client ne
+// l'utilise plus : on attaque en envoyant sa flotte (combat à l'arrivée).
+// Fermée le 11/12/2026 (audit) : elle permettait de piller sans naviguer,
+// coulait les navires du défenseur et ignorait les règles de butin.
 func AttackPvp(c echo.Context) error {
-	// 1. Auth & Input Validation
-	player := auth.GetAuthenticatedPlayer(c)
-	if player == nil {
-		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Non authentifié"})
-	}
-
-	var req AttackPvpRequest
-	if err := c.Bind(&req); err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Requête invalide"})
-	}
-
-	attackerFleetID, err := uuid.Parse(req.FleetID)
-	if err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "ID de flotte invalide"})
-	}
-
-	targetIslandID, err := uuid.Parse(req.TargetIslandID)
-	if err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "ID d'île cible invalide"})
-	}
-
-	db := repository.GetDB()
-	tx := db.Begin()
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-		}
-	}()
-
-	// 2. Load Attacker Fleet (Must own it)
-	var fromIsland domain.Island
-	if err := tx.Where("player_id = ?", player.ID).First(&fromIsland).Error; err != nil {
-		tx.Rollback()
-		return c.JSON(http.StatusNotFound, map[string]string{"error": "Votre île est introuvable"})
-	}
-
-	var attackerFleet domain.Fleet
-	if err := tx.Preload("Ships").Where("id = ? AND island_id = ?", attackerFleetID, fromIsland.ID).First(&attackerFleet).Error; err != nil {
-		tx.Rollback()
-		return c.JSON(http.StatusNotFound, map[string]string{"error": "Flotte introuvable ou ne vous appartient pas"})
-	}
-
-	// Validate Attacker
-	if isValid, _, msg := economy.ValidateFleetForCombat(&attackerFleet); !isValid {
-		tx.Rollback()
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": msg})
-	}
-
-	// 3. Load Defender Island & Fleet (with Buildings for protection check)
-	var targetIsland domain.Island
-	if err := tx.Preload("Player").Preload("Buildings").First(&targetIsland, "id = ?", targetIslandID).Error; err != nil {
-		tx.Rollback()
-		return c.JSON(http.StatusNotFound, map[string]string{"error": "Cible introuvable"})
-	}
-
-	// Self-attack check
-	if targetIsland.PlayerID == player.ID {
-		tx.Rollback()
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Vous ne pouvez pas vous attaquer vous-même"})
-	}
-
-	if msg := crossSeaBlock(&fromIsland, &attackerFleet, &targetIsland); msg != "" {
-		tx.Rollback()
-		return c.JSON(http.StatusForbidden, map[string]string{"error": msg})
-	}
-
-	// Protections (bouclier de paix + protection débutant)
-	if status, msg, ok := checkPvpTargetable(player, &targetIsland); !ok {
-		tx.Rollback()
-		return c.JSON(status, map[string]string{"error": msg})
-	}
-
-	// Niveau d'HdV du défenseur (réserve protégée du pillage)
-	defenderTH := economy.TownHallLevel(&targetIsland)
-
-	// Attaquer un joueur fait perdre sa propre protection débutant
-	forfeitBeginnerProtection(tx, player)
-
-	// 4. Défenseurs : toutes les flottes au port + la garnison de milice
-	// (même règle que le raid avec trajet, economy.BuildIslandDefense).
-	var defCaps []domain.Captain
-	tx.Where("player_id = ?", targetIsland.PlayerID).Find(&defCaps)
-	var homeFleets []domain.Fleet
-	tx.Preload("Ships").Where("island_id = ?", targetIsland.ID).Find(&homeFleets)
-	def := economy.BuildIslandDefense(&targetIsland, homeFleets, defCaps, time.Now())
-	defenderFleet := def.Fleet
-	defenderCaptain := def.Captain
-
-	// 5. Execute Combat
-	// Get Attacker Captain
-	var attackerCaps []domain.Captain
-	tx.Where("player_id = ?", player.ID).Find(&attackerCaps)
-	attackerCaptain := economy.FleetCaptain(&attackerFleet, attackerCaps)
-
-	// Simulate Engagement
-	engResult := economy.ComputeEngagementMorale(attackerFleet, defenderFleet, attackerCaptain, defenderCaptain)
-
-	// Fight!
-	combatRes, err := economy.ExecuteNavalCombat(&attackerFleet, &defenderFleet, attackerCaptain, defenderCaptain, engResult, time.Now().UnixNano())
-	if err != nil {
-		tx.Rollback()
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur combat"})
-	}
-
-	// 6. Apply Results
-	// Destroy ships hard deletion (Attacker only - Defender real ships only if fleet defended)
-	for _, id := range combatRes.ShipsDestroyedA {
-		economy.DestroyShipHard(tx, id)
-	}
-	for _, id := range combatRes.ShipsDestroyedB {
-		if !def.IsGarrison(id) {
-			economy.DestroyShipHard(tx, id)
-		}
-	}
-	for k, n := range def.GarrisonLosses(combatRes.ShipsDestroyedB) {
-		if n > targetIsland.Crew[k] {
-			n = targetIsland.Crew[k]
-		}
-		targetIsland.Crew[k] -= n
-	}
-
-	// 7. Loot Logic (Winner = Fleet A)
-	loot := make(map[string]float64)
-	if combatRes.Winner == "fleet_a" {
-		// Butin : 25 % au-dessus de la réserve, plafonné par la cale libre
-		_, _, freeCargo := economy.ComputeFleetPayload(&attackerFleet)
-		for res, stolen := range economy.ComputePvpLoot(targetIsland.Resources, defenderTH, freeCargo) {
-			loot[string(res)] = stolen
-			targetIsland.Resources[res] -= stolen
-			fromIsland.Resources[res] += stolen
-		}
-
-		// Apply Peace Shield to Defender (4 hours)
-		shieldEnd := time.Now().Add(4 * time.Hour)
-		targetIsland.ProtectedUntil = &shieldEnd
-
-		// Fleet locking removed - fleets are immediately available after combat
-	}
-
-	// Save everything
-	if err := tx.Save(&targetIsland).Error; err != nil {
-		tx.Rollback()
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur sauvegarde cible"})
-	}
-	if err := tx.Save(&fromIsland).Error; err != nil {
-		tx.Rollback()
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur sauvegarde attaquant"})
-	}
-
-	tx.Commit()
-
-	return c.JSON(http.StatusOK, AttackPvpResponse{
-		CombatResult: *combatRes.ToDTO(),
-		Loot:         loot,
-	})
+	return c.JSON(http.StatusGone, map[string]string{"error": "Pour attaquer, envoie ta flotte vers l'île depuis la mer"})
 }

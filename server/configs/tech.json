@@ -172,9 +172,9 @@
       "required_townhall": 15,
       "required_academy": 15,
       "cost": {
-        "wood": 20000,
+        "wood": 25000,
         "stone": 25000,
-        "gold": 65000,
+        "gold": 50000,
         "rum": 5000
       },
       "research_time_sec": 172800,
@@ -194,9 +194,9 @@
       "required_townhall": 20,
       "required_academy": 20,
       "cost": {
-        "wood": 90000,
+        "wood": 120000,
         "stone": 120000,
-        "gold": 300000,
+        "gold": 240000,
         "rum": 20000
       },
       "research_time_sec": 345600,
@@ -209,7 +209,7 @@
     },
     {
       "id": "eco_storage_1",
-      "name": "Entrepôts optimisés",
+      "name": "Hangars voûtés",
       "description": "",
       "tree": "economy",
       "tier": 3,
@@ -271,9 +271,9 @@
       "required_townhall": 15,
       "required_academy": 15,
       "cost": {
-        "wood": 20000,
+        "wood": 25000,
         "stone": 25000,
-        "gold": 65000,
+        "gold": 50000,
         "rum": 5000
       },
       "research_time_sec": 172800,
@@ -290,9 +290,9 @@
       "required_townhall": 15,
       "required_academy": 15,
       "cost": {
-        "wood": 20000,
+        "wood": 25000,
         "stone": 25000,
-        "gold": 65000,
+        "gold": 50000,
         "rum": 5000
       },
       "research_time_sec": 172800,
@@ -309,9 +309,9 @@
       "required_townhall": 15,
       "required_academy": 15,
       "cost": {
-        "wood": 20000,
+        "wood": 25000,
         "stone": 25000,
-        "gold": 65000,
+        "gold": 50000,
         "rum": 5000
       },
       "research_time_sec": 172800,
@@ -321,16 +321,16 @@
     },
     {
       "id": "eco_storage_2",
-      "name": "Silos géants",
+      "name": "Greniers fortifiés",
       "description": "",
       "tree": "economy",
       "tier": 5,
       "required_townhall": 20,
       "required_academy": 20,
       "cost": {
-        "wood": 90000,
+        "wood": 120000,
         "stone": 120000,
-        "gold": 300000,
+        "gold": 240000,
         "rum": 20000
       },
       "research_time_sec": 345600,
@@ -348,9 +348,9 @@
       "required_townhall": 20,
       "required_academy": 20,
       "cost": {
-        "wood": 90000,
+        "wood": 120000,
         "stone": 120000,
-        "gold": 300000,
+        "gold": 240000,
         "rum": 20000
       },
       "research_time_sec": 345600,
@@ -367,9 +367,9 @@
       "required_townhall": 20,
       "required_academy": 20,
       "cost": {
-        "wood": 90000,
+        "wood": 120000,
         "stone": 120000,
-        "gold": 300000,
+        "gold": 240000,
         "rum": 20000
       },
       "research_time_sec": 345600,
@@ -547,9 +547,9 @@
       "required_townhall": 15,
       "required_academy": 15,
       "cost": {
-        "wood": 20000,
+        "wood": 25000,
         "stone": 25000,
-        "gold": 65000,
+        "gold": 50000,
         "rum": 5000
       },
       "research_time_sec": 172800,
@@ -566,9 +566,9 @@
       "required_townhall": 15,
       "required_academy": 15,
       "cost": {
-        "wood": 20000,
+        "wood": 25000,
         "stone": 25000,
-        "gold": 65000,
+        "gold": 50000,
         "rum": 5000
       },
       "research_time_sec": 172800,
@@ -585,9 +585,9 @@
       "required_townhall": 15,
       "required_academy": 15,
       "cost": {
-        "wood": 20000,
+        "wood": 25000,
         "stone": 25000,
-        "gold": 65000,
+        "gold": 50000,
         "rum": 5000
       },
       "research_time_sec": 172800,
@@ -604,9 +604,9 @@
       "required_townhall": 20,
       "required_academy": 20,
       "cost": {
-        "wood": 90000,
+        "wood": 120000,
         "stone": 120000,
-        "gold": 300000,
+        "gold": 240000,
         "rum": 20000
       },
       "research_time_sec": 345600,
@@ -623,9 +623,9 @@
       "required_townhall": 20,
       "required_academy": 20,
       "cost": {
-        "wood": 90000,
+        "wood": 120000,
         "stone": 120000,
-        "gold": 300000,
+        "gold": 240000,
         "rum": 20000
       },
       "research_time_sec": 345600,
@@ -642,9 +642,9 @@
       "required_townhall": 20,
       "required_academy": 20,
       "cost": {
-        "wood": 90000,
+        "wood": 120000,
         "stone": 120000,
-        "gold": 300000,
+        "gold": 240000,
         "rum": 20000
       },
       "research_time_sec": 345600,
@@ -822,9 +822,9 @@
       "required_townhall": 15,
       "required_academy": 15,
       "cost": {
-        "wood": 20000,
+        "wood": 25000,
         "stone": 25000,
-        "gold": 65000,
+        "gold": 50000,
         "rum": 5000
       },
       "research_time_sec": 172800,
@@ -841,9 +841,9 @@
       "required_townhall": 15,
       "required_academy": 15,
       "cost": {
-        "wood": 20000,
+        "wood": 25000,
         "stone": 25000,
-        "gold": 65000,
+        "gold": 50000,
         "rum": 5000
       },
       "research_time_sec": 172800,
@@ -860,9 +860,9 @@
       "required_townhall": 15,
       "required_academy": 15,
       "cost": {
-        "wood": 20000,
+        "wood": 25000,
         "stone": 25000,
-        "gold": 65000,
+        "gold": 50000,
         "rum": 5000
       },
       "research_time_sec": 172800,
@@ -879,9 +879,9 @@
       "required_townhall": 20,
       "required_academy": 20,
       "cost": {
-        "wood": 90000,
+        "wood": 120000,
         "stone": 120000,
-        "gold": 300000,
+        "gold": 240000,
         "rum": 20000
       },
       "research_time_sec": 345600,
@@ -898,9 +898,9 @@
       "required_townhall": 20,
       "required_academy": 20,
       "cost": {
-        "wood": 90000,
+        "wood": 120000,
         "stone": 120000,
-        "gold": 300000,
+        "gold": 240000,
         "rum": 20000
       },
       "research_time_sec": 345600,
@@ -918,9 +918,9 @@
       "required_townhall": 20,
       "required_academy": 20,
       "cost": {
-        "wood": 90000,
+        "wood": 120000,
         "stone": 120000,
-        "gold": 300000,
+        "gold": 240000,
         "rum": 20000
       },
       "research_time_sec": 345600,
@@ -1098,9 +1098,9 @@
       "required_townhall": 15,
       "required_academy": 15,
       "cost": {
-        "wood": 20000,
+        "wood": 25000,
         "stone": 25000,
-        "gold": 65000,
+        "gold": 50000,
         "rum": 5000
       },
       "research_time_sec": 172800,
@@ -1117,9 +1117,9 @@
       "required_townhall": 15,
       "required_academy": 15,
       "cost": {
-        "wood": 20000,
+        "wood": 25000,
         "stone": 25000,
-        "gold": 65000,
+        "gold": 50000,
         "rum": 5000
       },
       "research_time_sec": 172800,
@@ -1136,9 +1136,9 @@
       "required_townhall": 15,
       "required_academy": 15,
       "cost": {
-        "wood": 20000,
+        "wood": 25000,
         "stone": 25000,
-        "gold": 65000,
+        "gold": 50000,
         "rum": 5000
       },
       "research_time_sec": 172800,
@@ -1155,9 +1155,9 @@
       "required_townhall": 20,
       "required_academy": 20,
       "cost": {
-        "wood": 90000,
+        "wood": 120000,
         "stone": 120000,
-        "gold": 300000,
+        "gold": 240000,
         "rum": 20000
       },
       "research_time_sec": 345600,
@@ -1174,9 +1174,9 @@
       "required_townhall": 20,
       "required_academy": 20,
       "cost": {
-        "wood": 90000,
+        "wood": 120000,
         "stone": 120000,
-        "gold": 300000,
+        "gold": 240000,
         "rum": 20000
       },
       "research_time_sec": 345600,
@@ -1193,9 +1193,9 @@
       "required_townhall": 20,
       "required_academy": 20,
       "cost": {
-        "wood": 90000,
+        "wood": 120000,
         "stone": 120000,
-        "gold": 300000,
+        "gold": 240000,
         "rum": 20000
       },
       "research_time_sec": 345600,

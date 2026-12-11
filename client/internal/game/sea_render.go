@@ -799,6 +799,10 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 			case target.Protected:
 				sub = fmt.Sprintf("Protégé · niv. %d", target.Tier)
 			}
+			// Butin réduit contre un joueur bien plus petit (pillage juste).
+			if target.Ally == "" && !target.Protected && target.LootPct > 0 && target.LootPct < 25 {
+				sub += fmt.Sprintf(" · butin %d %%", target.LootPct)
+			}
 			il := seaLabel{x: lx, y: ly, title: name, sub: sub, prio: seaPrioIsland}
 			if !isModalOpen && g.ui.HoverPvpTarget == target.ID {
 				il.prio = seaPrioHovered

@@ -65,7 +65,11 @@ type UIState struct {
 	FleetDetailsContentH float64 // Hauteur de la fiche, pour limiter le défilement
 	FleetMessage         string  // Résultat de la dernière action du menu flotte
 	FleetMessageErr      bool
-	FleetBusy            bool // Une action du menu flotte est en cours
+	// Réparation payante d'une flotte : 1er clic = prix, 2e clic = confirmer.
+	RepairQuoteFleet string
+	RepairQuote      string
+	RepairQuoteAt    time.Time
+	FleetBusy        bool // Une action du menu flotte est en cours
 
 	// Choix d'un navire du port pour une flotte (ajouter ou remplacer)
 	ShowShipPicker       bool

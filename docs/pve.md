@@ -35,7 +35,11 @@ du temps et que la colonne « Bat » gagne au plus 10 %. Si tu changes une
 composition ou un moral, relance `go test ./internal/economy/`.
 
 Le butin reste plafonné par la cale (réglage de chargement 100, 125 ou
-150 %) : il est taillé pour la flotte prévue chargée à 125-150 %.
+150 %). Cales agrandies le 11/12/2026 (sloop 1 500, brigantin 2 500,
+frégate 4 000, galion 12 000, vaisseau de guerre 27 000) : le butin de
+chaque palier tient dans la cale, chargée à 100 %, d'une flotte de la même
+composition que la cible (`TestPveLootFitsHold`). Une flotte plus petite
+laisse toujours le surplus sur l'épave.
 
 Les cibles sont communes à toute la mer : voir « Cibles partagées » plus bas.
 

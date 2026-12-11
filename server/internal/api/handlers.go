@@ -3439,8 +3439,10 @@ type LeaderboardEntry struct {
 func GetLeaderboardPlayers(c echo.Context) error {
 	db := repository.GetDB()
 
+	// Les comptes admin et dev (menu F1, triches sur leur propre compte) ne
+	// sont pas classés (audit du 11/12/2026).
 	var players []domain.Player
-	if err := db.Select("id, username, reputation").Find(&players).Error; err != nil {
+	if err := db.Select("id, username, reputation").Where("is_admin = ? AND is_dev = ?", false, false).Find(&players).Error; err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Impossible de charger le classement"})
 	}
 

@@ -39,7 +39,7 @@ func CargoUsed(f *domain.Fleet) float64 {
 		used += amount
 	}
 	if f.Cargo != nil {
-		reserve := math.Min(f.Cargo[domain.Rum], RumReserveCap(len(f.Ships)))
+		reserve := math.Min(f.Cargo[domain.Rum], FleetRumReserveCap(f))
 		used -= reserve
 	}
 	if used < 0 {

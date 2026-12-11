@@ -42,14 +42,14 @@ func TestRumReserveOutsideHold(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := fleetOf("sloop", "sloop", "sloop")
-	reserve := RumReserveCap(3) // 3 x 72 x 4 = 864
-	if math.Abs(reserve-864) > 1e-6 {
-		t.Fatalf("réserve attendue 864, obtenu %.0f", reserve)
+	reserve := FleetRumReserveCap(f) // 3 sloops x 20 rhum/h x 4 h = 240 (rhum par type, 11/12/2026)
+	if math.Abs(reserve-240) > 1e-6 {
+		t.Fatalf("réserve attendue 240, obtenu %.0f", reserve)
 	}
 	f.Cargo = map[domain.ResourceType]float64{domain.Rum: reserve, domain.Wood: 1000}
 	capacity, used, free := ComputeFleetPayload(f)
-	if capacity != 3000 || used != 1000 || free != 2000 {
-		t.Errorf("cale 3000/1000/2000 attendue, obtenu %.0f/%.0f/%.0f", capacity, used, free)
+	if capacity != 4500 || used != 1000 || free != 3500 { // 3 sloops x 1 500
+		t.Errorf("cale 4500/1000/3500 attendue, obtenu %.0f/%.0f/%.0f", capacity, used, free)
 	}
 	f.Cargo[domain.Rum] = reserve + 100
 	if got := CargoUsed(f); math.Abs(got-1100) > 1e-6 {

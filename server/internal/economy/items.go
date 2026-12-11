@@ -428,6 +428,44 @@ func ResourceCrateGrantsFor(resource string, amount float64) []Grant {
 	return out
 }
 
+// TownHallRewardFactor (11/12/2026) : multiplicateur des récompenses en
+// ressources fixes (pass de combat) pour qu'elles suivent la production de
+// l'île en fin de partie : 1 jusqu'à l'HdV 10, puis x1,15 par niveau (la
+// croissance de production des bâtiments), soit x4 à l'HdV 20.
+func TownHallRewardFactor(th int) float64 {
+	if th <= 10 {
+		return 1
+	}
+	return math.Pow(1.15, float64(th-10))
+}
+
+// ScaleResourceGrants : les caisses de ressources et les ressources directes
+// multipliées par TownHallRewardFactor(th) (caisses recomposées) ; le reste
+// (accélérateurs, coffres, tickets…) ne bouge pas.
+func ScaleResourceGrants(gs []Grant, th int) []Grant {
+	f := TownHallRewardFactor(th)
+	if f <= 1 {
+		return gs
+	}
+	out := make([]Grant, 0, len(gs))
+	for _, g := range gs {
+		switch {
+		case g.Resource == "wood" || g.Resource == "stone" || g.Resource == "gold" || g.Resource == "rum":
+			out = append(out, Grant{Resource: g.Resource, Qty: math.Round(g.Qty * f)})
+		case g.Item != "":
+			d, ok := GetItemDef(g.Item)
+			if ok && d.Category == ItemCategoryResource && d.Resource != nil {
+				out = append(out, ResourceCrateGrantsFor(d.Resource.Resource, d.Resource.Amount*g.Qty*f)...)
+				continue
+			}
+			out = append(out, g)
+		default:
+			out = append(out, g)
+		}
+	}
+	return MergeGrants(out)
+}
+
 // SpeedupStock : un accélérateur possédé (pour le choix automatique).
 type SpeedupStock struct {
 	ItemID  string
