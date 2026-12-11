@@ -60,7 +60,7 @@ func TestMergeSeaPlayersIslandsOnly(t *testing.T) {
 func TestStepSeaPlayerFleetMoves(t *testing.T) {
 	f := seaTestPlayerFleet("a", 0, 0, 100, 0, 10)
 	for i := 0; i < 10; i++ {
-		stepSeaPlayerFleet(&f, 0.1)
+		stepSeaPlayerFleet(&f, 0.1, nil)
 	}
 	if math.Abs(f.X-10) > 0.01 || f.RealX < 9 || f.RealX > 10.01 {
 		t.Fatalf("après 1 s à 10/s : x=10 attendu, obtenu x=%v real=%v", f.X, f.RealX)

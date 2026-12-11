@@ -35,6 +35,7 @@ type PveTierConfig struct {
 	// Cibles partagées par mer (06/12/2026)
 	Share          float64 `json:"share"`           // part des cibles de la mer dans ce palier
 	ZoneRadius     float64 `json:"zone_radius"`     // distance max au centre de la mer (0 = toute la mer)
+	HighSea        bool    `json:"high_sea"`        // 11/12/2026 : apparaît en haute mer (anneau autour des îles)
 	RespawnMinutes float64 `json:"respawn_minutes"` // délai avant qu'une cible coulée réapparaisse
 	// Navire conseillé (07/12/2026) : sert à la règle « flotte trop forte »
 	RecommendedShip string `json:"recommended_ship"`
@@ -49,6 +50,13 @@ type PveSeaConfig struct {
 	Spacing          float64 `json:"spacing"`          // écart minimum entre deux cibles
 	IslandClearance  float64 `json:"island_clearance"` // écart minimum avec une île
 	PatrolRadius     float64 `json:"patrol_radius"`    // une cible patrouille autour de son point
+	// Haute mer (11/12/2026) : anneau carré autour des îles, entre
+	// high_sea_inner et high_sea_outer du centre, pour les gros paliers et
+	// les élites. gate_clearance : distance gardée libre autour du passage
+	// vers l'océan primordial.
+	HighSeaInner  float64 `json:"high_sea_inner"`
+	HighSeaOuter  float64 `json:"high_sea_outer"`
+	GateClearance float64 `json:"gate_clearance"`
 }
 
 // PveStrongFleetConfig : une flotte bien trop forte pour le palier ne touche
@@ -93,48 +101,49 @@ func defaultPveConfig() PveConfig {
 				Label: "Flibustiers", Names: []string{"Escadre fantôme", "Frères de la côte", "Légion noire"},
 				Ships: []string{"frigate", "frigate"}, Morale: 70, HullFactor: 1, CaptainLevelMin: 30, CaptainLevelMax: 40, CaptainRarity: domain.RarityCommon,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 2250, domain.Wood: 1800, domain.Stone: 1350, domain.Rum: 1350},
-				TicketChance: 0.30, Share: 0.15, ZoneRadius: 600, RespawnMinutes: 20, RecommendedShip: "frigate",
+				TicketChance: 0.30, Share: 0.15, ZoneRadius: 0, RespawnMinutes: 20, RecommendedShip: "frigate",
 			},
 			{
 				Label: "Armada", Names: []string{"Armada redoutable", "Flotte du Kraken", "Escadre royale déchue"},
 				Ships: []string{"galleon", "frigate", "frigate"}, Morale: 70, HullFactor: 1, CaptainLevelMin: 40, CaptainLevelMax: 50, CaptainRarity: domain.RarityRare,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 6000, domain.Wood: 6000, domain.Stone: 4000, domain.Rum: 4000},
-				TicketChance: 0.40, Share: 0.10, ZoneRadius: 500, RespawnMinutes: 40, RecommendedShip: "galleon",
+				TicketChance: 0.40, Share: 0.10, ZoneRadius: 0, RespawnMinutes: 40, RecommendedShip: "galleon",
 			},
 			{
 				Label: "Escadre de guerre", Names: []string{"Escadre du Corbeau", "Bannière sanglante", "Escadre des Abysses"},
 				Ships: []string{"galleon", "galleon", "frigate"}, Morale: 75, HullFactor: 1, CaptainLevelMin: 50, CaptainLevelMax: 60, CaptainRarity: domain.RarityRare, CaptainGear: []string{"eq_common_weapon"},
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 8400, domain.Wood: 8400, domain.Stone: 5600, domain.Rum: 5600},
-				TicketChance: 0.45, Share: 0.08, ZoneRadius: 500, RespawnMinutes: 60, RecommendedShip: "galleon",
+				TicketChance: 0.45, Share: 0.08, ZoneRadius: 0, HighSea: true, RespawnMinutes: 60, RecommendedShip: "galleon",
 			},
 			{
 				Label: "Flotte de ligne", Names: []string{"Ligne de fer", "Flotte de la Méduse", "Escadre du Léviathan"},
 				Ships: []string{"galleon", "galleon", "galleon"}, Morale: 75, HullFactor: 1, CaptainLevelMin: 55, CaptainLevelMax: 65, CaptainRarity: domain.RarityRare, CaptainGear: []string{"eq_common_weapon"},
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 10800, domain.Wood: 10800, domain.Stone: 7200, domain.Rum: 7200},
-				TicketChance: 0.50, Share: 0.06, ZoneRadius: 450, RespawnMinutes: 75, RecommendedShip: "galleon",
+				TicketChance: 0.50, Share: 0.06, ZoneRadius: 0, HighSea: true, RespawnMinutes: 75, RecommendedShip: "galleon",
 			},
 			{
 				Label: "Vaisseau amiral", Names: []string{"Amiral renégat", "Pavillon noir royal", "Flotte du Trident"},
 				Ships: []string{"manowar", "galleon", "galleon"}, Morale: 80, HullFactor: 1, CaptainLevelMin: 60, CaptainLevelMax: 70, CaptainRarity: domain.RarityLegendary, CaptainGear: []string{"eq_common_weapon"},
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 14400, domain.Wood: 14400, domain.Stone: 9600, domain.Rum: 9600},
-				TicketChance: 0.60, Share: 0.04, ZoneRadius: 450, RespawnMinutes: 90, RecommendedShip: "manowar",
+				TicketChance: 0.60, Share: 0.04, ZoneRadius: 0, HighSea: true, RespawnMinutes: 90, RecommendedShip: "manowar",
 			},
 			{
 				Label: "Flotte impériale", Names: []string{"Flotte impériale déchue", "Garde de l'Empereur", "Couronne des mers"},
 				Ships: []string{"manowar", "manowar", "galleon"}, Morale: 85, HullFactor: 1, CaptainLevelMin: 65, CaptainLevelMax: 75, CaptainRarity: domain.RarityLegendary, CaptainGear: []string{"eq_common_weapon", "eq_common_necklace"},
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 18000, domain.Wood: 18000, domain.Stone: 12000, domain.Rum: 12000},
-				TicketChance: 0.75, Share: 0.03, ZoneRadius: 400, RespawnMinutes: 120, RecommendedShip: "manowar",
+				TicketChance: 0.75, Share: 0.03, ZoneRadius: 0, HighSea: true, RespawnMinutes: 120, RecommendedShip: "manowar",
 			},
 			{
 				Label: "Armada légendaire", Names: []string{"Armada des Damnés", "Armada du Kraken ancien", "Armada éternelle"},
 				Ships: []string{"manowar", "manowar", "manowar"}, Morale: 90, HullFactor: 1, CaptainLevelMin: 70, CaptainLevelMax: 80, CaptainRarity: domain.RarityLegendary, CaptainGear: []string{"eq_common_weapon", "eq_common_necklace"},
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 24000, domain.Wood: 24000, domain.Stone: 16000, domain.Rum: 16000},
-				TicketChance: 1.00, Share: 0.02, ZoneRadius: 400, RespawnMinutes: 180, RecommendedShip: "manowar",
+				TicketChance: 1.00, Share: 0.02, ZoneRadius: 0, HighSea: true, RespawnMinutes: 180, RecommendedShip: "manowar",
 			},
 		},
 		Losses: PveLossConfig{DefeatSinkBase: 0.10, DefeatSinkIntensity: 0.40, SinkOnVictory: false},
 		Sea: PveSeaConfig{TargetsPerIsland: 0.6, MinTargets: 20, MaxTargets: 36, HalfSize: 760,
-			Spacing: 200, IslandClearance: 90, PatrolRadius: 120},
+			Spacing: 200, IslandClearance: 120, PatrolRadius: 120,
+			HighSeaInner: 900, HighSeaOuter: 1350, GateClearance: 200},
 		StrongFleet: PveStrongFleetConfig{TierGap: 2, RewardFactor: 0.25},
 		Elites:      defaultPveElites(),
 	}
@@ -214,6 +223,9 @@ func validatePveConfig(c *PveConfig) error {
 	if sc.MinTargets < len(c.Tiers) || sc.MaxTargets < sc.MinTargets || sc.TargetsPerIsland < 0 ||
 		sc.HalfSize <= 0 || sc.Spacing < 0 || sc.IslandClearance < 0 || sc.PatrolRadius < 0 {
 		return fmt.Errorf("pve config: section sea invalide")
+	}
+	if sc.HighSeaInner < 0 || sc.GateClearance < 0 || (sc.HighSeaOuter > 0 && sc.HighSeaOuter <= sc.HighSeaInner) {
+		return fmt.Errorf("pve config: haute mer invalide (high_sea_outer > high_sea_inner >= 0)")
 	}
 	if c.StrongFleet.TierGap < 1 || c.StrongFleet.RewardFactor < 0 || c.StrongFleet.RewardFactor > 1 {
 		return fmt.Errorf("pve config: strong_fleet invalide (tier_gap >= 1, reward_factor entre 0 et 1)")

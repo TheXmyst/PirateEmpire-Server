@@ -223,8 +223,22 @@ func stepTowardFixedTarget(fleet *domain.Fleet, invalidTarget bool, captains []d
 		return true // arrivé : combat ou dépôt du butin
 	}
 	speed := consumeTravelRum(fleet, captains)
-	moveEachShipToward(fleet, speed)
+	moveFleetAround(fleet, float64(*fleet.TargetX), float64(*fleet.TargetY), speed)
 	return false
+}
+
+// moveFleetAround : la flotte avance de speed vers (gx, gy) en contournant
+// les îles (11/12/2026). Tous les navires suivent le premier.
+func moveFleetAround(fleet *domain.Fleet, gx, gy, speed float64) {
+	if len(fleet.Ships) == 0 {
+		return
+	}
+	ux, uy, d := navDir(fleet, fleet.Ships[0].X, fleet.Ships[0].Y, gx, gy)
+	m := math.Min(speed, d)
+	for i := range fleet.Ships {
+		fleet.Ships[i].X += ux * m
+		fleet.Ships[i].Y += uy * m
+	}
 }
 
 // stepChasingPvE : poursuite d'une cible PvE qui bouge.
@@ -251,12 +265,7 @@ func stepChasingPvE(fleet *domain.Fleet, playerID uuid.UUID, captains []domain.C
 		return true // contact : combat
 	}
 	speed := consumeTravelRum(fleet, captains)
-	if distance > 0 {
-		for i := range fleet.Ships {
-			fleet.Ships[i].X += (dx / distance) * speed
-			fleet.Ships[i].Y += (dy / distance) * speed
-		}
-	}
+	moveFleetAround(fleet, target.RealX, target.RealY, speed)
 	return false
 }
 
@@ -291,7 +300,8 @@ func stepChasingPvP(fleet *domain.Fleet, findFleet func(uuid.UUID) *domain.Fleet
 	if distance <= CONTACT_RADIUS {
 		return true // contact : combat
 	}
-	applyPvpMovement(fleet, dx, dy, distance, captains)
+	speed := consumeTravelRum(fleet, captains)
+	moveFleetAround(fleet, targetShip.X, targetShip.Y, math.Min(speed, distance))
 	return false
 }
 

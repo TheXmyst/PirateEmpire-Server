@@ -336,17 +336,15 @@ func (p *seaPvePool) fillElites(now time.Time) {
 }
 
 // spawnElite : fait apparaître une élite dans la zone de son palier.
+// 11/12/2026 : toujours en haute mer, et immobile.
 func (p *seaPvePool) spawnElite(e PveEliteConfig, now time.Time) {
-	p.spawn(e.Tier, now)
+	p.spawnAt(e.Tier, true, now)
 	t := &p.Targets[len(p.Targets)-1]
+	t.TargetX, t.TargetY = t.RealX, t.RealY
 	t.Elite = e.ID
 	t.Name = e.Name
 	t.Ships = append([]string(nil), e.Ships...)
-	dummy := domain.Fleet{}
-	for _, st := range e.Ships {
-		dummy.Ships = append(dummy.Ships, domain.Ship{Type: st})
-	}
-	t.Speed = ComputeTravelSpeed(&dummy, true) * e.SpeedFactor
+	t.Speed = 0 // immobile (11/12/2026) ; speed_factor n'est plus utilisé
 	t.Captain = EliteCaptain(e, globalWeekCaptain(now))
 }
 

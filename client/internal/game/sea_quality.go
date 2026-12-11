@@ -5,9 +5,11 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"sort"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
 // sea_quality.go : garder la mer fluide sur les appareils modestes (tablettes
@@ -173,8 +175,13 @@ func (g *Game) seaPlaqueCached(l seaLabel) seaPlaqueImg {
 	if l.titleColor != nil {
 		tr, tg, tb, _ = l.titleColor.RGBA()
 	}
-	key := fmt.Sprintf("%s\x00%s\x00%d\x00%d,%d,%d,%d\x00%d,%d,%d\x00%.2f\x00%s\x00%v",
-		l.title, l.sub, l.stars, ar, ag, ab, aa, tr, tg, tb, settings.TextScale, settings.Font, settings.PirateTitles)
+	var br, bg, bb uint32
+	if l.badgeColor != nil {
+		br, bg, bb, _ = l.badgeColor.RGBA()
+	}
+	key := fmt.Sprintf("%s\x00%s\x00%d\x00%d,%d,%d,%d\x00%d,%d,%d\x00%.2f\x00%s\x00%v\x00%v\x00%s\x00%d,%d,%d",
+		l.title, l.sub, l.stars, ar, ag, ab, aa, tr, tg, tb, settings.TextScale, settings.Font, settings.PirateTitles,
+		l.compact, l.badge, br, bg, bb)
 	if p, ok := g.sea.plaques[key]; ok {
 		return p
 	}
@@ -194,6 +201,9 @@ func (g *Game) seaPlaqueCached(l seaLabel) seaPlaqueImg {
 
 // seaPlaqueSize : largeur et hauteur du cadre d'une étiquette.
 func seaPlaqueSize(l seaLabel) (float64, float64) {
+	if l.compact {
+		return seaPillSize(l)
+	}
 	tf, sf := bodyFace(12, true), bodyFace(11, false)
 	w1 := textWidth(l.title, tf)
 	w2 := 0.0
@@ -212,6 +222,10 @@ func seaPlaqueSize(l seaLabel) (float64, float64) {
 
 // drawSeaPlaqueAt : le cadre bois et or et ses textes, coin haut gauche en (bx, by).
 func drawSeaPlaqueAt(dst *ebiten.Image, l seaLabel, bx, by, w, h float64) {
+	if l.compact {
+		drawSeaPillAt(dst, l, bx, by, w, h)
+		return
+	}
 	tf, sf := bodyFace(12, true), bodyFace(11, false)
 	cx := bx + w/2
 	accent := l.accent
@@ -237,4 +251,82 @@ func drawSeaPlaqueAt(dst *ebiten.Image, l seaLabel, bx, by, w, h float64) {
 			drawText(dst, l.sub, sf, cx, by+18, color.NRGBA{199, 180, 141, 255}, alignCenter)
 		}
 	}
+}
+
+// ---------- pastilles compactes (11/12/2026) ----------
+
+// seaPillFaces : polices de la pastille (nom, badge).
+func seaPillFaces() (text.Face, text.Face) { return bodyFace(10, true), bodyFace(9, true) }
+
+// seaPillSize : une ligne, badge + nom, fond sombre translucide.
+func seaPillSize(l seaLabel) (float64, float64) {
+	tf, bf := seaPillFaces()
+	w := textWidth(l.title, tf) + 10
+	if l.badge != "" {
+		w += math.Max(14, textWidth(l.badge, bf)+7) + 4
+	}
+	return w, 16
+}
+
+// drawSeaPillAt : la pastille, coin haut gauche en (bx, by).
+func drawSeaPillAt(dst *ebiten.Image, l seaLabel, bx, by, w, h float64) {
+	tf, bf := seaPillFaces()
+	fillRoundRect(dst, bx, by, w, h, h/2, color.NRGBA{30, 20, 12, 175})
+	x := bx + 5
+	if l.badge != "" {
+		bw := math.Max(14, textWidth(l.badge, bf)+7)
+		bc := l.badgeColor
+		if bc == nil {
+			bc = color.NRGBA{176, 128, 40, 255}
+		}
+		fillRoundRect(dst, bx+2, by+2, bw, h-4, (h-4)/2, bc)
+		drawText(dst, l.badge, bf, bx+2+bw/2, by+2.5, color.NRGBA{255, 246, 225, 255}, alignCenter)
+		x = bx + 2 + bw + 4
+	}
+	var clr color.Color = color.NRGBA{243, 225, 180, 255}
+	if l.titleColor != nil {
+		clr = l.titleColor
+	}
+	drawText(dst, l.title, tf, x, by+2, clr, alignLeft)
+}
+
+// seaDeclutter : étiquettes à dessiner, sans chevauchement. Quand deux se
+// recouvrent, la plus importante (prio) reste ; les autres navires gardent
+// leur dessin, seule l'étiquette disparaît. Ordre de dessin : les plus
+// importantes en dernier (au-dessus).
+func (g *Game) seaDeclutter(labels []seaLabel) []seaLabel {
+	W, H := float64(g.screenWidth), float64(g.screenHeight)
+	type box struct{ x0, y0, x1, y1 float64 }
+	idx := make([]int, 0, len(labels))
+	for i, l := range labels {
+		if l.y < -40 || l.y > H+60 || l.x < -150 || l.x > W+150 {
+			continue
+		}
+		idx = append(idx, i)
+	}
+	sort.SliceStable(idx, func(a, b int) bool { return labels[idx[a]].prio > labels[idx[b]].prio })
+	var placed []box
+	var keep []int
+	for _, i := range idx {
+		l := labels[i]
+		w, h := seaPlaqueSize(l)
+		b := box{l.x - w/2 - 2, l.y - h - 2, l.x + w/2 + 2, l.y + 2}
+		hit := false
+		for _, p := range placed {
+			if b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0 {
+				hit = true
+				break
+			}
+		}
+		if hit && l.prio < seaPrioHovered {
+			continue
+		}
+		placed = append(placed, b)
+		keep = append(keep, i)
+	}
+	out := make([]seaLabel, len(keep))
+	for k := range keep {
+		out[len(keep)-1-k] = labels[keep[k]]
+	}
+	return out
 }

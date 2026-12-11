@@ -216,6 +216,8 @@ func (g *Game) UpdateWorldMapLogic() {
 	}
 
 	// 2. SIMULATION (Ensure visual updates continue even if modal is open)
+	// Îles à contourner (11/12/2026), comme le serveur.
+	navObs := g.seaNavIslands()
 	// Interpolate Player Fleets - PROTECTED BY MUTEX
 	g.ui.PlayerMutex.Lock()
 	if g.player != nil && len(g.player.Islands) > 0 {
@@ -325,6 +327,11 @@ func (g *Game) UpdateWorldMapLogic() {
 			f := &g.player.Islands[0].Fleets[i]
 			for j := range f.Ships {
 				tx, ty := g.fleetGoal(f)
+				if tx != nil && ty != nil && !f.InOcean() && f.IsMoving() {
+					sh := &f.Ships[j]
+					wx, wy := seaNavNext(seaNavShipKey(f.ID.String(), j), sh.RealX, sh.RealY, *tx, *ty, navObs)
+					tx, ty = &wx, &wy
+				}
 				simShip(&f.Ships[j], tx, ty, f)
 			}
 
@@ -344,7 +351,7 @@ func (g *Game) UpdateWorldMapLogic() {
 	g.ui.PlayerMutex.Unlock()
 
 	// Flottes des autres joueurs : glissement entre deux réponses.
-	g.simulateSeaPlayerFleets(g.dt)
+	g.simulateSeaPlayerFleets(g.dt, navObs)
 
 	// Interpolate PVE Targets
 	// Note: We do NOT update Hover here. Hover is Input.
@@ -363,8 +370,11 @@ func (g *Game) UpdateWorldMapLogic() {
 			}
 
 			if t.TargetX != nil && t.TargetY != nil {
-				dx := *t.TargetX - t.RealX
-				dy := *t.TargetY - t.RealY
+				// Contournement des îles (11/12/2026) : on vise le prochain
+				// point du chemin.
+				wx, wy := seaNavNext("pve:"+t.ID, t.RealX, t.RealY, *t.TargetX, *t.TargetY, navObs)
+				dx := wx - t.RealX
+				dy := wy - t.RealY
 				dist := math.Sqrt(dx*dx + dy*dy)
 				simSpeed := t.Speed
 				if simSpeed < 5 {
@@ -373,8 +383,8 @@ func (g *Game) UpdateWorldMapLogic() {
 				moveDist := simSpeed * dt
 
 				if dist < 2.0 {
-					t.RealX = *t.TargetX
-					t.RealY = *t.TargetY
+					t.RealX = wx
+					t.RealY = wy
 				} else {
 					if moveDist > dist {
 						moveDist = dist
@@ -384,6 +394,7 @@ func (g *Game) UpdateWorldMapLogic() {
 						t.RealX += dx * ratio
 						t.RealY += dy * ratio
 						t.X += dx * ratio
+						t.Y += dy * ratio
 						// Bleed NPC drift (New: ensures NPC updates are as smooth as fleets)
 						rate := 0.7
 						bleed := 1.0 - math.Exp(-rate*dt)

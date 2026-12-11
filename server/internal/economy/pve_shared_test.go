@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/ocean"
 	"github.com/google/uuid"
 )
 
@@ -42,7 +43,7 @@ func TestSeaTargetCounts(t *testing.T) {
 }
 
 // Deux joueurs de la même mer voient les mêmes cibles ; un joueur d'une autre
-// mer en voit d'autres. Les cibles sont écartées et l'Armada est au centre.
+// mer en voit d'autres. Les cibles sont écartées ; gros paliers et élites en haute mer.
 func TestSharedSeaTargets(t *testing.T) {
 	loadPveTestConfigs(t)
 	sea, other := uuid.New(), uuid.New()
@@ -67,7 +68,16 @@ func TestSharedSeaTargets(t *testing.T) {
 	sc := GetPveConfig().Sea
 	close := 0
 	for i, x := range ta {
-		if math.Abs(x.RealX) > sc.HalfSize || math.Abs(x.RealY) > sc.HalfSize {
+		ring := math.Max(math.Abs(x.RealX), math.Abs(x.RealY))
+		if isHighSea(x.Tier, x.Elite != "") {
+			// haute mer (11/12/2026) : anneau autour des îles, loin du passage
+			if ring < sc.HighSeaInner-1 || ring > sc.HighSeaOuter+1 {
+				t.Errorf("palier %d (élite %q) hors de la haute mer : %.0f, %.0f", x.Tier, x.Elite, x.RealX, x.RealY)
+			}
+			if math.Hypot(x.RealX-ocean.SeaGateX, x.RealY-ocean.SeaGateY) < 0.6*sc.GateClearance {
+				t.Errorf("cible collée au passage : %.0f, %.0f", x.RealX, x.RealY)
+			}
+		} else if ring > sc.HalfSize {
 			t.Errorf("cible hors de la mer : %.0f, %.0f", x.RealX, x.RealY)
 		}
 		if z := GetPveTier(x.Tier).ZoneRadius; z > 0 && math.Hypot(x.RealX, x.RealY) > z+1 {

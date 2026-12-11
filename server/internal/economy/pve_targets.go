@@ -15,6 +15,8 @@ import (
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/gamedata"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/ocean"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/seanav"
 	"github.com/google/uuid"
 )
 
@@ -249,15 +251,45 @@ func (p *seaPvePool) fill(now time.Time) {
 	}
 }
 
+// highSea : le point (x, y) de la haute mer, au hasard. false si la mer n'a
+// pas de haute mer (réglage absent).
+func (p *seaPvePool) highSeaPoint() (float64, float64, bool) {
+	sc := GetPveConfig().Sea
+	in, out := sc.HighSeaInner, sc.HighSeaOuter
+	if out <= in {
+		return 0, 0, false
+	}
+	for {
+		x := (p.rng.Float64()*2 - 1) * out
+		y := (p.rng.Float64()*2 - 1) * out
+		if math.Max(math.Abs(x), math.Abs(y)) >= in {
+			return x, y, true
+		}
+	}
+}
+
+// IsHighSea : la cible vit-elle en haute mer (gros paliers et élites) ?
+func isHighSea(tier int, elite bool) bool {
+	return elite || GetPveTier(tier).HighSea
+}
+
 // spawnPoint : un point dans la zone du palier, à l'écart des autres cibles
 // et des îles. Après plusieurs essais ratés, on relâche les écarts.
-func (p *seaPvePool) spawnPoint(tier int) (float64, float64) {
+// highSea (11/12/2026) : gros paliers et élites dans l'anneau autour des îles,
+// loin du passage vers l'océan.
+func (p *seaPvePool) spawnPoint(tier int, highSea bool) (float64, float64) {
 	sc := GetPveConfig().Sea
 	zone := GetPveTier(tier).ZoneRadius
 	var bx, by, bestScore float64 = 0, 0, -1
 	for try := 0; try < 200; try++ { // 200 essais : 9 paliers, centre plus chargé (07/12)
 		var x, y float64
-		if zone > 0 {
+		hx, hy, okHigh := 0.0, 0.0, false
+		if highSea {
+			hx, hy, okHigh = p.highSeaPoint()
+		}
+		if okHigh {
+			x, y = hx, hy
+		} else if zone > 0 {
 			a := p.rng.Float64() * 2 * math.Pi
 			r := zone * math.Sqrt(p.rng.Float64())
 			x, y = r*math.Cos(a), r*math.Sin(a)
@@ -277,6 +309,11 @@ func (p *seaPvePool) spawnPoint(tier int) (float64, float64) {
 				score = d
 			}
 		}
+		if sc.GateClearance > 0 {
+			if d := math.Hypot(ocean.SeaGateX-x, ocean.SeaGateY-y) / sc.GateClearance; d < score {
+				score = d
+			}
+		}
 		if score >= 1 {
 			return x, y
 		}
@@ -289,8 +326,13 @@ func (p *seaPvePool) spawnPoint(tier int) (float64, float64) {
 
 // spawn : crée une cible du palier dans sa zone. Appelé verrou pris.
 func (p *seaPvePool) spawn(tier int, now time.Time) {
+	p.spawnAt(tier, isHighSea(tier, false), now)
+}
+
+// spawnAt : comme spawn, en choisissant la zone (haute mer ou non).
+func (p *seaPvePool) spawnAt(tier int, highSea bool, now time.Time) {
 	tc := GetPveTier(tier)
-	x, y := p.spawnPoint(tier)
+	x, y := p.spawnPoint(tier, highSea)
 
 	dummy := domain.Fleet{}
 	for _, st := range tc.Ships {
@@ -324,15 +366,36 @@ func (p *seaPvePool) spawn(tier int, now time.Time) {
 	p.Targets = append(p.Targets, t)
 }
 
-// patrolPoint : prochaine destination d'une cible, autour de son point.
+// patrolPoint : prochaine destination d'une cible, autour de son point,
+// jamais sur une île (11/12/2026).
 func (p *seaPvePool) patrolPoint(homeX, homeY float64) (float64, float64) {
 	sc := GetPveConfig().Sea
-	a := p.rng.Float64() * 2 * math.Pi
-	r := sc.PatrolRadius * math.Sqrt(p.rng.Float64())
-	x := math.Max(-sc.HalfSize, math.Min(sc.HalfSize, homeX+r*math.Cos(a)))
-	y := math.Max(-sc.HalfSize, math.Min(sc.HalfSize, homeY+r*math.Sin(a)))
-	return x, y
+	lim := math.Max(sc.HalfSize, sc.HighSeaOuter)
+	obs := p.navIslands()
+	x, y := homeX, homeY
+	for try := 0; try < 10; try++ {
+		a := p.rng.Float64() * 2 * math.Pi
+		r := sc.PatrolRadius * math.Sqrt(p.rng.Float64())
+		x = math.Max(-lim, math.Min(lim, homeX+r*math.Cos(a)))
+		y = math.Max(-lim, math.Min(lim, homeY+r*math.Sin(a)))
+		if !seanav.Inside(x, y, obs) {
+			return x, y
+		}
+	}
+	return homeX, homeY
 }
+
+// navIslands : les îles de la mer, pour le contournement.
+func (p *seaPvePool) navIslands() []seanav.Island {
+	out := make([]seanav.Island, len(p.Islands))
+	for i, is := range p.Islands {
+		out[i] = seanav.Island{X: is.X, Y: is.Y}
+	}
+	return out
+}
+
+// pveNav : chemins des cibles PvE autour des îles.
+var pveNav = seanav.NewNavigator()
 
 // GetPveTargetByUUID : une cible visible par ce joueur (sa mer, son Navire
 // perdu, ou le boss du jour), en copie. nil si elle n'existe plus.
@@ -506,9 +569,13 @@ func UpdatePveTargetSimulation(delta float64, islands []domain.Island) {
 	now := time.Now()
 	for _, p := range pvePools {
 		p.fill(now)
+		obs := p.navIslands()
 		for i := range p.Targets {
 			t := &p.Targets[i]
 			refreshEliteCaptain(t, now)
+			if t.Elite != "" {
+				continue // les Krakens ne bougent pas (11/12/2026)
+			}
 
 			dx := t.TargetX - t.RealX
 			dy := t.TargetY - t.RealY
@@ -539,14 +606,19 @@ func UpdatePveTargetSimulation(delta float64, islands []domain.Island) {
 			windMultiplier = ApplyWindWithCaptain(capEff, windMultiplier)
 			captainMultiplier := CaptainSpeedMultiplier(capEff, DefaultFleetMorale, false)
 
-			// 3. Déplacement
-			move := t.Speed * captainMultiplier * windMultiplier * delta
-			if move > dist {
-				move = dist
+			// 3. Déplacement, en contournant les îles (11/12/2026)
+			wx, wy := pveNav.Next(t.ID.String(), t.RealX, t.RealY, t.TargetX, t.TargetY, obs)
+			wdx, wdy := wx-t.RealX, wy-t.RealY
+			wd := math.Hypot(wdx, wdy)
+			if wd <= 0 {
+				continue
 			}
-			ratio := move / dist
-			t.RealX += dx * ratio
-			t.RealY += dy * ratio
+			move := t.Speed * captainMultiplier * windMultiplier * delta
+			if move > wd {
+				move = wd
+			}
+			t.RealX += wdx / wd * move
+			t.RealY += wdy / wd * move
 			t.X = int(t.RealX)
 			t.Y = int(t.RealY)
 		}
