@@ -382,6 +382,16 @@ func (g *Game) UpdateFleetUI() {
 					currentY += lineH + 10
 				}
 
+				// Réparer la flotte (à droite du bouton « Ajouter »)
+				if r := fleetRepairRect(col1X, currentY); fleetHullDamage(selectedFleet) > 0 && r.has(fmx, fmy) {
+					if !fleetDocked {
+						g.fleetAtSeaMessage()
+						return
+					}
+					g.repairFleetClick(selectedFleet.ID)
+					return
+				}
+
 				// Ajouter un navire (sous la liste)
 				if r := fleetAddShipRect(col1X, currentY); g.freeShipsAtPort(selectedFleet) > 0 && r.has(fmx, fmy) {
 					if !fleetDocked {
@@ -702,11 +712,28 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 		currentY += lineH + 10
 	}
 
-	// Ajouter un navire libre du port
-	if n := g.freeShipsAtPort(&fleet); n > 0 {
+	// Ajouter un navire libre du port, et réparer les coques abîmées.
+	n := g.freeShipsAtPort(&fleet)
+	damaged := fleetHullDamage(&fleet)
+	if n > 0 {
 		r := fleetAddShipRect(col1X, currentY)
 		drawButton(screen, r.x, r.y, r.w, r.h, fmt.Sprintf("+ Ajouter un navire (%d au port)", n), dockedKind(docked, btnSecondary))
-		currentY += r.h + 10
+	}
+	if damaged > 0 {
+		r := fleetRepairRect(col1X, currentY)
+		label := fmt.Sprintf("Réparer (coque à %.0f %%)", 100-damaged*100)
+		kind := dockedKind(docked, btnSecondary)
+		if g.ui.RepairQuoteFleet == fleet.ID.String() && g.ui.RepairQuote != "" {
+			label, kind = "Payer "+g.ui.RepairQuote, dockedKind(docked, btnPrimary)
+		}
+		drawButton(screen, r.x, r.y, r.w, r.h, label, kind)
+	}
+	if n > 0 || damaged > 0 {
+		currentY += fleetAddShipRect(col1X, currentY).h + 10
+		if damaged > 0 {
+			drawLabel(screen, "Au port, la coque se répare seule (1 % par minute). Payer répare tout de suite.", col1X, currentY, 12, false, themeMuted)
+			currentY += 18
+		}
 	}
 
 	// CARGO SECTION
@@ -793,11 +820,11 @@ func (g *Game) DrawManagementFleetDetails(screen *ebiten.Image, startX, startY, 
 	}
 	currentY += 25
 
-	// Autonomie en rhum (72 rhum/h par navire, voir rum_gate_ui.go).
+	// Autonomie en rhum (selon le type des navires, voir ship_catalog.go).
 	if n := len(fleet.Ships); n > 0 {
 		rumLine, rumClr := "Rhum : aucun à bord, la flotte partira avec des malus", color.Color(themeOrange)
 		if h := rumHours(&fleet); fleet.Cargo[domain.Rum] > 0 {
-			rumLine = fmt.Sprintf("Rhum : environ %s d'autonomie (%s rhum/h)", formatRumHours(h), formatThousands(rumPerShipHour*float64(n)))
+			rumLine = fmt.Sprintf("Rhum : environ %s d'autonomie (%s rhum/h)", formatRumHours(h), formatThousands(fleetRumPerHour(&fleet)))
 			rumClr = themeMuted
 			if h < rumGateMinHours {
 				rumClr = themeGold

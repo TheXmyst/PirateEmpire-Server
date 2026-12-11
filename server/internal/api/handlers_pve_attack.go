@@ -162,5 +162,5 @@ func GetPveOdds(c echo.Context) error {
 	db.Where("player_id = ?", player.ID).Find(&captains)
 	captain := economy.FleetCaptain(&fleet, captains)
 
-	return c.JSON(http.StatusOK, economy.EstimatePveOdds(&fleet, captain, target))
+	return c.JSON(http.StatusOK, economy.EstimatePveOddsWithTech(&fleet, captain, target, economy.PlayerTechMods(player)))
 }

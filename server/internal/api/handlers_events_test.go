@@ -66,7 +66,7 @@ func TestBossDamageScalesAndCrewRotation(t *testing.T) {
 	sloops := economy.EstimateBossDamage(fleetOf([]string{"sloop", "sloop", "sloop"}, ""), nil, boss)
 	galleons := economy.EstimateBossDamage(fleetOf([]string{"galleon", "galleon", "galleon"}, ""), nil, boss)
 	t.Logf("3 sloops : %.0f / attaque, 3 galions : %.0f / attaque", sloops, galleons)
-	if sloops <= 0 || galleons < sloops*8 {
+	if sloops <= 0 || galleons < sloops*5 { // 5x depuis le combat du 11/12/2026 (puissance de feu propre au navire)
 		t.Fatalf("dégâts incohérents : sloops %.0f, galions %.0f", sloops, galleons)
 	}
 	strong := economy.EstimateBossDamage(fleetOf([]string{"frigate", "frigate"}, economy.CrewWarrior), nil, boss)

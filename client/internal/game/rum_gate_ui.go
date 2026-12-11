@@ -18,12 +18,12 @@ import (
 // fenêtre montre les malus et propose d'en charger (seulement au port de son
 // île). Le serveur garde ensuite jusqu'à 4 h de rhum à bord au retour.
 //
-// Mêmes chiffres que le serveur (economy/naval.go) :
-//   0,02 rhum/s par navire = 72 rhum/h par navire, réserve gardée = 4 h.
+// Mêmes chiffres que le serveur (economy/naval.go) : chaque navire boit
+// rum_per_hour de configs/ships.json (20 pour un sloop, 150 pour un vaisseau
+// de guerre, voir ship_catalog.go), réserve gardée = 4 h.
 // =============================================================================
 
 const (
-	rumPerShipHour   = 72.0 // 0,02/s × 3600
 	rumGateMinHours  = 2.0  // pas de fenêtre au-delà
 	rumReserveHours  = 4.0  // « Remplir » (= ce que le serveur garde au retour)
 	rumSeaPassLength = 10 * time.Minute
@@ -43,11 +43,11 @@ type rumGateUI struct {
 
 // rumHours : autonomie de la flotte en heures (sans la réduction du capitaine).
 func rumHours(f *domain.Fleet) float64 {
-	n := len(f.Ships)
-	if n == 0 {
+	perHour := fleetRumPerHour(f)
+	if len(f.Ships) == 0 || perHour <= 0 {
 		return math.Inf(1)
 	}
-	return f.Cargo[domain.Rum] / (rumPerShipHour * float64(n))
+	return f.Cargo[domain.Rum] / perHour
 }
 
 // formatRumHours : « 1 h 30 », « 45 min ».
@@ -135,7 +135,7 @@ func (g *Game) updateRumGate() {
 // rumLoadAmount : combien charger pour atteindre `hours` d'autonomie, et si
 // c'est possible (assez de rhum sur l'île et de place dans la cale).
 func (g *Game) rumLoadAmount(f *domain.Fleet, hours float64, partial bool) (float64, bool) {
-	need := math.Ceil(hours*rumPerShipHour*float64(len(f.Ships)) - f.Cargo[domain.Rum])
+	need := math.Ceil(hours*fleetRumPerHour(f) - f.Cargo[domain.Rum])
 	if need <= 0 {
 		return 0, false
 	}
@@ -209,7 +209,7 @@ func (g *Game) drawRumGate(screen *ebiten.Image) {
 		name = "Ta flotte"
 	}
 	drawLabel(screen, name, x, y, 17, true, themeText)
-	drawLabel(screen, fmt.Sprintf("%d navire(s) · boit %s rhum/h", ships, formatThousands(rumPerShipHour*float64(ships))),
+	drawLabel(screen, fmt.Sprintf("%d navire(s) · boit %s rhum/h", ships, formatThousands(fleetRumPerHour(f))),
 		x, y+24, 13, false, themeMuted)
 	y += 52
 

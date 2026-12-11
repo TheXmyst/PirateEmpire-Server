@@ -24,6 +24,7 @@ type TechModifiers struct {
 	CrewStatsMultiplier   map[string]float64 // "hp", "damage"
 	UnitTypeBonus         map[domain.UnitType]float64
 	TriangleBonus         float64
+	TriangleMalus         float64 // réduit la pénalité quand on est contré
 	CrewLossReduction     float64
 	DamageReductionGlobal float64
 
@@ -110,6 +111,7 @@ func ComputeTechModifiers(unlockedTechs []string) TechModifiers {
 		}
 		if e.RepairGlobal > 0 {
 			addMap(mods.RepairCostMultiplier, domain.Wood, e.RepairGlobal)
+			addMap(mods.RepairCostMultiplier, domain.Stone, e.RepairGlobal)
 			addMap(mods.RepairCostMultiplier, domain.Gold, e.RepairGlobal)
 		}
 
@@ -132,6 +134,7 @@ func ComputeTechModifiers(unlockedTechs []string) TechModifiers {
 		}
 
 		mods.TriangleBonus += e.TriangleBonus
+		mods.TriangleMalus += e.TriangleMalus
 		mods.CrewLossReduction += e.CrewLossReduce
 
 		// --- Logistics ---
@@ -141,4 +144,12 @@ func ComputeTechModifiers(unlockedTechs []string) TechModifiers {
 	}
 
 	return mods
+}
+
+// PlayerTechMods : modificateurs des technologies d'un joueur (nil : aucun).
+func PlayerTechMods(p *domain.Player) TechModifiers {
+	if p == nil {
+		return ComputeTechModifiers(nil)
+	}
+	return ComputeTechModifiers(p.UnlockedTechs)
 }

@@ -2,70 +2,62 @@ package gamedata
 
 import (
 	"fmt"
+	"sync"
 )
 
-// ShipBaseStats represents the base combat stats for a ship type
+// ShipBaseStats : stats de combat d'un type de navire.
+// Source : configs/ships.json (enregistrées par economy.LoadShipConfig au
+// démarrage). Les valeurs de repli ci-dessous sont les mêmes, pour les tests
+// qui ne chargent pas le fichier.
 type ShipBaseStats struct {
-	HP                float64 // Base HP (from max_health in ships.json)
-	Speed             float64 // Base speed (from base_speed in ships.json)
-	DamageReduction   float64 // Base damage reduction (0.0 = no reduction, 0.5 = 50% reduction)
-	RumConsumption    float64 // Base rum consumption per hour (or per engagement)
+	HP              float64 // PV (max_health)
+	Speed           float64 // vitesse en mer et en combat (base_speed)
+	DamageReduction float64 // armure : part des dégâts absorbée (armor)
+	RumConsumption  float64 // rhum bu par heure en mer (rum_per_hour)
+	Firepower       float64 // dégâts par manche (firepower)
+	Evasion         float64 // chance d'esquive de base (evasion)
 }
 
-// GetShipBaseStats returns the base combat stats for a given ship type
-// These are placeholder values that can be tuned later
 // GarrisonShipType : type des unités de garnison qui défendent une île.
 const GarrisonShipType = "garrison"
 
-func GetShipBaseStats(shipType string) (ShipBaseStats, error) {
-	switch shipType {
-	case "sloop":
-		return ShipBaseStats{
-			HP:              100.0,
-			Speed:           1.0,
-			DamageReduction: 0.0,  // 0% base reduction
-			RumConsumption:  10.0,  // 10 rum per hour/engagement
-		}, nil
-	case "brigantine":
-		return ShipBaseStats{
-			HP:              250.0,
-			Speed:           0.9,
-			DamageReduction: 0.05, // 5% base reduction
-			RumConsumption:  20.0,
-		}, nil
-	case "frigate":
-		return ShipBaseStats{
-			HP:              500.0,
-			Speed:           1.1,
-			DamageReduction: 0.10, // 10% base reduction
-			RumConsumption:  30.0,
-		}, nil
-	case "galleon":
-		return ShipBaseStats{
-			HP:              1200.0,
-			Speed:           0.7,
-			DamageReduction: 0.15, // 15% base reduction
-			RumConsumption:  50.0,
-		}, nil
-	case "manowar":
-		return ShipBaseStats{
-			HP:              3000.0,
-			Speed:           0.6,
-			DamageReduction: 0.20, // 20% base reduction
-			RumConsumption:  80.0,
-		}, nil
-	case GarrisonShipType:
-		// Garnison du port (défense d'île, voir economy/island_defense.go) :
-		// pas un navire. 20 dégâts par tir, abritée derrière le quai, tire
-		// après les navires. Ses PV réels dépendent des hommes engagés.
-		return ShipBaseStats{
-			HP:              200.0,
-			Speed:           0.5,
-			DamageReduction: 0.15,
-			RumConsumption:  0,
-		}, nil
-	default:
-		return ShipBaseStats{}, fmt.Errorf("unknown ship type: %s", shipType)
+var (
+	statsMu    sync.RWMutex
+	shipStats  map[string]ShipBaseStats
+	defaultSet = map[string]ShipBaseStats{
+		"sloop":      {HP: 100, Speed: 1.2, DamageReduction: 0.0, RumConsumption: 20, Firepower: 14, Evasion: 0.15},
+		"brigantine": {HP: 250, Speed: 1.0, DamageReduction: 0.05, RumConsumption: 35, Firepower: 27, Evasion: 0.10},
+		"frigate":    {HP: 500, Speed: 1.1, DamageReduction: 0.08, RumConsumption: 55, Firepower: 62, Evasion: 0.10},
+		"galleon":    {HP: 1200, Speed: 0.7, DamageReduction: 0.18, RumConsumption: 90, Firepower: 90, Evasion: 0.03},
+		"manowar":    {HP: 3000, Speed: 0.6, DamageReduction: 0.20, RumConsumption: 150, Firepower: 240, Evasion: 0.02},
 	}
+	// Garnison du port (défense d'île, voir economy/island_defense.go) : pas
+	// un navire. 20 dégâts par tir, abritée derrière le quai, tire avec les
+	// navires. Ses PV réels dépendent des hommes engagés.
+	garrisonStats = ShipBaseStats{HP: 200, Speed: 0.5, DamageReduction: 0.15, Firepower: 20}
+)
+
+// RegisterShipStats remplace les stats des navires (appelé au chargement de
+// configs/ships.json).
+func RegisterShipStats(stats map[string]ShipBaseStats) {
+	statsMu.Lock()
+	defer statsMu.Unlock()
+	shipStats = stats
 }
 
+// GetShipBaseStats renvoie les stats de combat d'un type de navire.
+func GetShipBaseStats(shipType string) (ShipBaseStats, error) {
+	if shipType == GarrisonShipType {
+		return garrisonStats, nil
+	}
+	statsMu.RLock()
+	s, ok := shipStats[shipType]
+	statsMu.RUnlock()
+	if ok {
+		return s, nil
+	}
+	if s, ok := defaultSet[shipType]; ok {
+		return s, nil
+	}
+	return ShipBaseStats{}, fmt.Errorf("unknown ship type: %s", shipType)
+}

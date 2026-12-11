@@ -184,7 +184,7 @@ func consumeTravelRum(fleet *domain.Fleet, captains []domain.Captain) float64 {
 		speed *= 0.8
 	}
 
-	consPerTick := economy.ComputeRumConsumption(len(fleet.Ships), false) * 0.1 * (1 - eff.RumReductionPct)
+	consPerTick := economy.FleetRumPerSecond(fleet) * 0.1 * (1 - eff.RumReductionPct)
 	if fleet.Cargo == nil {
 		fleet.Cargo = make(map[domain.ResourceType]float64)
 	}
@@ -502,7 +502,8 @@ func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.
 	engResult := economy.ComputeEngagementMorale(*attackerFleet, npcFleet, attackerCaptain, &target.Captain)
 
 	// Execute
-	combatRes, err := economy.ExecuteNavalCombat(attackerFleet, &npcFleet, attackerCaptain, &target.Captain, engResult, time.Now().UnixNano())
+	attackerTech := islandTechMods(db, attackerFleet.IslandID)
+	combatRes, err := economy.ExecuteNavalCombatWithTech(attackerFleet, &npcFleet, attackerCaptain, &target.Captain, engResult, time.Now().UnixNano(), attackerTech, economy.NewTechModifiers())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -592,7 +593,8 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 	engResult := economy.ComputeEngagementMorale(*attackerFleet, defenderFleet, attackerCaptain, defenderCaptain)
 
 	// Execute combat
-	combatRes, err := economy.ExecuteNavalCombat(attackerFleet, &defenderFleet, attackerCaptain, defenderCaptain, engResult, time.Now().UnixNano())
+	combatRes, err := economy.ExecuteNavalCombatWithTech(attackerFleet, &defenderFleet, attackerCaptain, defenderCaptain, engResult, time.Now().UnixNano(),
+		islandTechMods(db, attackerFleet.IslandID), economy.PlayerTechMods(&targetIsland.Player))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -659,6 +661,7 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 	// coulent pas en défense, comme avant).
 	for i := range def.Fleets {
 		f := &def.Fleets[i]
+		persistHullDamage(db, f, &combatRes, nil)
 		applyCombatOutcome(db, combatSide{
 			fleet:   f,
 			captain: economy.FleetCaptain(f, defenderCaps),
@@ -872,7 +875,7 @@ func handleReturningFromAttack(db *gorm.DB, fleet *domain.Fleet) {
 				// reste à bord pour la prochaine sortie)
 				for resType, amount := range fleet.Cargo {
 					if resType == domain.Rum {
-						amount = economy.RumToUnload(amount, len(fleet.Ships))
+						amount = economy.FleetRumToUnload(amount, fleet)
 						keptRum = fleet.Cargo[resType] - amount
 					}
 					if amount > 0 {

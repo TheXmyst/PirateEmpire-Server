@@ -159,6 +159,7 @@ func TestTutorialWreckAlwaysBeaten(t *testing.T) {
 		a := GenerateNpcFleet(99, "p")
 		a.Ships = a.Ships[:1]
 		a.Ships[0].MilitiaWarriors, a.Ships[0].MilitiaArchers, a.Ships[0].MilitiaGunners = 0, 0, 0
+		a.Ships[0].Health = a.Ships[0].MaxHealth // sloop neuf du joueur (le palier 1 PNJ a une coque réduite)
 		m := DefaultFleetMorale
 		a.MoraleCruise = &m
 		b := NpcFleetForTarget(wreck)

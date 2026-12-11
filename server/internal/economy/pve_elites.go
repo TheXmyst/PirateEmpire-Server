@@ -396,12 +396,12 @@ func defaultPveElites() []PveEliteConfig {
 	}
 	return []PveEliteConfig{
 		{ID: "elite_1", Level: 1, Name: "Mégalodon des récifs", Sprite: "megalodon", Tier: 4,
-			Ships: []string{"galleon", "frigate", "frigate"}, HullMult: 1.8, Morale: 55,
+			Ships: []string{"galleon", "frigate", "frigate"}, HullMult: 1.4, Morale: 55,
 			CaptainRarity: domain.RarityEpic, CaptainLevel: 50, CaptainGear: []string{"eq_common_weapon"},
 			PerSea: 4, RespawnMinutes: 30, SpeedFactor: 0.6, Items: tear(3), WeekShards: 3, ShardChance: 0.1,
 			Gear: []EliteGearDrop{{Count: 1, Chances: map[string]float64{"common": 0.65, "uncommon": 0.30, "rare": 0.05}}}},
 		{ID: "elite_2", Level: 2, Name: "Léviathan des abysses", Sprite: "leviathan", Tier: 7,
-			Ships: []string{"manowar", "galleon", "galleon"}, HullMult: 1.2, Morale: 70,
+			Ships: []string{"manowar", "galleon", "galleon"}, HullMult: 1.6, Morale: 70,
 			CaptainRarity: domain.RarityLegendary, CaptainLevel: 70, CaptainGear: []string{"eq_common_weapon", "eq_common_necklace"},
 			PerSea: 2, RespawnMinutes: 60, SpeedFactor: 0.6, Items: tear(6), WeekShards: 6, ShardChance: 0.1,
 			Gear: []EliteGearDrop{{Count: 1, Chances: map[string]float64{"uncommon": 0.50, "rare": 0.42, "epic": 0.08}}}},

@@ -1,4 +1,5 @@
 {
+    "_doc": "Navires (audit du 11/12/2026). Une seule source : le serveur, le moteur de combat et le client lisent ce fichier. firepower = dégâts par manche, armor = part des dégâts absorbée, evasion = chance d'esquiver (corrigée par l'écart de vitesse), base_speed = vitesse en mer ET en combat, rum_per_hour = rhum bu par heure en mer, repair_share = part du coût pour réparer 100 % de la coque (payé selon repair_cost_factor).",
     "ships": {
         "sloop": {
             "name": "Sloop",
@@ -13,10 +14,17 @@
             },
             "repair_cost_factor": {
                 "wood": 1.0,
+                "stone": 0.5,
                 "gold": 0.5
             },
             "required_shipyard_level": 1,
-            "required_tech": "tech_naval_1"
+            "required_tech": "tech_naval_1",
+            "role": "Éclaireur et récolte",
+            "firepower": 14,
+            "armor": 0.0,
+            "evasion": 0.15,
+            "rum_per_hour": 20,
+            "repair_share": 0.15
         },
         "brigantine": {
             "name": "Brigantin",
@@ -33,17 +41,24 @@
             },
             "repair_cost_factor": {
                 "wood": 1.0,
+                "stone": 0.5,
                 "gold": 0.5
             },
             "required_shipyard_level": 5,
-            "required_tech": "tech_naval_2"
+            "required_tech": "tech_naval_2",
+            "role": "Polyvalent",
+            "firepower": 27,
+            "armor": 0.05,
+            "evasion": 0.1,
+            "rum_per_hour": 35,
+            "repair_share": 0.15
         },
         "frigate": {
             "name": "Frégate",
             "max_health": 500,
             "cargo_capacity": 2500,
             "harvest_power": 0.85,
-            "base_speed": 0.9,
+            "base_speed": 1.1,
             "build_time": 14400,
             "cost": {
                 "wood": 16000,
@@ -53,10 +68,17 @@
             },
             "repair_cost_factor": {
                 "wood": 1.0,
+                "stone": 0.5,
                 "gold": 0.5
             },
             "required_shipyard_level": 10,
-            "required_tech": "tech_naval_3"
+            "required_tech": "tech_naval_3",
+            "role": "Chasseur (dégâts)",
+            "firepower": 62,
+            "armor": 0.08,
+            "evasion": 0.1,
+            "rum_per_hour": 55,
+            "repair_share": 0.15
         },
         "galleon": {
             "name": "Galion",
@@ -69,14 +91,21 @@
                 "wood": 70000,
                 "gold": 50000,
                 "rum": 5000,
-                "stone": 18000
+                "stone": 30000
             },
             "repair_cost_factor": {
                 "wood": 1.0,
+                "stone": 0.5,
                 "gold": 0.5
             },
-            "required_shipyard_level": 18,
-            "required_tech": "tech_naval_4"
+            "required_shipyard_level": 15,
+            "required_tech": "tech_naval_4",
+            "role": "Tank et cargo",
+            "firepower": 90,
+            "armor": 0.18,
+            "evasion": 0.03,
+            "rum_per_hour": 90,
+            "repair_share": 0.15
         },
         "manowar": {
             "name": "Vaisseau de Guerre",
@@ -89,14 +118,21 @@
                 "wood": 250000,
                 "gold": 180000,
                 "rum": 20000,
-                "stone": 60000
+                "stone": 100000
             },
             "repair_cost_factor": {
                 "wood": 1.0,
+                "stone": 0.5,
                 "gold": 0.5
             },
             "required_shipyard_level": 25,
-            "required_tech": "tech_naval_5"
+            "required_tech": "tech_naval_5",
+            "role": "Ligne lourde",
+            "firepower": 240,
+            "armor": 0.2,
+            "evasion": 0.02,
+            "rum_per_hour": 150,
+            "repair_share": 0.15
         }
     }
 }

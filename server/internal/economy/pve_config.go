@@ -23,7 +23,7 @@ type PveTierConfig struct {
 	Names           []string `json:"names"`             // noms affichés, tirés au hasard
 	Ships           []string `json:"ships"`             // composition fixe
 	Morale          int      `json:"morale"`            // moral de la flotte PNJ
-	HullFactor      float64  `json:"hull_factor"`       // coque de départ (part de la santé max)
+	HullFactor      float64  `json:"hull_factor"`       // coque de départ (part de la santé de base ; > 1 = coque renforcée)
 	CaptainLevelMin int      `json:"captain_level_min"` // niveau du capitaine PNJ
 	CaptainLevelMax int      `json:"captain_level_max"`
 	// Capitaine PNJ (07/12/2026) : rareté (commun, rare ou légendaire, jamais
@@ -87,7 +87,7 @@ func defaultPveConfig() PveConfig {
 		Tiers: []PveTierConfig{
 			{
 				Label: "Épaves", Names: []string{"Corsaires égarés", "Pirates solitaires", "Épaves errantes"},
-				Ships: []string{"sloop"}, Morale: 40, HullFactor: 0.8, CaptainLevelMin: 1, CaptainLevelMax: 10, CaptainRarity: domain.RarityCommon,
+				Ships: []string{"sloop"}, Morale: 40, HullFactor: 0.5, CaptainLevelMin: 1, CaptainLevelMax: 10, CaptainRarity: domain.RarityCommon,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 1000, domain.Wood: 500},
 				TicketChance: 0.05, Share: 0.30, ZoneRadius: 0, RespawnMinutes: 5, RecommendedShip: "sloop",
 			},
@@ -99,7 +99,7 @@ func defaultPveConfig() PveConfig {
 			},
 			{
 				Label: "Flibustiers", Names: []string{"Escadre fantôme", "Frères de la côte", "Légion noire"},
-				Ships: []string{"frigate", "frigate"}, Morale: 70, HullFactor: 1, CaptainLevelMin: 30, CaptainLevelMax: 40, CaptainRarity: domain.RarityCommon,
+				Ships: []string{"frigate", "frigate"}, Morale: 70, HullFactor: 1.1, CaptainLevelMin: 30, CaptainLevelMax: 40, CaptainRarity: domain.RarityCommon,
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 2250, domain.Wood: 1800, domain.Stone: 1350, domain.Rum: 1350},
 				TicketChance: 0.30, Share: 0.15, ZoneRadius: 0, RespawnMinutes: 20, RecommendedShip: "frigate",
 			},
@@ -111,31 +111,31 @@ func defaultPveConfig() PveConfig {
 			},
 			{
 				Label: "Escadre de guerre", Names: []string{"Escadre du Corbeau", "Bannière sanglante", "Escadre des Abysses"},
-				Ships: []string{"galleon", "galleon", "frigate"}, Morale: 75, HullFactor: 1, CaptainLevelMin: 50, CaptainLevelMax: 60, CaptainRarity: domain.RarityRare, CaptainGear: []string{"eq_common_weapon"},
+				Ships: []string{"galleon", "galleon", "frigate"}, Morale: 75, HullFactor: 1.3, CaptainLevelMin: 50, CaptainLevelMax: 60, CaptainRarity: domain.RarityRare, CaptainGear: []string{"eq_common_weapon"},
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 8400, domain.Wood: 8400, domain.Stone: 5600, domain.Rum: 5600},
 				TicketChance: 0.45, Share: 0.08, ZoneRadius: 0, HighSea: true, RespawnMinutes: 60, RecommendedShip: "galleon",
 			},
 			{
 				Label: "Flotte de ligne", Names: []string{"Ligne de fer", "Flotte de la Méduse", "Escadre du Léviathan"},
-				Ships: []string{"galleon", "galleon", "galleon"}, Morale: 75, HullFactor: 1, CaptainLevelMin: 55, CaptainLevelMax: 65, CaptainRarity: domain.RarityRare, CaptainGear: []string{"eq_common_weapon"},
+				Ships: []string{"galleon", "galleon", "galleon"}, Morale: 75, HullFactor: 1.1, CaptainLevelMin: 55, CaptainLevelMax: 65, CaptainRarity: domain.RarityRare, CaptainGear: []string{"eq_common_weapon"},
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 10800, domain.Wood: 10800, domain.Stone: 7200, domain.Rum: 7200},
 				TicketChance: 0.50, Share: 0.06, ZoneRadius: 0, HighSea: true, RespawnMinutes: 75, RecommendedShip: "galleon",
 			},
 			{
 				Label: "Vaisseau amiral", Names: []string{"Amiral renégat", "Pavillon noir royal", "Flotte du Trident"},
-				Ships: []string{"manowar", "galleon", "galleon"}, Morale: 80, HullFactor: 1, CaptainLevelMin: 60, CaptainLevelMax: 70, CaptainRarity: domain.RarityLegendary, CaptainGear: []string{"eq_common_weapon"},
+				Ships: []string{"manowar", "galleon", "galleon"}, Morale: 80, HullFactor: 1.6, CaptainLevelMin: 60, CaptainLevelMax: 70, CaptainRarity: domain.RarityLegendary, CaptainGear: []string{"eq_common_weapon"},
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 14400, domain.Wood: 14400, domain.Stone: 9600, domain.Rum: 9600},
 				TicketChance: 0.60, Share: 0.04, ZoneRadius: 0, HighSea: true, RespawnMinutes: 90, RecommendedShip: "manowar",
 			},
 			{
 				Label: "Flotte impériale", Names: []string{"Flotte impériale déchue", "Garde de l'Empereur", "Couronne des mers"},
-				Ships: []string{"manowar", "manowar", "galleon"}, Morale: 85, HullFactor: 1, CaptainLevelMin: 65, CaptainLevelMax: 75, CaptainRarity: domain.RarityLegendary, CaptainGear: []string{"eq_common_weapon", "eq_common_necklace"},
+				Ships: []string{"manowar", "manowar", "galleon"}, Morale: 85, HullFactor: 1.4, CaptainLevelMin: 65, CaptainLevelMax: 75, CaptainRarity: domain.RarityLegendary, CaptainGear: []string{"eq_common_weapon", "eq_common_necklace"},
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 18000, domain.Wood: 18000, domain.Stone: 12000, domain.Rum: 12000},
 				TicketChance: 0.75, Share: 0.03, ZoneRadius: 0, HighSea: true, RespawnMinutes: 120, RecommendedShip: "manowar",
 			},
 			{
 				Label: "Armada légendaire", Names: []string{"Armada des Damnés", "Armada du Kraken ancien", "Armada éternelle"},
-				Ships: []string{"manowar", "manowar", "manowar"}, Morale: 90, HullFactor: 1, CaptainLevelMin: 70, CaptainLevelMax: 80, CaptainRarity: domain.RarityLegendary, CaptainGear: []string{"eq_common_weapon", "eq_common_necklace"},
+				Ships: []string{"manowar", "manowar", "manowar"}, Morale: 90, HullFactor: 1.4, CaptainLevelMin: 70, CaptainLevelMax: 80, CaptainRarity: domain.RarityLegendary, CaptainGear: []string{"eq_common_weapon", "eq_common_necklace"},
 				Loot:         map[domain.ResourceType]float64{domain.Gold: 24000, domain.Wood: 24000, domain.Stone: 16000, domain.Rum: 16000},
 				TicketChance: 1.00, Share: 0.02, ZoneRadius: 0, HighSea: true, RespawnMinutes: 180, RecommendedShip: "manowar",
 			},
@@ -198,8 +198,9 @@ func validatePveConfig(c *PveConfig) error {
 		if len(t.Names) == 0 {
 			return fmt.Errorf("pve config: palier %d sans nom", n)
 		}
-		if t.HullFactor <= 0 || t.HullFactor > 1 {
-			return fmt.Errorf("pve config: palier %d, hull_factor hors de ]0, 1]", n)
+		// Au-dessus de 1 : coque renforcée (réglage du combat du 11/12/2026).
+		if t.HullFactor <= 0 || t.HullFactor > 3 {
+			return fmt.Errorf("pve config: palier %d, hull_factor hors de ]0, 3]", n)
 		}
 		if t.CaptainLevelMin < 1 || t.CaptainLevelMax < t.CaptainLevelMin {
 			return fmt.Errorf("pve config: palier %d, niveaux de capitaine invalides", n)
