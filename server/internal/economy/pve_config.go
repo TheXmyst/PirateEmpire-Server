@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"math/rand"
 	"os"
 	"sync"
 
@@ -31,13 +30,8 @@ type PveTierConfig struct {
 	// UL) et pièces d'équipement portées (ids de items.json)
 	CaptainRarity domain.CaptainRarity            `json:"captain_rarity"`
 	CaptainGear   []string                        `json:"captain_gear,omitempty"`
-	Loot          map[domain.ResourceType]float64 `json:"loot"` // butin en cas de victoire
-	// LootItems (11/12/2026) : caisses de ressources données dans le Sac en
-	// plus du butin. Dès le palier 4, le butin brut est réglé sur ~90 % de la
-	// cale de la flotte conseillée ; le reste de la valeur passe en caisses,
-	// pour ne plus perdre le surplus faute de place.
-	LootItems    map[string]int `json:"loot_items,omitempty"`
-	TicketChance float64        `json:"ticket_chance"` // chance d'un ticket de gacha
+	Loot          map[domain.ResourceType]float64 `json:"loot"`          // butin en cas de victoire
+	TicketChance  float64                         `json:"ticket_chance"` // chance d'un ticket de gacha
 	// Cibles partagées par mer (06/12/2026)
 	Share          float64 `json:"share"`           // part des cibles de la mer dans ce palier
 	ZoneRadius     float64 `json:"zone_radius"`     // distance max au centre de la mer (0 = toute la mer)
@@ -112,43 +106,37 @@ func defaultPveConfig() PveConfig {
 			{
 				Label: "Armada", Names: []string{"Armada redoutable", "Flotte du Kraken", "Escadre royale déchue"},
 				Ships: []string{"galleon", "frigate", "frigate"}, Morale: 70, HullFactor: 1, CaptainLevelMin: 40, CaptainLevelMax: 50, CaptainRarity: domain.RarityRare,
-				Loot:         map[domain.ResourceType]float64{domain.Gold: 2700, domain.Wood: 2700, domain.Stone: 1800, domain.Rum: 1800},
-				LootItems:    map[string]int{"crate_gold_5k": 1, "crate_wood_5k": 1, "crate_stone_1k": 1},
+				Loot:         map[domain.ResourceType]float64{domain.Gold: 3000, domain.Wood: 3000, domain.Stone: 2000, domain.Rum: 2000},
 				TicketChance: 0.40, Share: 0.10, ZoneRadius: 0, RespawnMinutes: 40, RecommendedShip: "galleon",
 			},
 			{
 				Label: "Escadre de guerre", Names: []string{"Escadre du Corbeau", "Bannière sanglante", "Escadre des Abysses"},
 				Ships: []string{"galleon", "galleon", "frigate"}, Morale: 75, HullFactor: 1.3, CaptainLevelMin: 50, CaptainLevelMax: 60, CaptainRarity: domain.RarityRare, CaptainGear: []string{"eq_common_weapon"},
-				Loot:         map[domain.ResourceType]float64{domain.Gold: 3400, domain.Wood: 3400, domain.Stone: 2200, domain.Rum: 2200},
-				LootItems:    map[string]int{"crate_gold_5k": 2, "crate_wood_5k": 1, "crate_stone_1k": 1},
+				Loot:         map[domain.ResourceType]float64{domain.Gold: 3750, domain.Wood: 3750, domain.Stone: 2500, domain.Rum: 2500},
 				TicketChance: 0.45, Share: 0.08, ZoneRadius: 0, HighSea: true, RespawnMinutes: 60, RecommendedShip: "galleon",
 			},
 			{
 				Label: "Flotte de ligne", Names: []string{"Ligne de fer", "Flotte de la Méduse", "Escadre du Léviathan"},
 				Ships: []string{"galleon", "galleon", "galleon"}, Morale: 75, HullFactor: 1.1, CaptainLevelMin: 55, CaptainLevelMax: 65, CaptainRarity: domain.RarityRare, CaptainGear: []string{"eq_common_weapon"},
-				Loot:         map[domain.ResourceType]float64{domain.Gold: 4000, domain.Wood: 4000, domain.Stone: 2750, domain.Rum: 2750},
-				LootItems:    map[string]int{"crate_gold_5k": 2, "crate_wood_5k": 2, "crate_stone_1k": 2},
+				Loot:         map[domain.ResourceType]float64{domain.Gold: 4500, domain.Wood: 4500, domain.Stone: 3000, domain.Rum: 3000},
 				TicketChance: 0.50, Share: 0.06, ZoneRadius: 0, HighSea: true, RespawnMinutes: 75, RecommendedShip: "galleon",
 			},
 			{
 				Label: "Vaisseau amiral", Names: []string{"Amiral renégat", "Pavillon noir royal", "Flotte du Trident"},
 				Ships: []string{"manowar", "galleon", "galleon"}, Morale: 80, HullFactor: 1.6, CaptainLevelMin: 60, CaptainLevelMax: 70, CaptainRarity: domain.RarityLegendary, CaptainGear: []string{"eq_common_weapon"},
-				Loot:         map[domain.ResourceType]float64{domain.Gold: 4900, domain.Wood: 4900, domain.Stone: 3200, domain.Rum: 3200},
-				LootItems:    map[string]int{"crate_gold_25k": 1, "crate_wood_5k": 1, "crate_stone_1k": 2},
+				Loot:         map[domain.ResourceType]float64{domain.Gold: 5400, domain.Wood: 5400, domain.Stone: 3600, domain.Rum: 3600},
 				TicketChance: 0.60, Share: 0.04, ZoneRadius: 0, HighSea: true, RespawnMinutes: 90, RecommendedShip: "manowar",
 			},
 			{
 				Label: "Flotte impériale", Names: []string{"Flotte impériale déchue", "Garde de l'Empereur", "Couronne des mers"},
 				Ships: []string{"manowar", "manowar", "galleon"}, Morale: 85, HullFactor: 1.4, CaptainLevelMin: 65, CaptainLevelMax: 75, CaptainRarity: domain.RarityLegendary, CaptainGear: []string{"eq_common_weapon", "eq_common_necklace"},
-				Loot:         map[domain.ResourceType]float64{domain.Gold: 5700, domain.Wood: 5700, domain.Stone: 3750, domain.Rum: 3750},
-				LootItems:    map[string]int{"crate_gold_25k": 1, "crate_wood_5k": 2, "crate_stone_5k": 1},
+				Loot:         map[domain.ResourceType]float64{domain.Gold: 6300, domain.Wood: 6300, domain.Stone: 4200, domain.Rum: 4200},
 				TicketChance: 0.75, Share: 0.03, ZoneRadius: 0, HighSea: true, RespawnMinutes: 120, RecommendedShip: "manowar",
 			},
 			{
 				Label: "Armada légendaire", Names: []string{"Armada des Damnés", "Armada du Kraken ancien", "Armada éternelle"},
 				Ships: []string{"manowar", "manowar", "manowar"}, Morale: 90, HullFactor: 1.4, CaptainLevelMin: 70, CaptainLevelMax: 80, CaptainRarity: domain.RarityLegendary, CaptainGear: []string{"eq_common_weapon", "eq_common_necklace"},
-				Loot:         map[domain.ResourceType]float64{domain.Gold: 6500, domain.Wood: 6500, domain.Stone: 4300, domain.Rum: 4300},
-				LootItems:    map[string]int{"crate_gold_25k": 1, "crate_gold_5k": 1, "crate_wood_25k": 1, "crate_stone_5k": 1},
+				Loot:         map[domain.ResourceType]float64{domain.Gold: 7200, domain.Wood: 7200, domain.Stone: 4800, domain.Rum: 4800},
 				TicketChance: 1.00, Share: 0.02, ZoneRadius: 0, HighSea: true, RespawnMinutes: 180, RecommendedShip: "manowar",
 			},
 		},
@@ -231,16 +219,6 @@ func validatePveConfig(c *PveConfig) error {
 				return fmt.Errorf("pve config: palier %d, butin %q invalide", n, res)
 			}
 		}
-		for id, q := range t.LootItems {
-			if q < 0 {
-				return fmt.Errorf("pve config: palier %d, loot_items %q négatif", n, id)
-			}
-			if len(ItemDefs()) > 0 {
-				if _, ok := GetItemDef(id); !ok {
-					return fmt.Errorf("pve config: palier %d, loot_items %q inconnu", n, id)
-				}
-			}
-		}
 	}
 	sc := c.Sea
 	if sc.MinTargets < len(c.Tiers) || sc.MaxTargets < sc.MinTargets || sc.TargetsPerIsland < 0 ||
@@ -294,38 +272,6 @@ func PveLoot(tier int) map[domain.ResourceType]float64 {
 		}
 	}
 	return out
-}
-
-// PveLootItems : caisses gagnées contre un palier. factor = règle « flotte
-// trop forte » : chaque caisse est gardée avec cette probabilité.
-func PveLootItems(tier int, factor float64, rng *rand.Rand) map[string]int {
-	out := map[string]int{}
-	for id, q := range GetPveTier(tier).LootItems {
-		n := q
-		if factor < 1 {
-			n = 0
-			for i := 0; i < q; i++ {
-				if rng == nil || rng.Float64() < factor {
-					n++
-				}
-			}
-		}
-		if n > 0 {
-			out[id] = n
-		}
-	}
-	return out
-}
-
-// PveLootItemsValue : valeur en ressources des caisses d'un palier.
-func PveLootItemsValue(items map[string]int) float64 {
-	v := 0.0
-	for id, q := range items {
-		if d, ok := GetItemDef(id); ok && d.Resource != nil {
-			v += d.Resource.Amount * float64(q)
-		}
-	}
-	return v
 }
 
 // PveLossRules : règles de pertes du PvE.

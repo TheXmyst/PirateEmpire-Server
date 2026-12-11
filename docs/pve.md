@@ -17,12 +17,12 @@ Armada), galions puis vaisseaux de guerre (VdG) :
 | 1 Épaves | 1 sloop abîmé (80 % de coque) | 1 sloop | — | 1 500 (1 000 or, 500 bois) | 5 % |
 | 2 Chasseurs | 2 brigantins | 3 brigantins | 3 sloops | 4 500 (1 500 or, 1 200 bois, 900 pierre, 900 rhum) | 20 % |
 | 3 Flibustiers | 2 frégates | 3 frégates | 2 brigantins + 1 frégate | 6 750 (2 250 or, 1 800 bois, 1 350 pierre, 1 350 rhum) | 30 % |
-| 4 Armada | 1 galion + 2 frégates | 3 galions | 3 frégates | 9 000 (2 700 / 2 700 / 1 800 / 1 800) + caisses 11 000 (or 5 k, bois 5 k, pierre 1 k) | 40 % |
-| 5 Escadre de guerre | 2 galions + 1 frégate (moral 75) | 4 galions | 3 galions | 11 200 (3 400 / 3 400 / 2 200 / 2 200) + caisses 16 000 (2 x or 5 k, bois 5 k, pierre 1 k) | 45 % |
-| 6 Flotte de ligne | 3 galions (moral 75) | 5 galions | 5 frégates | 13 500 (4 000 / 4 000 / 2 750 / 2 750) + caisses 22 000 (2 x or 5 k, 2 x bois 5 k, 2 x pierre 1 k) | 50 % |
-| 7 Vaisseau amiral | 1 VdG + 2 galions (moral 80) | 3 VdG | 2 VdG + 1 galion | 16 200 (4 900 / 4 900 / 3 200 / 3 200) + caisses 32 000 (or 25 k, bois 5 k, 2 x pierre 1 k) | 60 % |
-| 8 Flotte impériale | 2 VdG + 1 galion (moral 85) | 4 VdG | 3 VdG | 18 900 (5 700 / 5 700 / 3 750 / 3 750) + caisses 40 000 (or 25 k, 2 x bois 5 k, pierre 5 k) | 75 % |
-| 9 Armada légendaire | 3 VdG (moral 90) | 5 VdG | 4 VdG | 21 600 (6 500 / 6 500 / 4 300 / 4 300) + caisses 60 000 (or 25 k, or 5 k, bois 25 k, pierre 5 k) | 100 % |
+| 4 Armada | 1 galion + 2 frégates | 3 galions | 3 frégates | 10 000 (3 000 / 3 000 / 2 000 / 2 000) | 40 % |
+| 5 Escadre de guerre | 2 galions + 1 frégate (moral 75) | 4 galions | 3 galions | 12 500 (3 750 / 3 750 / 2 500 / 2 500) | 45 % |
+| 6 Flotte de ligne | 3 galions (moral 75) | 5 galions | 5 frégates | 15 000 (4 500 / 4 500 / 3 000 / 3 000) | 50 % |
+| 7 Vaisseau amiral | 1 VdG + 2 galions (moral 80) | 3 VdG | 2 VdG + 1 galion | 18 000 (5 400 / 5 400 / 3 600 / 3 600) | 60 % |
+| 8 Flotte impériale | 2 VdG + 1 galion (moral 85) | 4 VdG | 3 VdG | 21 000 (6 300 / 6 300 / 4 200 / 4 200) | 75 % |
+| 9 Armada légendaire | 3 VdG (moral 90) | 5 VdG | 4 VdG | 24 000 (7 200 / 7 200 / 4 800 / 4 800) | 100 % |
 
 Réputation par victoire : 10, 50, 200, 500, 800, 1 200, 1 800, 2 500, 3 500
 (`engine/reputation.go`). Sans capitaine ; dans la vraie partie, le
@@ -34,14 +34,11 @@ vérifient sur 200 combats que la colonne « Battu par » gagne au moins 90 %
 du temps et que la colonne « Bat » gagne au plus 10 %. Si tu changes une
 composition ou un moral, relance `go test ./internal/economy/`.
 
-Le butin en ressources reste plafonné par la cale (réglage de chargement
-100, 125 ou 150 %). Depuis le 11/12/2026, dès le palier 4 il tient dans
-~90 % de la cale d'une flotte de la même composition que la cible
-(`TestPveLootFitsHold`) ; le reste de la valeur arrive en caisses de
-ressources dans le Sac (`loot_items`), hors cale, pour ne plus rien perdre
-faute de place. Règle « flotte trop forte » : chaque caisse n'est gardée
-qu'avec la probabilité `reward_factor`. La fenêtre « Confirmer l'attaque »
-affiche « Dans le Sac : … ».
+Le butin reste plafonné par la cale (réglage de chargement 100, 125 ou
+150 %). Depuis le 11/12/2026, dès le palier 4 il vaut pile la cale d'une
+flotte de la même composition que la cible (3 : 3 : 2 : 2 en or, bois,
+pierre, rhum ; `TestPveLootFitsHold`) : rien n'est perdu faute de place.
+Choix de Kevin : pas de caisses dans le Sac pour le surplus.
 
 Les cibles sont communes à toute la mer : voir « Cibles partagées » plus bas.
 
@@ -69,7 +66,6 @@ Le PvP garde ses règles (`economy.PvpLossRules` : 30 % + 60 %, un navire à
 | `hull_factor` | coque de départ (1 = pleine) |
 | `captain_level_min`, `captain_level_max` | niveau du capitaine ennemi |
 | `loot` | butin d'une victoire (`gold`, `wood`, `stone`, `rum`) |
-| `loot_items` | caisses données dans le Sac en plus du butin (ids de `items.json` et quantités) |
 | `ticket_chance` | chance d'un ticket de gacha (0 à 1) |
 | `recommended_ship` | navire conseillé (règle « flotte trop forte ») |
 | `captain_rarity` | rareté du capitaine PNJ : `common`, `rare` ou `legendary` (jamais `ultra`) |

@@ -951,9 +951,6 @@ func (g *Game) DrawPveConfirmModal(screen *ebiten.Image) {
 		e.odds.RewardPct > 0 && e.odds.RewardPct < 100 {
 		panelH += 22 // ligne « Butin réduit »
 	}
-	if e := g.pveOdds(g.ui.PveConfirmTargetID, g.ui.PveConfirmFleetID, false); e != nil && e.odds != nil && e.odds.Crates != "" {
-		panelH += 40 // ligne « Dans le Sac » (souvent sur deux lignes)
-	}
 	panelX, panelY := g.seaWindow(screen, panelW, panelH, "Confirmer l'attaque")
 
 	drawLabel(screen, g.ui.PveConfirmTargetName, panelX+24, panelY+66, 17, true, themeText)
