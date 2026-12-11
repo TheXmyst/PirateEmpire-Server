@@ -513,6 +513,7 @@ func (g *Game) DrawAddShipModalShipyard(screen *ebiten.Image) {
 }
 
 // getAvailableShipTypes returns list of ships that can be built
+// Coûts : les mêmes que server/configs/ships.json (c'est le serveur qui fait payer).
 func (g *Game) getAvailableShipTypes() []struct {
 	ID           string
 	Name         string
@@ -537,7 +538,7 @@ func (g *Game) getAvailableShipTypes() []struct {
 			Stats:        "Coque légère et rapide.\nPV: 100 | Cargo: 1000 | Récolte: 0,6",
 			ReqLevel:     1,
 			RequiredTech: "tech_naval_1", // Voiles légères
-			Cost:         map[domain.ResourceType]float64{domain.Wood: 12000, domain.Gold: 4000},
+			Cost:         map[domain.ResourceType]float64{domain.Wood: 2500, domain.Gold: 1000},
 			BuildTime:    "1h",
 		},
 		{
@@ -546,7 +547,7 @@ func (g *Game) getAvailableShipTypes() []struct {
 			Stats:        "Polyvalent et robuste.\nPV: 250 | Cargo: 1800 | Récolte: 0,7",
 			ReqLevel:     5,
 			RequiredTech: "tech_naval_2", // Voiles latines
-			Cost:         map[domain.ResourceType]float64{domain.Wood: 25000, domain.Gold: 10000, domain.Rum: 1000, domain.Stone: 500},
+			Cost:         map[domain.ResourceType]float64{domain.Wood: 7000, domain.Gold: 4000, domain.Rum: 500, domain.Stone: 1500},
 			BuildTime:    "2h",
 		},
 		{
@@ -555,7 +556,7 @@ func (g *Game) getAvailableShipTypes() []struct {
 			Stats:        "Navire de guerre.\nPV: 500 | Cargo: 2500 | Récolte: 0,85",
 			ReqLevel:     10,
 			RequiredTech: "tech_naval_3", // Coque en cuivre
-			Cost:         map[domain.ResourceType]float64{domain.Wood: 50000, domain.Gold: 25000, domain.Rum: 5000, domain.Stone: 2000},
+			Cost:         map[domain.ResourceType]float64{domain.Wood: 16000, domain.Gold: 10000, domain.Rum: 1000, domain.Stone: 4000},
 			BuildTime:    "4h",
 		},
 		{
@@ -564,7 +565,7 @@ func (g *Game) getAvailableShipTypes() []struct {
 			Stats:        "Transport massif.\nPV: 1200 | Cargo: 5000 | Récolte: 1",
 			ReqLevel:     18,
 			RequiredTech: "tech_naval_4", // Cartographie
-			Cost:         map[domain.ResourceType]float64{domain.Wood: 100000, domain.Gold: 60000, domain.Rum: 10000, domain.Stone: 10000},
+			Cost:         map[domain.ResourceType]float64{domain.Wood: 70000, domain.Gold: 50000, domain.Rum: 5000, domain.Stone: 18000},
 			BuildTime:    "8h",
 		},
 		{
@@ -573,7 +574,7 @@ func (g *Game) getAvailableShipTypes() []struct {
 			Stats:        "Forteresse flottante.\nPV: 3000 | Cargo: 8000 | Récolte: 1,4",
 			ReqLevel:     25,
 			RequiredTech: "tech_naval_5", // Clipper
-			Cost:         map[domain.ResourceType]float64{domain.Wood: 300000, domain.Gold: 200000, domain.Rum: 50000, domain.Stone: 50000},
+			Cost:         map[domain.ResourceType]float64{domain.Wood: 250000, domain.Gold: 180000, domain.Rum: 20000, domain.Stone: 60000},
 			BuildTime:    "24h",
 		},
 	}

@@ -251,6 +251,7 @@ func main() {
 		protected.POST("/reset", api.ResetProgress)
 
 		protected.POST("/build-ship", api.StartShipConstruction, api.CountsForQuests(economy.DailyCounterShipsStarted))
+		protected.POST("/ships/dismantle", api.DismantleShip)
 		protected.POST("/fleets/create", api.CreateFleet)
 		protected.POST("/fleets/add-ship", api.AddShipToFleet)
 		protected.GET("/fleets", api.GetFleets)
