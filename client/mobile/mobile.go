@@ -88,9 +88,9 @@ func (l *lazyGame) Draw(screen *ebiten.Image) {
 
 func (l *lazyGame) Layout(w, h int) (int, int) {
 	// Au tout premier instant, Android peut annoncer un écran de taille 0
-	// (la vue n'est pas encore placée) : Ebiten planterait en créant une
-	// image vide. On garde alors la dernière vraie taille (ou 1280x720).
-	if w <= 0 || h <= 0 {
+	// (vue pas encore placée) ou infinie (densité d'écran inconnue) : Ebiten
+	// planterait en créant l'image de l'écran. On garde alors la dernière vraie taille (ou 1280x720).
+	if w <= 0 || h <= 0 || w > 100000 || h > 100000 {
 		if l.lastW > 0 && l.lastH > 0 {
 			return l.lastW, l.lastH
 		}

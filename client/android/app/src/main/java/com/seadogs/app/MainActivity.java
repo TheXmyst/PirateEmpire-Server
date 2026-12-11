@@ -33,6 +33,8 @@ import androidx.core.content.FileProvider;
 
 import java.io.File;
 
+import go.Seq;
+
 import com.seadogs.mobile.Host;
 import com.seadogs.mobile.Mobile;
 
@@ -54,6 +56,10 @@ public class MainActivity extends Activity implements Host {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Indispensable : donne au jeu (Go) l'accès à Android. Sans ça, le
+        // jeu ne connaît pas la densité de l'écran et calcule une taille
+        // infinie (plantage « width at NewImage must be positive but 0 »).
+        Seq.setContext(getApplicationContext());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // Les boutons de volume règlent le son du jeu.
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
