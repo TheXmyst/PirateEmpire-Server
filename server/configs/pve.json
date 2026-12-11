@@ -314,7 +314,7 @@
             "per_sea": 4,
             "respawn_minutes": 30,
             "speed_factor": 0.6,
-            "loot_factor": 1.5,
+            "loot_factor": 0,
             "items": {
                 "mat_kraken_tear": {
                     "min": 3,
@@ -322,7 +322,18 @@
                 }
             },
             "week_shards": 3,
-            "heart_chance": 0
+            "shard_chance": 0.1,
+            "heart_chance": 0,
+            "gear": [
+                {
+                    "count": 1,
+                    "chances": {
+                        "common": 0.65,
+                        "uncommon": 0.3,
+                        "rare": 0.05
+                    }
+                }
+            ]
         },
         {
             "id": "elite_2",
@@ -346,7 +357,7 @@
             "per_sea": 2,
             "respawn_minutes": 60,
             "speed_factor": 0.6,
-            "loot_factor": 1.5,
+            "loot_factor": 0,
             "items": {
                 "mat_kraken_tear": {
                     "min": 6,
@@ -354,7 +365,18 @@
                 }
             },
             "week_shards": 6,
-            "heart_chance": 0
+            "shard_chance": 0.1,
+            "heart_chance": 0,
+            "gear": [
+                {
+                    "count": 1,
+                    "chances": {
+                        "uncommon": 0.5,
+                        "rare": 0.42,
+                        "epic": 0.08
+                    }
+                }
+            ]
         },
         {
             "id": "elite_3",
@@ -381,7 +403,7 @@
             "per_sea": 1,
             "respawn_minutes": 180,
             "speed_factor": 0.6,
-            "loot_factor": 2,
+            "loot_factor": 0,
             "items": {
                 "mat_kraken_tear": {
                     "min": 12,
@@ -389,8 +411,19 @@
                 }
             },
             "week_shards": 10,
-            "heart_chance": 0.05
+            "shard_chance": 0.1,
+            "heart_chance": 0.05,
+            "gear": [
+                {
+                    "count": 2,
+                    "chances": {
+                        "rare": 0.6,
+                        "epic": 0.36,
+                        "legendary": 0.04
+                    }
+                }
+            ]
         }
     ],
-    "_doc_elites": "Ennemis d'élite (11/12/2026, plan validé le 10/12) : Élite I/II/III basées sur les paliers 4/7/9 (tier = butin, XP et règle « flotte trop forte »), flotte ships avec PV x hull_mult et moral morale, commandées par le capitaine de la semaine en PNJ (captain_rarity, captain_level, captain_gear). per_sea par mer, respawn_minutes, speed_factor (lent). Battues : items (Larmes de Kraken), week_shards fragments du capitaine de la semaine, heart_chance de Cœur de Léviathan, butin du palier x loot_factor. sprite = dessin en mer (kraken animé). Morale et coque réglées par simulation (11/12, test TestEliteWinRates) : Élite I bat 2 galions + frégate 2 fois sur 3 et 3 galions toujours ; Élite II bat 2 VdG + galion ~60 % et 3 VdG toujours ; Élite III demande la Grande Armada (5 VdG)."
+    "_doc_elites": "Ennemis d'élite (11/12/2026, plan validé le 10/12) : Élite I/II/III basées sur les paliers 4/7/9 (tier = butin, XP et règle « flotte trop forte »), flotte ships avec PV x hull_mult et moral morale, commandées par le capitaine de la semaine en PNJ (captain_rarity, captain_level, captain_gear). per_sea par mer, respawn_minutes, speed_factor (lent). Battues (plan du 11/12 : ressources = ennemis normaux, équipement = élites) : gear (count pièces, rareté tirée selon chances, emplacement au hasard), items (Larmes de Kraken), shard_chance de week_shards fragments du capitaine de la semaine, heart_chance de Cœur de Léviathan ; loot_factor 0 = ni ressources ni tickets. Flotte trop forte : pièces une rareté plus bas, chances et Larmes x reward_factor. sprite = dessin en mer (kraken animé). Morale et coque réglées par simulation (11/12, test TestEliteWinRates) : Élite I bat 2 galions + frégate 2 fois sur 3 et 3 galions toujours ; Élite II bat 2 VdG + galion ~60 % et 3 VdG toujours ; Élite III demande la Grande Armada (5 VdG)."
 }

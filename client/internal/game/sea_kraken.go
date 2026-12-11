@@ -11,6 +11,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"sort"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -131,11 +132,23 @@ func eliteDropText(rep *domain.FleetCombatReport) string {
 		}
 		parts = append(parts, fmt.Sprintf("%d %s", n, name))
 	}
+	// Pièces d'équipement (et tout autre objet), avec leur nom.
+	var others []string
 	for id, n := range rep.Items {
-		if _, known := eliteItemNames[id]; !known && n > 0 {
-			parts = append(parts, fmt.Sprintf("%d x %s", n, id))
+		if _, known := eliteItemNames[id]; known || n <= 0 {
+			continue
 		}
+		name := rep.ItemNames[id]
+		if name == "" {
+			name = id
+		}
+		if n > 1 {
+			name = fmt.Sprintf("%d x %s", n, name)
+		}
+		others = append(others, name)
 	}
+	sort.Strings(others)
+	parts = append(others, parts...)
 	if rep.Shards > 0 {
 		who := rep.ShardsName
 		if who == "" {

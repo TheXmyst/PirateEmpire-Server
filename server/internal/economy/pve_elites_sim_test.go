@@ -2,6 +2,7 @@ package economy
 
 import (
 	"math/rand"
+	"strings"
 	"testing"
 	"time"
 
@@ -71,28 +72,76 @@ func TestEliteWinRates(t *testing.T) {
 	}
 }
 
-// Butin : Larmes, fragments du capitaine de la semaine, Cœur seulement en III,
-// réduit (au moins 1) si la flotte est trop forte.
+// Butin (plan du 11/12) : pièces d'équipement selon les chances du niveau,
+// Larmes, 10 % de chance de fragments du capitaine de la semaine, Cœur
+// seulement en III ; flotte trop forte = rareté -1, chances et Larmes x0,25.
 func TestEliteDrop(t *testing.T) {
 	loadEliteTestConfigs(t)
 	week := CaptainTemplate{TemplateID: "sailor_john", Name: "John"}
-	e1, _ := GetPveElite("elite_1")
-	d := RollEliteDrop(e1, week, 1, rand.New(rand.NewSource(1)))
-	if d.Items["mat_kraken_tear"] != 3 || d.Shards != 3 || d.ShardsTpl != "sailor_john" || d.Items["mat_leviathan_heart"] != 0 {
-		t.Fatalf("élite I : %+v", d)
+	rarityOf := func(id string) string {
+		d, ok := EquipmentOf(id)
+		if !ok {
+			return ""
+		}
+		return d.Equipment.Rarity
 	}
-	d = RollEliteDrop(e1, week, 0.25, rand.New(rand.NewSource(1)))
-	if d.Items["mat_kraken_tear"] != 1 || d.Shards != 1 {
-		t.Fatalf("élite I, flotte trop forte : %+v", d)
+	roll := func(id string, factor float64, n int) (pieces map[string]int, shardDrops, hearts, tears int) {
+		e, _ := GetPveElite(id)
+		rng := rand.New(rand.NewSource(11))
+		pieces = map[string]int{}
+		for i := 0; i < n; i++ {
+			d := RollEliteDrop(e, week, factor, rng)
+			for item, q := range d.Items {
+				switch item {
+				case "mat_kraken_tear":
+					tears += q
+				case "mat_leviathan_heart":
+					hearts += q
+				default:
+					r := rarityOf(item)
+					if r == "" {
+						t.Fatalf("objet inattendu %q", item)
+					}
+					pieces[r] += q
+				}
+			}
+			if d.Shards > 0 {
+				if d.Shards != e.WeekShards || d.ShardsTpl != "sailor_john" {
+					t.Fatalf("fragments : %+v", d)
+				}
+				shardDrops++
+			}
+		}
+		return
 	}
-	e3, _ := GetPveElite("elite_3")
-	rng := rand.New(rand.NewSource(3))
-	hearts := 0
-	for i := 0; i < 4000; i++ {
-		hearts += RollEliteDrop(e3, week, 1, rng).Items["mat_leviathan_heart"]
+	const n = 4000
+	p, shards, hearts, tears := roll("elite_1", 1, n)
+	if tears != 3*n || hearts != 0 || p["common"]+p["uncommon"]+p["rare"] != n || p["epic"]+p["legendary"] != 0 {
+		t.Fatalf("élite I : pièces %v, Larmes %d, Cœurs %d", p, tears, hearts)
 	}
-	if hearts < 140 || hearts > 260 { // 5 % de 4000 = 200
-		t.Fatalf("Cœurs sur 4000 Élites III : %d", hearts)
+	if p["common"] < 2400 || p["common"] > 2800 || p["rare"] < 120 || p["rare"] > 300 {
+		t.Errorf("élite I : raretés %v (attendu ~65/30/5 %%)", p)
+	}
+	if shards < 320 || shards > 480 {
+		t.Errorf("élite I : fragments %d fois sur %d (attendu ~10 %%)", shards, n)
+	}
+	p, shards, _, tears = roll("elite_1", 0.25, n)
+	if tears != n || p["rare"] != 0 || p["common"] < 3650 {
+		t.Fatalf("élite I, flotte trop forte : pièces %v, Larmes %d", p, tears)
+	}
+	if shards < 50 || shards > 160 {
+		t.Errorf("élite I, flotte trop forte : fragments %d fois (attendu ~2,5 %%)", shards)
+	}
+	p, _, hearts, _ = roll("elite_3", 1, n)
+	if p["rare"]+p["epic"]+p["legendary"] != 2*n || p["legendary"] < 200 || p["legendary"] > 450 {
+		t.Fatalf("élite III : pièces %v", p)
+	}
+	if hearts < 140 || hearts > 260 {
+		t.Errorf("élite III : Cœurs %d sur %d (attendu ~5 %%)", hearts, n)
+	}
+	e2, _ := GetPveElite("elite_2")
+	if s := EliteLootSummary(e2, week, 1); !strings.Contains(s, "1 pièce d'équipement (peu commune 50 %, rare 42 %, épique 8 %)") || !strings.Contains(s, "6 Larmes de Kraken · 10 % de chance de 6 fragments de John") {
+		t.Errorf("résumé : %s", s)
 	}
 }
 

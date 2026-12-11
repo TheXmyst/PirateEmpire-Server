@@ -7,6 +7,8 @@ package economy
 // ne clignote pas d'une demande à l'autre.
 
 import (
+	"time"
+
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 )
 
@@ -27,10 +29,11 @@ type PveOdds struct {
 	Ships         []string                        `json:"ships"`
 	Loot          map[domain.ResourceType]float64 `json:"loot"`
 	TicketPct     int                             `json:"ticket_pct"`
-	SinkMinPct    int                             `json:"sink_min_pct"`    // défaite serrée
-	SinkMaxPct    int                             `json:"sink_max_pct"`    // raclée
-	MilitiaAtRisk int                             `json:"militia_at_risk"` // matelots perdus en cas de défaite
-	RewardPct     int                             `json:"reward_pct"`      // part du butin touchée (25 si flotte trop forte)
+	SinkMinPct    int                             `json:"sink_min_pct"`         // défaite serrée
+	SinkMaxPct    int                             `json:"sink_max_pct"`         // raclée
+	MilitiaAtRisk int                             `json:"militia_at_risk"`      // matelots perdus en cas de défaite
+	RewardPct     int                             `json:"reward_pct"`           // part du butin touchée (25 si flotte trop forte)
+	EliteLoot     string                          `json:"elite_loot,omitempty"` // élite : son butin en une phrase
 }
 
 // PveOddsRating : la pastille pour un pourcentage de victoires.
@@ -63,6 +66,19 @@ func EstimatePveOdds(fleet *domain.Fleet, captain *domain.Captain, target *PveTa
 	}
 	ScaleLoot(out.Loot, factor)
 	out.TicketPct = int(tc.TicketChance*factor*100 + 0.5)
+	if e, ok := GetPveElite(target.Elite); ok {
+		// Élite : ni ressources ni ticket, mais équipement, Larmes, fragments.
+		out.TierLabel = "Élite " + []string{"", "I", "II", "III"}[min(max(e.Level, 0), 3)]
+		out.Ships = append([]string(nil), e.Ships...)
+		out.Loot, out.TicketPct = map[domain.ResourceType]float64{}, 0
+		week := globalWeekCaptain(time.Now())
+		if target.Captain.TemplateID != "" {
+			if t, ok := GetCaptainTemplateByID(target.Captain.TemplateID); ok {
+				week = t
+			}
+		}
+		out.EliteLoot = EliteLootSummary(e, week, factor)
+	}
 	out.RewardPct = int(factor*100 + 0.5)
 	for _, s := range fleet.Ships {
 		out.MilitiaAtRisk += s.MilitiaWarriors + s.MilitiaArchers + s.MilitiaGunners

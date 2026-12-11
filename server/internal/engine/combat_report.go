@@ -40,6 +40,12 @@ func setCombatReport(db *gorm.DB, fleet *domain.Fleet, kind, enemy string, res *
 	}
 	if len(drop) > 0 && drop[0] != nil && res.Winner == "fleet_a" {
 		rep.Items, rep.Shards, rep.ShardsName = drop[0].Items, drop[0].Shards, drop[0].ShardsName
+		rep.ItemNames = map[string]string{}
+		for id := range rep.Items {
+			if d, ok := economy.GetItemDef(id); ok {
+				rep.ItemNames[id] = d.Name
+			}
+		}
 	}
 	if data, err := json.Marshal(rep); err == nil {
 		fleet.LastCombatJSON = data
