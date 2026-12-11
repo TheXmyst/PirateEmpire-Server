@@ -71,6 +71,7 @@ type PveConfig struct {
 	Losses      PveLossConfig        `json:"losses"`
 	Sea         PveSeaConfig         `json:"sea"`
 	StrongFleet PveStrongFleetConfig `json:"strong_fleet"`
+	Elites      []PveEliteConfig     `json:"elites,omitempty"` // ennemis d'élite (pve_elites.go)
 }
 
 func defaultPveConfig() PveConfig {
@@ -135,6 +136,7 @@ func defaultPveConfig() PveConfig {
 		Sea: PveSeaConfig{TargetsPerIsland: 0.6, MinTargets: 20, MaxTargets: 36, HalfSize: 760,
 			Spacing: 200, IslandClearance: 90, PatrolRadius: 120},
 		StrongFleet: PveStrongFleetConfig{TierGap: 2, RewardFactor: 0.25},
+		Elites:      defaultPveElites(),
 	}
 }
 
@@ -215,6 +217,9 @@ func validatePveConfig(c *PveConfig) error {
 	}
 	if c.StrongFleet.TierGap < 1 || c.StrongFleet.RewardFactor < 0 || c.StrongFleet.RewardFactor > 1 {
 		return fmt.Errorf("pve config: strong_fleet invalide (tier_gap >= 1, reward_factor entre 0 et 1)")
+	}
+	if err := validatePveElites(c); err != nil {
+		return err
 	}
 	l := c.Losses
 	if l.DefeatSinkBase < 0 || l.DefeatSinkIntensity < 0 || l.DefeatSinkBase+l.DefeatSinkIntensity > 1 {

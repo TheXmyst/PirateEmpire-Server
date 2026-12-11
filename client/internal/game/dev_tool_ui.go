@@ -190,6 +190,9 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 	if btn(x0, y, wideW, btnH, "Étoiles au max (sem.)", btnSecondary) {
 		g.devAscension("max_stars")
 	}
+	if btn(x0+wideW+gap, y, wideW, btnH, "Faire apparaître les Krakens", btnDanger) {
+		g.devAscension("spawn_elites")
+	}
 	y += btnH + 22
 
 	// Journal

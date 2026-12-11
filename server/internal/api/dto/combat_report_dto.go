@@ -19,6 +19,12 @@ type FleetCombatReportDTO struct {
 	CaptainName         string     `json:"captain_name,omitempty"`
 	CaptainInjuredUntil *time.Time `json:"captain_injured_until,omitempty"`
 
+	// Élite battue (11/12/2026) : objets mis dans le Sac (id -> quantité) et
+	// fragments du capitaine de la semaine.
+	Items      map[string]int `json:"items,omitempty"`
+	Shards     int            `json:"shards,omitempty"`
+	ShardsName string         `json:"shards_name,omitempty"`
+
 	// Boss : attaque contre le boss de l'événement (Kind "boss").
 	Boss *BossReportDTO `json:"boss,omitempty"`
 }

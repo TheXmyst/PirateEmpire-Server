@@ -45,6 +45,10 @@ type PveTarget struct {
 	// rend pas les coups). Voir internal/events.
 	Boss bool `json:"boss,omitempty"`
 
+	// Elite : ennemi d'élite (11/12/2026, « kraken »), réglé dans la section
+	// elites de configs/pve.json. Tier = palier dont il a la force.
+	Elite string `json:"elite,omitempty"`
+
 	// Cibles partagées : point autour duquel la cible patrouille.
 	HomeX float64 `json:"-"`
 	HomeY float64 `json:"-"`
@@ -59,8 +63,9 @@ type IslandPos struct{ X, Y float64 }
 
 // pendingRespawn : une cible coulée qui attend de réapparaître.
 type pendingRespawn struct {
-	Tier int
-	At   time.Time
+	Tier  int
+	Elite string // ennemi d'élite (sinon cible normale du palier)
+	At    time.Time
 }
 
 // SunkInfo : qui a coulé une cible, et quand (pour prévenir les autres
@@ -206,20 +211,27 @@ func (p *seaPvePool) fill(now time.Time) {
 			kept = append(kept, r)
 			continue
 		}
+		if r.Elite != "" {
+			if e, ok := GetPveElite(r.Elite); ok {
+				p.spawnElite(e, now)
+			}
+			continue
+		}
 		p.spawn(r.Tier, now)
 	}
 	p.Pending = kept
+	p.fillElites(now)
 
 	// Complément : cibles vivantes + en attente, par palier
 	want := SeaTierCounts(SeaTargetCount(len(p.Islands)))
 	have := make([]int, len(want))
 	for _, t := range p.Targets {
-		if t.Tier >= 1 && t.Tier <= len(have) {
+		if t.Elite == "" && t.Tier >= 1 && t.Tier <= len(have) {
 			have[t.Tier-1]++
 		}
 	}
 	for _, r := range p.Pending {
-		if r.Tier >= 1 && r.Tier <= len(have) {
+		if r.Elite == "" && r.Tier >= 1 && r.Tier <= len(have) {
 			have[r.Tier-1]++
 		}
 	}
@@ -376,8 +388,12 @@ func ConsumePveTargetBy(playerID uuid.UUID, targetID string, byName string) {
 			continue
 		}
 		p.Targets = append(p.Targets[:i], p.Targets[i+1:]...)
-		delay := time.Duration(GetPveTier(t.Tier).RespawnMinutes * float64(time.Minute))
-		p.Pending = append(p.Pending, pendingRespawn{Tier: t.Tier, At: now.Add(delay)})
+		minutes := GetPveTier(t.Tier).RespawnMinutes
+		if e, ok := GetPveElite(t.Elite); ok {
+			minutes = e.RespawnMinutes
+		}
+		delay := time.Duration(minutes * float64(time.Minute))
+		p.Pending = append(p.Pending, pendingRespawn{Tier: t.Tier, Elite: t.Elite, At: now.Add(delay)})
 		p.Sunk[t.ID] = SunkInfo{By: byName, At: now}
 		return
 	}
@@ -419,6 +435,9 @@ func EnsureTutorialWreck(playerID uuid.UUID, islandX, islandY int) {
 // NpcFleetForTarget : la flotte PNJ d'une cible (le Navire perdu du tuto est
 // un sloop très abîmé, sans équipage et sans moral).
 func NpcFleetForTarget(t *PveTarget) domain.Fleet {
+	if e, ok := GetPveElite(t.Elite); ok {
+		return GenerateEliteFleet(e, t.ID.String())
+	}
 	f := GenerateNpcFleet(t.Tier, t.ID.String())
 	if !t.Wreck {
 		return f
@@ -489,6 +508,7 @@ func UpdatePveTargetSimulation(delta float64, islands []domain.Island) {
 		p.fill(now)
 		for i := range p.Targets {
 			t := &p.Targets[i]
+			refreshEliteCaptain(t, now)
 
 			dx := t.TargetX - t.RealX
 			dy := t.TargetY - t.RealY

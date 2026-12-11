@@ -392,6 +392,13 @@ type PveTarget struct {
 	// commun à tous les joueurs. Boss = son état (PV, attaques).
 	IsBoss bool      `json:"is_boss,omitempty"`
 	Boss   *BossInfo `json:"boss,omitempty"`
+	// Ennemi d'élite (11/12/2026) : id, niveau (1 à 3) et dessin (« kraken »).
+	Elite       string `json:"elite,omitempty"`
+	EliteLevel  int    `json:"elite_level,omitempty"`
+	EliteSprite string `json:"elite_sprite,omitempty"`
+	// Capitaine PNJ (nom, modèle, rareté) : pour les élites, le capitaine
+	// de la semaine.
+	Captain *PveCaptainInfo `json:"captain,omitempty"`
 
 	// Côté client seulement (flottes des autres joueurs) : dernière position
 	// envoyée par le serveur et son heure, pour mesurer la vraie vitesse
@@ -505,6 +512,13 @@ type DuelReport struct {
 	Note         string  `json:"note,omitempty"`
 }
 
+// PveCaptainInfo : le capitaine d'une cible PvE (ce qu'en montre le client).
+type PveCaptainInfo struct {
+	Name       string `json:"name"`
+	TemplateID string `json:"template_id"`
+	Rarity     string `json:"rarity"`
+}
+
 type FleetCombatReport struct {
 	At     time.Time          `json:"at"`
 	Kind   string             `json:"kind"` // "pve" ou "pvp"
@@ -521,6 +535,11 @@ type FleetCombatReport struct {
 
 	// Boss : attaque contre le boss de l'événement (Kind "boss").
 	Boss *BossReport `json:"boss,omitempty"`
+
+	// Élite battue : objets mis dans le Sac et fragments du capitaine de la semaine.
+	Items      map[string]int `json:"items,omitempty"`
+	Shards     int            `json:"shards,omitempty"`
+	ShardsName string         `json:"shards_name,omitempty"`
 }
 
 // ZoneOcean : valeur de Fleet.Zone dans l'océan primordial.

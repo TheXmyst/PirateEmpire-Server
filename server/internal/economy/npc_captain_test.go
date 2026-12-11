@@ -75,6 +75,9 @@ func TestPveTierCaptains(t *testing.T) {
 func TestSeaTargetsHaveTierCaptains(t *testing.T) {
 	loadNpcCaptainConfigs(t)
 	for _, tg := range GetSeaPveTargets(uuid.New(), uuid.New(), nil) {
+		if tg.Elite != "" {
+			continue // élites : capitaine de la semaine (pve_elites_sim_test.go)
+		}
 		tc := GetPveTier(tg.Tier)
 		if tg.Captain.Rarity != tc.CaptainRarity || len(tg.Captain.Equipment) != len(tc.CaptainGear) {
 			t.Fatalf("palier %d : capitaine %s %v", tg.Tier, tg.Captain.Rarity, tg.Captain.Equipment)

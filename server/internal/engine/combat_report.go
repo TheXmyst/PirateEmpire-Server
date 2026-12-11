@@ -16,7 +16,7 @@ import (
 // setCombatReport range le résultat du combat dans la flotte (sauvegardé avec
 // elle) : le client l'affiche dès qu'il en voit un nouveau. Le même rapport
 // part aussi dans la messagerie du joueur (onglet Combats).
-func setCombatReport(db *gorm.DB, fleet *domain.Fleet, kind, enemy string, res *economy.CombatResult, loot map[domain.ResourceType]float64) {
+func setCombatReport(db *gorm.DB, fleet *domain.Fleet, kind, enemy string, res *economy.CombatResult, loot map[domain.ResourceType]float64, drop ...*economy.EliteDrop) {
 	if fleet == nil || res == nil {
 		return
 	}
@@ -37,6 +37,9 @@ func setCombatReport(db *gorm.DB, fleet *domain.Fleet, kind, enemy string, res *
 		for k, v := range loot {
 			rep.Loot[string(k)] = v
 		}
+	}
+	if len(drop) > 0 && drop[0] != nil && res.Winner == "fleet_a" {
+		rep.Items, rep.Shards, rep.ShardsName = drop[0].Items, drop[0].Shards, drop[0].ShardsName
 	}
 	if data, err := json.Marshal(rep); err == nil {
 		fleet.LastCombatJSON = data

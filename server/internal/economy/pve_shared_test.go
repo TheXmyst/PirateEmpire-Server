@@ -52,8 +52,9 @@ func TestSharedSeaTargets(t *testing.T) {
 	ta := GetSeaPveTargets(a, sea, islands)
 	tb := GetSeaPveTargets(b, sea, nil)
 	tc := GetSeaPveTargets(c, other, nil)
-	if len(ta) != SeaTargetCount(len(islands)) || len(ta) != len(tb) {
-		t.Fatalf("cibles : %d et %d, attendu %d", len(ta), len(tb), SeaTargetCount(len(islands)))
+	want := SeaTargetCount(len(islands)) + ElitesPerSea()
+	if len(ta) != want || len(ta) != len(tb) {
+		t.Fatalf("cibles : %d et %d, attendu %d", len(ta), len(tb), want)
 	}
 	for i := range ta {
 		if ta[i].ID != tb[i].ID {
