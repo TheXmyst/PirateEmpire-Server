@@ -388,6 +388,9 @@ type PveTarget struct {
 	Wreck bool `json:"wreck,omitempty"`
 	// Ships : composition d'une flotte PvE (types de navires).
 	Ships []string `json:"ships,omitempty"`
+	// LootPct : part pillable d'une île au-delà de sa réserve (25 % réduit
+	// si le joueur a bien moins d'HdV que toi, 11/12/2026).
+	LootPct int `json:"loot_pct,omitempty"`
 	// IsBoss : le boss de l'événement quotidien (Capitaine des brumes),
 	// commun à tous les joueurs. Boss = son état (PV, attaques).
 	IsBoss bool      `json:"is_boss,omitempty"`

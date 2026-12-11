@@ -118,14 +118,15 @@ func grantCaptainXP(db *gorm.DB, captainID uuid.UUID, xp int) {
 
 // applyLootBonus : butin des victoires augmenté par le capitaine, plus une
 // chance de ticket bonus. Les tickets ne sont pas multipliés.
-func applyLootBonus(loot map[domain.ResourceType]float64, captain *domain.Captain) {
+// techLoot : bonus de butin des technos (Commerce de contrebande, 11/12/2026).
+func applyLootBonus(loot map[domain.ResourceType]float64, captain *domain.Captain, techLoot float64) {
 	eff := economy.ComputeCaptainEffects(captain)
-	if eff.LootPct > 0 {
+	if bonus := eff.LootPct + techLoot; bonus > 0 {
 		for res, amount := range loot {
 			if res == domain.CaptainTicket {
 				continue
 			}
-			loot[res] = math.Floor(amount * (1 + eff.LootPct))
+			loot[res] = math.Floor(amount * (1 + bonus))
 		}
 	}
 	if eff.TicketChance > 0 && rand.Float64() < eff.TicketChance {

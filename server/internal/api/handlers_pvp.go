@@ -36,6 +36,9 @@ type PvpTargetDTO struct {
 	SeaName string `json:"sea_name,omitempty"`
 	// Ships : types des navires d'une flotte.
 	Ships []string `json:"ships,omitempty"`
+	// LootPct : part des ressources pillables au-delà de la réserve (25 %
+	// réduit selon l'écart d'HdV, 11/12/2026). 0 pour une flotte.
+	LootPct int `json:"loot_pct,omitempty"`
 }
 
 // GetPvpTargetsResponse response structure
@@ -81,7 +84,12 @@ func GetPvpTargets(c echo.Context) error {
 	if err := db.Select("id, guild_id").First(&me, "id = ?", player.ID).Error; err == nil {
 		myGuild = me.GuildID
 	}
-	dtos := pvpTargetDTOs(targets, myGuild, friendSet(player.ID))
+	var myIsl domain.Island
+	myTH := 0
+	if db.Preload("Buildings").Select("id").First(&myIsl, "id = ?", island.ID).Error == nil {
+		myTH = economy.TownHallLevel(&myIsl)
+	}
+	dtos := pvpTargetDTOs(targets, myGuild, friendSet(player.ID), myTH)
 
 	// Diagnostic log
 	ids := make([]string, 0, len(dtos))
@@ -109,7 +117,7 @@ func friendSet(playerID uuid.UUID) map[uuid.UUID]bool {
 
 // pvpTargetDTOs met les cibles au format attendu par le client (structure
 // PveTarget côté client) et marque les alliés (guilde, amis).
-func pvpTargetDTOs(targets []economy.PvpTarget, myGuild *uuid.UUID, isFriend map[uuid.UUID]bool) []PvpTargetDTO {
+func pvpTargetDTOs(targets []economy.PvpTarget, myGuild *uuid.UUID, isFriend map[uuid.UUID]bool, myTH int) []PvpTargetDTO {
 	dtos := make([]PvpTargetDTO, len(targets))
 	for i, t := range targets {
 		id := t.IslandID.String()
@@ -129,6 +137,9 @@ func pvpTargetDTOs(targets []economy.PvpTarget, myGuild *uuid.UUID, isFriend map
 			Protected: t.Protected,
 			SeaName:   t.SeaName,
 			Ships:     t.Ships,
+		}
+		if !t.IsFleet && myTH > 0 {
+			dtos[i].LootPct = int(economy.PvpLootRateFor(myTH, t.TownHallLvl, 0)*100 + 0.5)
 		}
 		if t.FleetID != nil {
 			dtos[i].FleetID = t.FleetID.String()
@@ -174,7 +185,7 @@ func GetSeaFleets(c echo.Context) error {
 		targets := economy.SeaFleetsFromIslands(me, all, inOcean, x, y, names)
 		// Les amis sont lus en base sous le verrou du monde : aucune écriture
 		// ne peut avoir lieu en même temps.
-		dtos = pvpTargetDTOs(targets, me.Player.GuildID, friendSet(playerID))
+		dtos = pvpTargetDTOs(targets, me.Player.GuildID, friendSet(playerID), 0)
 	})
 	if !found {
 		return c.JSON(http.StatusNotFound, map[string]string{"error": "Île introuvable"})

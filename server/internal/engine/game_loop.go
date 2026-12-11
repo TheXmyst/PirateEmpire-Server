@@ -136,6 +136,9 @@ func tickIsland(w *World, island *domain.Island, now time.Time) {
 	island.LastUpdated = now
 	w.markDirty(island.ID, DirtyIsland)
 
+	// Technos du joueur, gardées pour les flottes en attaque (tech_mods.go).
+	techCache.Store(island.ID, economy.PlayerTechMods(&island.Player))
+
 	// Check Research Completion
 	if completeResearchIfDue(island, now) {
 		w.markDirty(island.ID, DirtyPlayer)
@@ -338,16 +341,9 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 		baseSpeed *= economy.CaptainSpeedMultiplier(capEff, economy.FleetMorale(f), false)
 		baseSpeed *= economy.OverloadSpeedFactor(f, capEff.CargoPct)
 
-		// Apply Tech Bonuses on top of ship-type speed
-		if island.Player.ID != uuid.Nil {
-			var techs []string
-			if len(island.Player.UnlockedTechsJSON) > 0 {
-				if err := json.Unmarshal(island.Player.UnlockedTechsJSON, &techs); err == nil {
-					mods := economy.ComputeTechModifiers(techs)
-					baseSpeed *= (1.0 + mods.ShipSpeedMultiplier)
-				}
-			}
-		}
+		// Technos : voiles (vitesse) et cartes (temps de trajet), 11/12/2026.
+		islandTech := cachedTechMods(island.ID)
+		baseSpeed *= islandTech.TravelSpeedFactor()
 
 		// RUM MECHANIC: Speed Penalty & Consumption (Movement Only)
 		// Phase B & C Impl
@@ -470,7 +466,7 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 					if economy.GlobalWeather != nil {
 						windMod = economy.GlobalWeather.GetWindFactor(angleDeg)
 					}
-					windMod = economy.ApplyWindWithCaptain(capEff, windMod)
+					windMod = economy.ApplyWindWithCaptain(capEff, islandTech.ApplyWind(windMod))
 
 					// Move (en contournant les îles, 11/12/2026)
 					currentSpeed := baseSpeed * windMod
@@ -573,7 +569,7 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 					if economy.GlobalWeather != nil {
 						windMod = economy.GlobalWeather.GetWindFactor(angleDeg)
 					}
-					windMod = economy.ApplyWindWithCaptain(capEff, windMod)
+					windMod = economy.ApplyWindWithCaptain(capEff, islandTech.ApplyWind(windMod))
 
 					// Move (en contournant les îles, 11/12/2026)
 					currentSpeed := baseSpeed * windMod

@@ -209,7 +209,7 @@
     },
     {
       "id": "eco_storage_1",
-      "name": "Entrepôts optimisés",
+      "name": "Hangars voûtés",
       "description": "",
       "tree": "economy",
       "tier": 3,
@@ -321,7 +321,7 @@
     },
     {
       "id": "eco_storage_2",
-      "name": "Silos géants",
+      "name": "Greniers fortifiés",
       "description": "",
       "tree": "economy",
       "tier": 5,

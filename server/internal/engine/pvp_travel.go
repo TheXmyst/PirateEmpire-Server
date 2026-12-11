@@ -175,7 +175,8 @@ func ProcessPvpTravelFleets(db *gorm.DB) {
 func consumeTravelRum(fleet *domain.Fleet, captains []domain.Captain) float64 {
 	eff := economy.ComputeCaptainEffects(economy.FleetCaptain(fleet, captains))
 	pursuing := fleet.State != domain.FleetStateReturningFromAttack
-	speed := economy.ComputeTravelSpeed(fleet, false) * 0.1 // isNPC=false, per tick (0.1s)
+	speed := economy.ComputeTravelSpeed(fleet, false) * 0.1     // isNPC=false, per tick (0.1s)
+	speed *= cachedTechMods(fleet.IslandID).TravelSpeedFactor() // technos voiles et cartes (11/12/2026)
 	speed *= economy.CaptainSpeedMultiplier(eff, economy.FleetMorale(fleet), pursuing)
 	speed *= economy.OverloadSpeedFactor(fleet, eff.CargoPct)
 
@@ -522,7 +523,7 @@ func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.
 		if rand.Float64() < economy.GetPveTier(target.Tier).TicketChance*factor {
 			loot[domain.CaptainTicket] = 1
 		}
-		applyLootBonus(loot, attackerCaptain)
+		applyLootBonus(loot, attackerCaptain, attackerTech.LootBonus)
 	}
 
 	// Navires coulés (règles du PvE : aucun en victoire), milice perdue,
@@ -630,7 +631,19 @@ func executePvpCombat(db *gorm.DB, attackerFleet *domain.Fleet, targetIslandID u
 		// plafonné par la cale libre (+ bonus de cargaison du capitaine)
 		attEff := economy.ComputeCaptainEffects(attackerCaptain)
 		freeCargo := economy.LootRoom(attackerFleet, attEff.CargoPct)
-		loot = economy.ComputePvpLootWithBonus(targetIsland.Resources, defenderTH, freeCargo, attEff.LootPct)
+		// Pillage juste (11/12/2026) : taux réduit si le défenseur a bien
+		// moins d'HdV, réserve = max(2 000 x HdV, 8 h de production).
+		attackerTH := defenderTH
+		var homeIsl domain.Island
+		if db.Preload("Buildings").Select("id").First(&homeIsl, "id = ?", attackerFleet.IslandID).Error == nil {
+			attackerTH = economy.TownHallLevel(&homeIsl)
+		}
+		attTech := islandTechMods(db, attackerFleet.IslandID)
+		loot = economy.ComputeFairPvpLoot(economy.PvpLootInput{
+			Defender: targetIsland.Resources, DefenderTH: defenderTH, AttackerTH: attackerTH,
+			DefenderProduction: economy.IslandProductionPerHour(targetIsland.Buildings),
+			FreeCargo:          freeCargo, LootBonus: attEff.LootPct + attTech.LootBonus,
+		})
 		for res, stolen := range loot {
 			targetIsland.Resources[res] -= stolen
 		}
