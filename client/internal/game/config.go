@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"runtime"
 
 	"github.com/TheXmyst/Sea-Dogs/client/internal/client"
 )
@@ -10,6 +11,13 @@ import (
 // compilation (deploy/update.sh : -ldflags "-X ...ClientVersion=<commit>").
 // "dev" = compilé à la main : pas de mise à jour automatique.
 var ClientVersion = "dev"
+
+// isAndroid : vrai dans l'appli Android (client/android).
+const isAndroid = runtime.GOOS == "android"
+
+// isMobileBuild : navigateur ou appli Android, là où chaque milliseconde
+// compte (pas de messages par image dans la console, par exemple).
+const isMobileBuild = IsWebBuild || isAndroid
 
 // DefaultAPIURL est l'adresse utilisée si config.json est absent : le serveur en ligne.
 // Pour développer en local, mettre "http://localhost:8080" dans config.json.

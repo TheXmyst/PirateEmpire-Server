@@ -1,0 +1,97 @@
+//go:build android
+
+// Package mobile : le point d'entrée de l'appli Android.
+//
+// ebitenmobile (l'outil officiel d'Ebiten) transforme ce paquet en
+// bibliothèque Android (seadogs.aar). Le projet Android (client/android)
+// l'utilise : la classe Java com.seadogs.mobile.Mobile contient les
+// fonctions ci-dessous, et com.seadogs.mobile.EbitenView affiche le jeu.
+//
+// Compilation : voir client/android/build.sh.
+package mobile
+
+import (
+	"sync"
+
+	"github.com/TheXmyst/Sea-Dogs/client/internal/game"
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/mobile"
+)
+
+// Host : ce que l'appli Java fait pour le jeu (clavier, installeur).
+// Voir game.AndroidHost pour le détail de chaque fonction.
+type Host interface {
+	ShowKeyboard(label, value string, password, numeric, hasNext bool)
+	SetKeyboardText(value string)
+	HideKeyboard()
+	InstallAPK(path string) string
+}
+
+var (
+	mu      sync.Mutex
+	started bool
+)
+
+// Start est appelé par l'appli au démarrage (MainActivity.onCreate), avant
+// que le jeu ne tourne : il donne l'hôte Java et les dossiers de l'appli.
+func Start(host Host, filesDir, cacheDir string) {
+	mu.Lock()
+	defer mu.Unlock()
+	game.SetAndroidHost(host, filesDir, cacheDir)
+	started = true
+}
+
+// Version : version du jeu (affichée par l'appli en cas d'erreur).
+func Version() string { return game.ClientVersion }
+
+// KeyboardText, KeyboardEnter, KeyboardClosed, Back : messages de l'appli
+// vers le jeu (texte tapé, touche Entrée, barre fermée, bouton retour).
+func KeyboardText(v string) { game.AndroidKeyboardText(v) }
+func KeyboardEnter()        { game.AndroidKeyboardEnter() }
+func KeyboardClosed()       { game.AndroidKeyboardClosed() }
+func Back()                 { game.AndroidBack() }
+
+// lazyGame : le vrai jeu n'est créé qu'à la première image, une fois que
+// Start a donné les dossiers de l'appli (sinon la session mémorisée et les
+// réglages ne seraient pas retrouvés).
+type lazyGame struct {
+	g *game.Game
+}
+
+func (l *lazyGame) ready() bool {
+	if l.g != nil {
+		return true
+	}
+	mu.Lock()
+	ok := started
+	mu.Unlock()
+	if ok {
+		l.g = game.NewGame()
+	}
+	return l.g != nil
+}
+
+func (l *lazyGame) Update() error {
+	if !l.ready() {
+		return nil
+	}
+	return l.g.Update()
+}
+
+func (l *lazyGame) Draw(screen *ebiten.Image) {
+	if l.g == nil {
+		return // écran noir pendant la fraction de seconde du démarrage
+	}
+	l.g.Draw(screen)
+}
+
+func (l *lazyGame) Layout(w, h int) (int, int) {
+	if l.g == nil {
+		return w, h
+	}
+	return l.g.Layout(w, h)
+}
+
+func init() {
+	mobile.SetGame(&lazyGame{})
+}

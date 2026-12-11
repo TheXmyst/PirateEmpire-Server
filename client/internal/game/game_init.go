@@ -86,7 +86,10 @@ func NewGame() *Game {
 	// Mises à jour automatiques du client PC (voir updater.go).
 	CleanupOldUpdate()
 	go func() {
-		time.Sleep(500 * time.Millisecond)
+		defer updateCheckDone.Store(true)
+		if !updateMandatory {
+			time.Sleep(500 * time.Millisecond)
+		}
 		available, info, err := CheckForUpdates(config.APIURL)
 		if err == nil && available {
 			g.Log("[UPDATER] Nouvelle version %s (actuelle %s)", info.Version, ClientVersion)
