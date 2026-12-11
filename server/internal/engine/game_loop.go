@@ -100,6 +100,7 @@ func (e *Engine) Tick() {
 	now := time.Now()
 	// Use 0.1s target delta, but could calculate real global delta if needed.
 	// For now, 0.1s is safe with the 10Hz ticker.
+	buildNavObstacles(w.islands)
 	economy.UpdatePveTargetSimulation(0.1, w.islands)
 
 	// Process PvP fleet travel (attacks and returns).
@@ -466,16 +467,15 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 					}
 					windMod = economy.ApplyWindWithCaptain(capEff, windMod)
 
-					// Move
+					// Move (en contournant les îles, 11/12/2026)
 					currentSpeed := baseSpeed * windMod
 					move := currentSpeed * deltaSeconds
-					if move > dist {
-						move = dist
+					ux, uy, wd := navDir(f, refShip.X, refShip.Y, float64(*f.TargetX), float64(*f.TargetY))
+					if move > wd {
+						move = wd
 					}
-
-					ratio := move / dist
-					moveX := dx * ratio
-					moveY := dy * ratio
+					moveX := ux * move
+					moveY := uy * move
 
 					// Update all ships
 					for s := range f.Ships {
@@ -570,16 +570,15 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 					}
 					windMod = economy.ApplyWindWithCaptain(capEff, windMod)
 
-					// Move
+					// Move (en contournant les îles, 11/12/2026)
 					currentSpeed := baseSpeed * windMod
 					move := currentSpeed * deltaSeconds
-					if move > dist {
-						move = dist
+					ux, uy, wd := navDir(f, refShip.X, refShip.Y, goalX, goalY)
+					if move > wd {
+						move = wd
 					}
-
-					ratio := move / dist
-					moveX := dx * ratio
-					moveY := dy * ratio
+					moveX := ux * move
+					moveY := uy * move
 
 					for s := range f.Ships {
 						f.Ships[s].X += moveX

@@ -7,6 +7,7 @@ import (
 
 	"github.com/TheXmyst/Sea-Dogs/client/internal/client"
 	"github.com/TheXmyst/Sea-Dogs/client/internal/domain"
+	"github.com/TheXmyst/Sea-Dogs/client/internal/seanav"
 )
 
 // Flottes et îles des autres joueurs en mer.
@@ -172,21 +173,22 @@ func sameSeaGoal(a, b *domain.PveTarget) bool {
 
 // simulateSeaPlayerFleets fait avancer les flottes des autres joueurs entre
 // deux réponses du serveur (appelé à chaque image en mer).
-func (g *Game) simulateSeaPlayerFleets(dt float64) {
+// obs : îles à contourner (11/12/2026).
+func (g *Game) simulateSeaPlayerFleets(dt float64, obs []seanav.Island) {
 	if dt > 0.1 {
 		dt = 0.1
 	}
 	g.ui.PvpTargetsMutex.Lock()
 	defer g.ui.PvpTargetsMutex.Unlock()
 	for i := range g.ui.PvpTargets {
-		stepSeaPlayerFleet(&g.ui.PvpTargets[i], dt)
+		stepSeaPlayerFleet(&g.ui.PvpTargets[i], dt, obs)
 	}
 }
 
 // stepSeaPlayerFleet : X/Y = position estimée côté serveur, qui avance vers
 // la destination à la vitesse mesurée ; RealX/RealY = position affichée, qui
 // suit le même mouvement et se recale en douceur sur X/Y.
-func stepSeaPlayerFleet(t *domain.PveTarget, dt float64) {
+func stepSeaPlayerFleet(t *domain.PveTarget, dt float64, obs []seanav.Island) {
 	if !t.IsFleet {
 		return
 	}
@@ -194,7 +196,8 @@ func stepSeaPlayerFleet(t *domain.PveTarget, dt float64) {
 		t.RealX, t.RealY = t.X, t.Y
 	}
 	if t.TargetX != nil && t.TargetY != nil && t.Speed > 0 {
-		dx, dy := *t.TargetX-t.X, *t.TargetY-t.Y
+		wx, wy := seaNavNext("pvp:"+t.ID, t.X, t.Y, *t.TargetX, *t.TargetY, obs)
+		dx, dy := wx-t.X, wy-t.Y
 		if d := math.Hypot(dx, dy); d > 0 {
 			m := math.Min(d, t.Speed*dt)
 			mx, my := dx/d*m, dy/d*m

@@ -100,14 +100,21 @@ func romanLevel(n int) string {
 }
 
 // eliteLabel : plaque d'une élite (nom violet, niveau, capitaine aux commandes).
-func (g *Game) eliteLabel(target domain.PveTarget, lx, ly float64, hover bool) seaLabel {
+// full : cadre complet (survol ou zoom proche) ; sinon pastille compacte
+// avec le niveau en chiffres romains (11/12/2026).
+func (g *Game) eliteLabel(target domain.PveTarget, lx, ly float64, full bool) seaLabel {
 	sub := "Élite " + romanLevel(target.EliteLevel)
 	if target.Captain != nil && target.Captain.Name != "" {
 		sub += " · " + target.Captain.Name
 	}
-	l := seaLabel{x: lx, y: ly, title: target.Name, sub: sub, titleColor: eliteTitle, accent: eliteAccent, stars: target.EliteLevel}
+	l := seaLabel{x: lx, y: ly, title: target.Name, sub: sub, titleColor: eliteTitle, accent: eliteAccent, stars: target.EliteLevel, prio: seaPrioElite}
+	hover := g.ui.HoverPveTarget == target.ID && !g.IsModalOpen()
 	if hover {
+		l.prio = seaPrioHovered
 		l.extra = func(dst *ebiten.Image, cx, top float64) { g.seaDangerRating(dst, target, cx, top+6) }
+	}
+	if !full {
+		l.compact, l.badge, l.badgeColor = true, romanLevel(target.EliteLevel), eliteAccent
 	}
 	return l
 }

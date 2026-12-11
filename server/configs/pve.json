@@ -1,5 +1,5 @@
 {
-    "_doc": "Réglages du PvE. Palier 1 = premier élément de tiers. Cibles PARTAGÉES par tous les joueurs d'une mer (06/12/2026) : section sea (nombre de cibles, écarts, patrouille), et par palier share (part des cibles), zone_radius (distance max au centre de la mer, 0 = toute la mer), respawn_minutes. recommended_ship : navire conseillé du palier. strong_fleet : une flotte dont le plus gros navire dépasse le navire conseillé de tier_gap rangs (sloop 1 ... vaisseau de guerre 5) ne touche que reward_factor du butin. Relancer le serveur après modification. Voir docs/pve.md. 07/12/2026 : paliers 5 à 9 pour les flottes de 4-5 navires (galions, vaisseaux de guerre). captain_rarity / captain_gear (07/12/2026) : rareté du capitaine PNJ (common, rare ou legendary ; jamais ultra) et pièces d'équipement portées (ids de items.json, une par emplacement) ; elles comptent dans le duel des capitaines et donnent leur petit bonus de flotte.",
+    "_doc": "Réglages du PvE. Palier 1 = premier élément de tiers. Cibles PARTAGÉES par tous les joueurs d'une mer (06/12/2026) : section sea (nombre de cibles, écarts, patrouille), et par palier share (part des cibles), zone_radius (distance max au centre de la mer, 0 = toute la mer), respawn_minutes. recommended_ship : navire conseillé du palier. strong_fleet : une flotte dont le plus gros navire dépasse le navire conseillé de tier_gap rangs (sloop 1 ... vaisseau de guerre 5) ne touche que reward_factor du butin. Relancer le serveur après modification. Voir docs/pve.md. 07/12/2026 : paliers 5 à 9 pour les flottes de 4-5 navires (galions, vaisseaux de guerre). captain_rarity / captain_gear (07/12/2026) : rareté du capitaine PNJ (common, rare ou legendary ; jamais ultra) et pièces d'équipement portées (ids de items.json, une par emplacement) ; elles comptent dans le duel des capitaines et donnent leur petit bonus de flotte. 11/12/2026 : haute mer = anneau carré entre sea.high_sea_inner et sea.high_sea_outer autour des îles ; les paliers avec high_sea (5 à 9) et toutes les élites y apparaissent, loin du passage vers l'océan (gate_clearance). Les élites sont immobiles (speed_factor ignoré). Tous les navires contournent les îles.",
     "tiers": [
         {
             "label": "Épaves",
@@ -78,7 +78,7 @@
             },
             "ticket_chance": 0.3,
             "share": 0.15,
-            "zone_radius": 600,
+            "zone_radius": 0,
             "respawn_minutes": 20,
             "recommended_ship": "frigate"
         },
@@ -107,7 +107,7 @@
             },
             "ticket_chance": 0.4,
             "share": 0.1,
-            "zone_radius": 500,
+            "zone_radius": 0,
             "respawn_minutes": 40,
             "recommended_ship": "galleon"
         },
@@ -139,7 +139,8 @@
             },
             "ticket_chance": 0.45,
             "share": 0.08,
-            "zone_radius": 500,
+            "zone_radius": 0,
+            "high_sea": true,
             "respawn_minutes": 60,
             "recommended_ship": "galleon"
         },
@@ -171,7 +172,8 @@
             },
             "ticket_chance": 0.5,
             "share": 0.06,
-            "zone_radius": 450,
+            "zone_radius": 0,
+            "high_sea": true,
             "respawn_minutes": 75,
             "recommended_ship": "galleon"
         },
@@ -203,7 +205,8 @@
             },
             "ticket_chance": 0.6,
             "share": 0.04,
-            "zone_radius": 450,
+            "zone_radius": 0,
+            "high_sea": true,
             "respawn_minutes": 90,
             "recommended_ship": "manowar"
         },
@@ -236,7 +239,8 @@
             },
             "ticket_chance": 0.75,
             "share": 0.03,
-            "zone_radius": 400,
+            "zone_radius": 0,
+            "high_sea": true,
             "respawn_minutes": 120,
             "recommended_ship": "manowar"
         },
@@ -269,7 +273,8 @@
             },
             "ticket_chance": 1.0,
             "share": 0.02,
-            "zone_radius": 400,
+            "zone_radius": 0,
+            "high_sea": true,
             "respawn_minutes": 180,
             "recommended_ship": "manowar"
         }
@@ -285,8 +290,11 @@
         "max_targets": 36,
         "half_size": 760,
         "spacing": 200,
-        "island_clearance": 90,
-        "patrol_radius": 120
+        "island_clearance": 120,
+        "patrol_radius": 120,
+        "high_sea_inner": 900,
+        "high_sea_outer": 1350,
+        "gate_clearance": 200
     },
     "strong_fleet": {
         "tier_gap": 2,

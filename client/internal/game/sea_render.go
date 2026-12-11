@@ -411,6 +411,47 @@ type seaLabel struct {
 	titleColor color.Color // couleur du nom (nil = crème) : rouge pour le boss
 	stars      int
 	extra      func(dst *ebiten.Image, x, top float64)
+	// Pastille compacte (11/12/2026) : une ligne, le nom et un petit badge
+	// (numéro du palier, niveau d'élite). Le cadre complet revient au survol
+	// et quand on zoome de près.
+	compact    bool
+	badge      string
+	badgeColor color.Color
+	// prio : quand deux étiquettes se chevauchent, la plus importante reste.
+	prio int
+}
+
+// Priorités d'affichage des étiquettes en mer.
+const (
+	seaPrioPve     = 10 // + palier
+	seaPrioIsland  = 40
+	seaPrioFleet   = 50
+	seaPrioElite   = 60
+	seaPrioMine    = 80
+	seaPrioBoss    = 90
+	seaPrioWreck   = 95
+	seaPrioMyIsle  = 100
+	seaPrioHovered = 1000
+)
+
+// seaTierBadge : couleur du badge d'un palier (bronze, or, rouge).
+func seaTierBadge(tier int) color.Color {
+	switch {
+	case tier >= 7:
+		return color.NRGBA{190, 58, 46, 255}
+	case tier >= 3:
+		return color.NRGBA{176, 128, 40, 255}
+	}
+	return color.NRGBA{120, 86, 52, 255}
+}
+
+// seaFullLabels : zoom assez proche pour afficher les cadres complets.
+func (g *Game) seaFullLabels() bool {
+	rs := g.sea.rs
+	if rs <= 0 {
+		rs = 1
+	}
+	return g.camZoom/rs >= 1.8*worldZoomBase
 }
 
 // seaOverlay : ce qui se dessine par-dessus la mer, toujours en taille réelle
@@ -624,7 +665,7 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 		x, y := float64(my.X), float64(my.Y)
 		g.seaIsland(screen, &items, 2, x, y, 0.72, t)
 		lx, ly := g.seaToScreen(x, y-123*seaWS)
-		labels = append(labels, seaLabel{x: lx, y: ly, title: my.Name, sub: "Ton île", accent: color.NRGBA{108, 196, 138, 255}})
+		labels = append(labels, seaLabel{x: lx, y: ly, title: my.Name, sub: "Ton île", accent: color.NRGBA{108, 196, 138, 255}, prio: seaPrioMyIsle})
 	}
 
 	// Flottes PvE (seulement dans sa mer).
@@ -645,7 +686,7 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 			// Élite : le Kraken animé, plus gros à chaque niveau.
 			g.seaKraken(screen, &items, target.RealX, target.RealY, target.EliteLevel, hover, t)
 			lx, ly := g.seaToScreen(target.RealX, target.RealY-krakenLabelUp(target.EliteLevel))
-			labels = append(labels, g.eliteLabel(target, lx, ly-8, hover))
+			labels = append(labels, g.eliteLabel(target, lx, ly-8, hover || g.seaFullLabels()))
 			continue
 		}
 		types := target.Ships
@@ -661,7 +702,12 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 		if target.IsBoss {
 			// Boss de l'événement : nom rouge, barre de PV, étoile rouge sous la coque.
 			shipDY := (labelUp + 8 + 44*seaWS) * g.camZoom / rs
-			labels = append(labels, g.bossLabel(target, lx, ly-8, shipDY, hover))
+			bl := g.bossLabel(target, lx, ly-8, shipDY, hover)
+			bl.prio = seaPrioBoss
+			if hover {
+				bl.prio = seaPrioHovered
+			}
+			labels = append(labels, bl)
 			continue
 		}
 		var accent color.Color
@@ -670,8 +716,16 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 		} else if target.Tier >= 3 {
 			accent = color.NRGBA{227, 181, 83, 255}
 		}
-		l := seaLabel{x: lx, y: ly - 8, title: target.Name, sub: fmt.Sprintf("Palier %d", target.Tier), stars: target.Tier, accent: accent}
+		l := seaLabel{x: lx, y: ly - 8, title: target.Name, sub: fmt.Sprintf("Palier %d", target.Tier), stars: target.Tier, accent: accent, prio: seaPrioPve + target.Tier}
+		if !hover && !g.seaFullLabels() {
+			// Pastille compacte : nom + numéro du palier (11/12/2026).
+			l.compact, l.badge, l.badgeColor = true, fmt.Sprint(target.Tier), seaTierBadge(target.Tier)
+		}
+		if hover {
+			l.prio = seaPrioHovered
+		}
 		if target.Wreck {
+			l.compact, l.prio = false, seaPrioWreck
 			l.sub, l.stars, l.accent = "Épave à piller", 0, color.NRGBA{108, 196, 138, 255}
 			if !isModalOpen {
 				sx, sy := g.seaToScreen(target.RealX, target.RealY)
@@ -721,7 +775,11 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 			if target.SeaName != "" {
 				sub += " · " + target.SeaName
 			}
-			labels = append(labels, seaLabel{x: lx, y: ly - 8, title: name, sub: sub, accent: accent})
+			fl := seaLabel{x: lx, y: ly - 8, title: name, sub: sub, accent: accent, prio: seaPrioFleet}
+			if hover {
+				fl.prio = seaPrioHovered
+			}
+			labels = append(labels, fl)
 		} else {
 			if g.player != nil && target.Name == g.player.Username {
 				continue // ton île est déjà dessinée
@@ -741,7 +799,11 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 			case target.Protected:
 				sub = fmt.Sprintf("Protégé · niv. %d", target.Tier)
 			}
-			labels = append(labels, seaLabel{x: lx, y: ly, title: name, sub: sub})
+			il := seaLabel{x: lx, y: ly, title: name, sub: sub, prio: seaPrioIsland}
+			if !isModalOpen && g.ui.HoverPvpTarget == target.ID {
+				il.prio = seaPrioHovered
+			}
+			labels = append(labels, il)
 		}
 		if !isModalOpen && g.ui.HoverPvpTarget == target.ID && target.ID != "" {
 			hoverPvp = &g.ui.PvpTargets[i]
@@ -788,7 +850,7 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 				sub = zl
 			}
 			lx, ly := g.seaToScreen(lead.RealX, lead.RealY-labelUp)
-			labels = append(labels, seaLabel{x: lx, y: ly - 8, title: f.Name, sub: sub, accent: color.NRGBA{108, 196, 138, 255}})
+			labels = append(labels, seaLabel{x: lx, y: ly - 8, title: f.Name, sub: sub, accent: color.NRGBA{108, 196, 138, 255}, prio: seaPrioMine})
 		}
 	}
 	g.ui.PlayerMutex.RUnlock()
@@ -863,11 +925,7 @@ func (g *Game) seaOverlayFrom(labels []seaLabel, hoverPvp *domain.PveTarget, rs 
 
 // drawSeaOverlay : étiquettes et infobulle, par-dessus la mer, en taille réelle.
 func (g *Game) drawSeaOverlay(screen *ebiten.Image, ov seaOverlay) {
-	W, H := float64(g.screenWidth), float64(g.screenHeight)
-	for _, l := range ov.labels {
-		if l.y < -40 || l.y > H+60 || l.x < -150 || l.x > W+150 {
-			continue
-		}
+	for _, l := range g.seaDeclutter(ov.labels) {
 		g.seaPlaque(screen, l)
 	}
 	if ov.hoverPvp != nil {
