@@ -54,7 +54,10 @@ if [ ! -x "$EBITENMOBILE" ]; then
 	rm -rf "$TOOL_DIR"
 fi
 mkdir -p "$ANDROID_DIR/app/libs"
-(cd "$CLIENT_DIR" && GOWORK=off "$EBITENMOBILE" bind -target android -androidapi 24 \
+# Seulement les téléphones 64 bits (arm64, tous les modèles récents) : les
+# images et musiques sont collées dans le jeu, donc chaque type de processeur
+# en plus doublerait la taille de l'APK.
+(cd "$CLIENT_DIR" && GOWORK=off "$EBITENMOBILE" bind -target android/arm64 -androidapi 24 \
 	-javapkg com.seadogs \
 	-trimpath -ldflags "-s -w -X github.com/TheXmyst/Sea-Dogs/client/internal/game.ClientVersion=$CLIENT_VERSION" \
 	-o "$ANDROID_DIR/app/libs/seadogs.aar" ./mobile)

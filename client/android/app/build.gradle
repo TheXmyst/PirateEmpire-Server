@@ -20,6 +20,7 @@ android {
         targetSdk 34
         versionCode seadogsVersionCode
         versionName seadogsVersionName
+        ndk { abiFilters 'arm64-v8a' }
     }
 
     // Clé de signature : sur le VPS, dans /etc/seadogs (voir
@@ -50,8 +51,9 @@ android {
     }
 
     packaging {
-        // Le jeu est déjà compressé à l'intérieur : on évite de le refaire.
-        jniLibs { useLegacyPackaging = false }
+        // Le jeu (avec ses images et musiques) est compressé dans l'APK :
+        // téléchargement plus léger pour les joueurs et les mises à jour.
+        jniLibs { useLegacyPackaging = true }
     }
 }
 
