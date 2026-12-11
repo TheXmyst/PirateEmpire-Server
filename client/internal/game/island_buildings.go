@@ -261,7 +261,8 @@ func loadBuildingSprite(path string) *buildingSprite {
 }
 
 // loadBuildingSpriteHD charge un sprite de la nouvelle série (planches de
-// décembre 2026) : déjà bien éclairé, donc sans retouche couleur, et mis à
+// décembre 2026) : sans la retouche des anciens, mais harmonisé avec le
+// décor (island_buildings_hd.go), et mis à
 // l'échelle pour que sa largeur fasse worldW pixels sur l'île, quelle que
 // soit la résolution de l'image.
 func loadBuildingSpriteHD(path string, worldW float64) *buildingSprite {
@@ -309,8 +310,12 @@ func prepareBuildingSprite(src image.Image, grade bool) *buildingSprite {
 
 	if grade {
 		gradeBuilding(img)
+		softenBaseRim(img, opaque)
+	} else {
+		// Nouvelle série : harmonisée avec le décor (island_buildings_hd.go).
+		harmonizeHD(img)
+		featherBase(img, opaque)
 	}
-	softenBaseRim(img, opaque)
 
 	// Le pied : milieu en largeur, un peu au-dessus du bas du socle (le
 	// bas de l'image est le bord avant du socle, pas son centre).
