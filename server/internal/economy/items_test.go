@@ -141,3 +141,27 @@ func TestOpenChestBrackets(t *testing.T) {
 		t.Errorf("HdV 12 : %+v (2 tirages de 2 accélérateurs regroupés)", high)
 	}
 }
+
+// Les caisses du pass suivent la production de l'île au-delà de l'HdV 10.
+func TestScaleResourceGrants(t *testing.T) {
+	gs := []Grant{{Item: "crate_wood_5k", Qty: 1}, {Item: "speed_1h", Qty: 2}}
+	if got := ScaleResourceGrants(gs, 8); len(got) != 2 || got[0].Item != "crate_wood_5k" {
+		t.Fatalf("HdV 8 : rien ne doit changer, %+v", got)
+	}
+	total, speed := 0.0, 0.0
+	for _, g := range ScaleResourceGrants(gs, 20) {
+		if d, ok := GetItemDef(g.Item); ok && d.Resource != nil {
+			total += d.Resource.Amount * g.Qty
+		}
+		if g.Item == "speed_1h" {
+			speed += g.Qty
+		}
+	}
+	want := 5000 * TownHallRewardFactor(20) // ~20 228
+	if total < want || total > want+1000 {
+		t.Errorf("HdV 20 : %v bois en caisses, attendu ~%v", total, want)
+	}
+	if speed != 2 {
+		t.Errorf("les accélérateurs ne doivent pas bouger : %v", speed)
+	}
+}

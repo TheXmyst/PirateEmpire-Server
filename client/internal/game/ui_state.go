@@ -69,7 +69,7 @@ type UIState struct {
 	RepairQuoteFleet string
 	RepairQuote      string
 	RepairQuoteAt    time.Time
-	FleetBusy            bool // Une action du menu flotte est en cours
+	FleetBusy        bool // Une action du menu flotte est en cours
 
 	// Choix d'un navire du port pour une flotte (ajouter ou remplacer)
 	ShowShipPicker       bool

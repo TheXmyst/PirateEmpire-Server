@@ -68,6 +68,7 @@ type passState struct {
 	premium bool
 	until   *time.Time
 	claims  map[string]bool
+	th      int // niveau d'HdV : les caisses de ressources suivent la production (11/12/2026)
 }
 
 func passPremium(p *domain.Player, now time.Time) bool {
@@ -120,6 +121,7 @@ func loadPassState(db *gorm.DB, p *domain.Player, now time.Time) (*passState, er
 	}
 	today := economy.ParisDay(now)
 	st := &passState{season: economy.PassSeasonFor(today), premium: passPremium(p, now), claims: map[string]bool{}}
+	st.th = playerTownHall(db, p.ID)
 	if st.premium {
 		st.until = p.PassPremiumUntil
 	}
@@ -142,10 +144,10 @@ func (st *passState) pending() ([]string, []economy.Grant) {
 			break
 		}
 		if id := fmt.Sprintf("free:%d", t.Tier); !st.claims[id] && len(t.Free) > 0 {
-			ids, gs = append(ids, id), append(gs, t.Free...)
+			ids, gs = append(ids, id), append(gs, economy.ScaleResourceGrants(t.Free, st.th)...)
 		}
 		if id := fmt.Sprintf("premium:%d", t.Tier); st.premium && !st.claims[id] && len(t.Premium) > 0 {
-			ids, gs = append(ids, id), append(gs, t.Premium...)
+			ids, gs = append(ids, id), append(gs, economy.ScaleResourceGrants(t.Premium, st.th)...)
 		}
 	}
 	b := economy.PassBonusDef()
@@ -168,7 +170,7 @@ func (st *passState) response() BattlePassResponse {
 	}
 	for _, t := range economy.PassTiers() {
 		resp.Tiers = append(resp.Tiers, PassTierDTO{
-			Tier: t.Tier, Free: grantLines(t.Free), Premium: grantLines(t.Premium),
+			Tier: t.Tier, Free: grantLines(economy.ScaleResourceGrants(t.Free, st.th)), Premium: grantLines(economy.ScaleResourceGrants(t.Premium, st.th)),
 			Reached:     t.Tier <= resp.Tier,
 			FreeClaimed: st.claims[fmt.Sprintf("free:%d", t.Tier)], PremiumClaimed: st.claims[fmt.Sprintf("premium:%d", t.Tier)],
 		})

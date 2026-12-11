@@ -91,6 +91,26 @@ def hourly_total(buildings, level):
     return tot
 
 
+# Audit du 11/12 : l'or était le goulot du milieu de partie (demande 1,5 x le
+# bois pour une production 1,25 x). À partir du niveau 10, une part de l'or
+# passe sur le bois (total inchangé) : 2 % au niveau 10, puis +2 % par niveau
+# jusqu'à 10 % au niveau 14 et au-delà.
+def gold_shift(n):
+    if n < 10:
+        return 0.0
+    return min(0.10, 0.02 * (n - 9))
+
+
+def apply_gold_shift(cost, n):
+    k = gold_shift(n)
+    if k <= 0 or "gold" not in cost or "wood" not in cost:
+        return cost
+    moved = cost["gold"] * k
+    cost["gold"] = nice(cost["gold"] - moved)
+    cost["wood"] = nice(cost["wood"] + moved)
+    return cost
+
+
 def package_cost(buildings, n):
     """Coût total (bois + pierre + or) pour monter toute l'île au niveau n."""
     per_day = INCOME_HOURS_PER_DAY * hourly_total(buildings, n - 1)
@@ -124,6 +144,7 @@ def main():
                 cost[res] = nice(total * v / bt)
             if "rum" in cfg["base_cost"]:
                 cost["rum"] = nice(0.2 * cost.get("gold", total / 3))
+            apply_gold_shift(cost, n)
             t = th_time(n) * CATEGORY_TIME.get(cfg.get("category", "utility"), 0.6)
             levels.append({"level": n, "cost": cost, "time": nice_time(t)})
         cfg["levels"] = levels

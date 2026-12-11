@@ -41,10 +41,11 @@ type CombatResult struct {
 	EnemyHealthLeftA float64 `json:"enemy_health_left_a"`
 
 	// Rempli après le combat (engine.applyFleetLosses) pour le rapport.
-	MilitiaLostA         int        `json:"militia_lost_a,omitempty"`
-	CaptainInjuredUntilA *time.Time `json:"captain_injured_until_a,omitempty"`
-	CaptainInjuredNameA  string     `json:"captain_injured_name_a,omitempty"`
-	LootLeftA            float64    `json:"loot_left_a,omitempty"` // butin laissé faute de place dans la cale
+	MilitiaLostA         int            `json:"militia_lost_a,omitempty"`
+	CaptainInjuredUntilA *time.Time     `json:"captain_injured_until_a,omitempty"`
+	CaptainInjuredNameA  string         `json:"captain_injured_name_a,omitempty"`
+	LootLeftA            float64        `json:"loot_left_a,omitempty"`  // butin laissé faute de place dans la cale
+	LootItemsA           map[string]int `json:"loot_items_a,omitempty"` // caisses du palier PvE (dans le Sac)
 }
 
 // CombatRound represents a single round of combat

@@ -168,6 +168,17 @@ type dailyExtras struct {
 	claimed   map[string]bool
 }
 
+// playerTownHall : niveau d'HdV du joueur (1 par défaut).
+func playerTownHall(db *gorm.DB, playerID uuid.UUID) int {
+	var island domain.Island
+	if err := db.Preload("Buildings").First(&island, "player_id = ?", playerID).Error; err == nil {
+		if th := economy.TownHallLevel(&island); th > 0 {
+			return th
+		}
+	}
+	return 1
+}
+
 func loadDailyExtras(db *gorm.DB, playerID uuid.UUID, now time.Time) dailyExtras {
 	ex := dailyExtras{th: 1, claimed: map[string]bool{}}
 	var island domain.Island

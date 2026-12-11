@@ -31,6 +31,15 @@ Quand une table existe, elle remplace les formules ci-dessous pour le coût et
 le chrono ; la production et le stockage restent calculés par formule.
 Voir `docs/progression.md` pour la courbe visée et les réglages.
 
+Audit du 11/12/2026 : l'or était le goulot du milieu de partie (les
+bâtiments demandaient 1,5 x plus d'or que de bois alors que l'île n'en
+produit que 1,25 x). À partir du niveau 10, une part de l'or passe sur le
+bois, au même total : 2 % au niveau 10, +2 % par niveau, 10 % dès le
+niveau 14 (`gold_shift` du générateur). Les technologies T4 et T5 coûtent
+désormais 2 x plus d'or que de bois (T4 : 25 k bois, 25 k pierre, 50 k or,
+5 k rhum ; T5 : 120 k / 120 k / 240 k / 20 k rhum) ; `tech.json` du client
+reste identique à celui du serveur.
+
 ## Formulas
 Level `n` stats are calculated relative to Base (Level 1) values:
 

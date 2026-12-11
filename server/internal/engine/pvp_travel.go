@@ -422,6 +422,15 @@ func handleChasingPvE(db *gorm.DB, fleet *domain.Fleet) {
 		// Élite battue : Larmes, fragments du capitaine de la semaine, parfois
 		// un Cœur (dans le Sac, pas dans la cale).
 		var drop *economy.EliteDrop
+		// Caisses du palier (11/12/2026) : dans le Sac, hors cale.
+		if combatResult.Winner == "fleet_a" && len(combatResult.LootItemsA) > 0 {
+			d := economy.EliteDrop{Items: combatResult.LootItemsA}
+			if err := grantEliteDrop(db, playerID, &d); err != nil {
+				logger.Error("[PVE_TRACK] loot crates failed", "error", err)
+			} else {
+				drop = &d
+			}
+		}
 		if e, ok := economy.GetPveElite(target.Elite); ok && combatResult.Winner == "fleet_a" {
 			week, _ := economy.WeekCaptainFor(playerID, time.Now())
 			d := economy.RollEliteDrop(e, week, economy.PveRewardFactor(fleet, target.Tier), rand.New(rand.NewSource(time.Now().UnixNano())))
@@ -524,6 +533,7 @@ func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.
 			loot[domain.CaptainTicket] = 1
 		}
 		applyLootBonus(loot, attackerCaptain, attackerTech.LootBonus)
+		combatRes.LootItemsA = economy.PveLootItems(target.Tier, factor, rand.New(rand.NewSource(time.Now().UnixNano())))
 	}
 
 	// Navires coulés (règles du PvE : aucun en victoire), milice perdue,

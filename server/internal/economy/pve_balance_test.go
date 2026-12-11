@@ -152,13 +152,15 @@ func TestPveFixedCompositions(t *testing.T) {
 }
 
 func TestPveLootPerTier(t *testing.T) {
-	want := map[int]float64{1: 1500, 2: 4500, 3: 6750, 4: 20000, 5: 28000, 6: 36000, 7: 48000, 8: 60000, 9: 80000}
+	// Ressources (cale) + caisses du Sac dès le palier 4 (11/12/2026).
+	want := map[int]float64{1: 1500, 2: 4500, 3: 6750, 4: 20000, 5: 27200, 6: 35500, 7: 48200, 8: 58900, 9: 81600}
 	for tier, total := range want {
 		sum := 0.0
 		loot := PveLoot(tier)
 		for _, v := range loot {
 			sum += v
 		}
+		sum += PveLootItemsValue(PveLootItems(tier, 1, nil))
 		if sum != total {
 			t.Errorf("palier %d : butin %v, attendu %v", tier, sum, total)
 		}
@@ -198,5 +200,38 @@ func TestPveDefeatSinkRate(t *testing.T) {
 	}
 	if r := float64(sunk) / float64(total); r < 0.25 || r > 0.35 {
 		t.Errorf("taux de naufrage %.2f, attendu ~0.30", r)
+	}
+}
+
+// Dès le palier 4, le butin brut tient dans ~90 % de la cale de la flotte du
+// palier (même composition) : le reste passe en caisses dans le Sac.
+func TestPveLootFitsHold(t *testing.T) {
+	for tier := 4; tier <= PveTierCount(); tier++ {
+		tc := GetPveTier(tier)
+		hold := 0.0
+		for _, s := range tc.Ships {
+			hold += ShipCargoCapacity(s)
+		}
+		sum := 0.0
+		for _, v := range PveLoot(tier) {
+			sum += v
+		}
+		if sum > 0.9*hold+1 {
+			t.Errorf("palier %d : butin %v > 90 %% de la cale %v", tier, sum, hold)
+		}
+		if len(tc.LootItems) == 0 {
+			t.Errorf("palier %d : pas de caisses", tier)
+		}
+	}
+	// Flotte trop forte : chaque caisse gardée avec la probabilité du facteur.
+	rng := rand.New(rand.NewSource(1))
+	got := 0
+	for i := 0; i < 2000; i++ {
+		for _, n := range PveLootItems(4, 0.25, rng) {
+			got += n
+		}
+	}
+	if got < 1300 || got > 1700 { // 3 caisses x 2000 x 25 % = 1500
+		t.Errorf("caisses réduites : %d, attendu ~1500", got)
 	}
 }

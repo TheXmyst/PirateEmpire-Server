@@ -24,8 +24,8 @@ import (
 // =============================================================================
 
 const (
-	rumGateMinHours  = 2.0  // pas de fenêtre au-delà
-	rumReserveHours  = 4.0  // « Remplir » (= ce que le serveur garde au retour)
+	rumGateMinHours  = 2.0 // pas de fenêtre au-delà
+	rumReserveHours  = 4.0 // « Remplir » (= ce que le serveur garde au retour)
 	rumSeaPassLength = 10 * time.Minute
 )
 

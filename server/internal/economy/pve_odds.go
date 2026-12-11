@@ -7,6 +7,9 @@ package economy
 // ne clignote pas d'une demande à l'autre.
 
 import (
+	"fmt"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
@@ -34,6 +37,7 @@ type PveOdds struct {
 	MilitiaAtRisk int                             `json:"militia_at_risk"`      // matelots perdus en cas de défaite
 	RewardPct     int                             `json:"reward_pct"`           // part du butin touchée (25 si flotte trop forte)
 	EliteLoot     string                          `json:"elite_loot,omitempty"` // élite : son butin en une phrase
+	Crates        string                          `json:"crates,omitempty"`     // caisses du palier (Sac), en une phrase
 }
 
 // PveOddsRating : la pastille pour un pourcentage de victoires.
@@ -70,12 +74,14 @@ func EstimatePveOddsWithTech(fleet *domain.Fleet, captain *domain.Captain, targe
 		factor = PveRewardFactor(fleet, target.Tier)
 	}
 	ScaleLoot(out.Loot, factor)
+	out.Crates = PveCratesText(PveLootItems(target.Tier, 1, nil))
 	out.TicketPct = int(tc.TicketChance*factor*100 + 0.5)
 	if e, ok := GetPveElite(target.Elite); ok {
 		// Élite : ni ressources ni ticket, mais équipement, Larmes, fragments.
 		out.TierLabel = "Élite " + []string{"", "I", "II", "III"}[min(max(e.Level, 0), 3)]
 		out.Ships = append([]string(nil), e.Ships...)
 		out.Loot, out.TicketPct = map[domain.ResourceType]float64{}, 0
+		out.Crates = ""
 		week := globalWeekCaptain(time.Now())
 		if target.Captain.TemplateID != "" {
 			if t, ok := GetCaptainTemplateByID(target.Captain.TemplateID); ok {
@@ -108,4 +114,26 @@ func EstimatePveOddsWithTech(fleet *domain.Fleet, captain *domain.Captain, targe
 	out.WinPct = wins * 100 / PveOddsSims
 	out.Rating = PveOddsRating(out.WinPct)
 	return out
+}
+
+// PveCratesText : « 2 x Coffret d'or (5 k), Caisse de bois (5 k) », dans un
+// ordre stable.
+func PveCratesText(items map[string]int) string {
+	ids := make([]string, 0, len(items))
+	for id := range items {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	parts := make([]string, 0, len(ids))
+	for _, id := range ids {
+		name := id
+		if d, ok := GetItemDef(id); ok {
+			name = d.Name
+		}
+		if items[id] > 1 {
+			name = fmt.Sprintf("%d x %s", items[id], name)
+		}
+		parts = append(parts, name)
+	}
+	return strings.Join(parts, ", ")
 }

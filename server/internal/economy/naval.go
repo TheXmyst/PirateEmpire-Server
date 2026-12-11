@@ -1,9 +1,9 @@
 package economy
 
 import (
-	"math"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"

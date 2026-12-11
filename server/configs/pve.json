@@ -100,10 +100,15 @@
             "captain_level_max": 50,
             "captain_rarity": "rare",
             "loot": {
-                "gold": 6000,
-                "wood": 6000,
-                "stone": 4000,
-                "rum": 4000
+                "gold": 2700,
+                "wood": 2700,
+                "stone": 1800,
+                "rum": 1800
+            },
+            "loot_items": {
+                "crate_gold_5k": 1,
+                "crate_wood_5k": 1,
+                "crate_stone_1k": 1
             },
             "ticket_chance": 0.4,
             "share": 0.1,
@@ -132,10 +137,15 @@
                 "eq_common_weapon"
             ],
             "loot": {
-                "gold": 8400,
-                "wood": 8400,
-                "stone": 5600,
-                "rum": 5600
+                "gold": 3400,
+                "wood": 3400,
+                "stone": 2200,
+                "rum": 2200
+            },
+            "loot_items": {
+                "crate_gold_5k": 2,
+                "crate_wood_5k": 1,
+                "crate_stone_1k": 1
             },
             "ticket_chance": 0.45,
             "share": 0.08,
@@ -165,10 +175,15 @@
                 "eq_common_weapon"
             ],
             "loot": {
-                "gold": 10800,
-                "wood": 10800,
-                "stone": 7200,
-                "rum": 7200
+                "gold": 4000,
+                "wood": 4000,
+                "stone": 2750,
+                "rum": 2750
+            },
+            "loot_items": {
+                "crate_gold_5k": 2,
+                "crate_wood_5k": 2,
+                "crate_stone_1k": 2
             },
             "ticket_chance": 0.5,
             "share": 0.06,
@@ -198,10 +213,15 @@
                 "eq_common_weapon"
             ],
             "loot": {
-                "gold": 14400,
-                "wood": 14400,
-                "stone": 9600,
-                "rum": 9600
+                "gold": 4900,
+                "wood": 4900,
+                "stone": 3200,
+                "rum": 3200
+            },
+            "loot_items": {
+                "crate_gold_25k": 1,
+                "crate_wood_5k": 1,
+                "crate_stone_1k": 2
             },
             "ticket_chance": 0.6,
             "share": 0.04,
@@ -232,10 +252,15 @@
                 "eq_common_necklace"
             ],
             "loot": {
-                "gold": 18000,
-                "wood": 18000,
-                "stone": 12000,
-                "rum": 12000
+                "gold": 5700,
+                "wood": 5700,
+                "stone": 3750,
+                "rum": 3750
+            },
+            "loot_items": {
+                "crate_gold_25k": 1,
+                "crate_wood_5k": 2,
+                "crate_stone_5k": 1
             },
             "ticket_chance": 0.75,
             "share": 0.03,
@@ -266,10 +291,16 @@
                 "eq_common_necklace"
             ],
             "loot": {
-                "gold": 24000,
-                "wood": 24000,
-                "stone": 16000,
-                "rum": 16000
+                "gold": 6500,
+                "wood": 6500,
+                "stone": 4300,
+                "rum": 4300
+            },
+            "loot_items": {
+                "crate_gold_25k": 1,
+                "crate_gold_5k": 1,
+                "crate_wood_25k": 1,
+                "crate_stone_5k": 1
             },
             "ticket_chance": 1.0,
             "share": 0.02,
