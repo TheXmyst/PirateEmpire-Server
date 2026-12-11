@@ -21,8 +21,12 @@ type PveTargetDTO struct {
 	Captain      *CaptainDTO `json:"captain,omitempty"`
 
 	// Boss de l'événement quotidien (internal/events) : IsBoss + son état.
-	IsBoss bool         `json:"is_boss,omitempty"`
-	Boss   *BossInfoDTO `json:"boss,omitempty"`
+	IsBoss bool `json:"is_boss,omitempty"`
+	// Ennemi d'élite (11/12/2026) : id, niveau (1 à 3) et dessin (« kraken »).
+	Elite       string       `json:"elite,omitempty"`
+	EliteLevel  int          `json:"elite_level,omitempty"`
+	EliteSprite string       `json:"elite_sprite,omitempty"`
+	Boss        *BossInfoDTO `json:"boss,omitempty"`
 }
 
 // BossInfoDTO : l'état du boss vu par un joueur (barre de PV, essais).

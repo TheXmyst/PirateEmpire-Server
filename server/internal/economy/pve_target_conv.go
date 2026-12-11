@@ -27,6 +27,11 @@ func (pt *PveTarget) ToDTO() *dto.PveTargetDTO {
 		Wreck:        pt.Wreck,
 		Ships:        pt.Ships,
 		IsBoss:       pt.Boss,
+		Elite:        pt.Elite,
+	}
+	if e, ok := GetPveElite(pt.Elite); ok {
+		pveDTO.EliteLevel = e.Level
+		pveDTO.EliteSprite = e.Sprite
 	}
 
 	// Convert captain if present

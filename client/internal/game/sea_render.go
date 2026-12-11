@@ -56,6 +56,7 @@ type seaGfx struct {
 	swell, chop, depth, tileB *ebiten.Image
 	isl, ring                 [4]*ebiten.Image
 	ships                     map[string][16]*ebiten.Image
+	kraken                    []*ebiten.Image // 32 images du Kraken (élites)
 	bg, halo, cloud, blob     *ebiten.Image
 	ringOutline, px           *ebiten.Image
 	vignette                  *ebiten.Image
@@ -123,6 +124,8 @@ func (s *seaGfx) load() bool {
 		}
 		s.ships[typ] = cells
 	}
+
+	s.kraken = loadKrakenFrames(dir + "kraken.png")
 
 	s.bg = seaLinearBG()
 	s.halo = seaRadial(128, 255, 236, 190, 0.22)
@@ -637,6 +640,14 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 			moving = math.Hypot(dx, dy) > 2
 		}
 		head := g.seaHeading("pve:"+target.ID, dx, dy, moving)
+		hover := !isModalOpen && g.ui.HoverPveTarget == target.ID
+		if target.Elite != "" && len(g.sea.kraken) > 0 {
+			// Élite : le Kraken animé, plus gros à chaque niveau.
+			g.seaKraken(screen, &items, target.RealX, target.RealY, target.EliteLevel, hover, t)
+			lx, ly := g.seaToScreen(target.RealX, target.RealY-krakenLabelUp(target.EliteLevel))
+			labels = append(labels, g.eliteLabel(target, lx, ly-8, hover))
+			continue
+		}
 		types := target.Ships
 		if len(types) == 0 {
 			types = seaPveFleets[target.Tier]
@@ -644,7 +655,6 @@ func (g *Game) drawSeaScene(screen *ebiten.Image, isModalOpen bool) seaOverlay {
 		if types == nil {
 			types = seaPveFleets[1]
 		}
-		hover := !isModalOpen && g.ui.HoverPveTarget == target.ID
 		g.seaFleet(screen, &items, "pve:"+target.ID, types, target.RealX, target.RealY, head, moving, hover, t)
 
 		lx, ly := g.seaToScreen(target.RealX, target.RealY-labelUp)

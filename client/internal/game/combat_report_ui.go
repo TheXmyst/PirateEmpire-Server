@@ -68,6 +68,9 @@ func combatReportText(rep *domain.FleetCombatReport) string {
 		if loot := lootText(rep.Loot); loot != "" {
 			msg += " Butin dans la cale : " + loot + "."
 		}
+		if extra := eliteDropText(rep); extra != "" {
+			msg += " Dans ton Sac : " + extra + "."
+		}
 		if rep.Overload != "" {
 			msg += " " + rep.Overload + " au retour."
 		}

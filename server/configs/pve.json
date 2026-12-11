@@ -291,5 +291,106 @@
     "strong_fleet": {
         "tier_gap": 2,
         "reward_factor": 0.25
-    }
+    },
+    "elites": [
+        {
+            "id": "elite_1",
+            "level": 1,
+            "name": "Kraken des récifs",
+            "sprite": "kraken",
+            "tier": 4,
+            "ships": [
+                "galleon",
+                "frigate",
+                "frigate"
+            ],
+            "hull_mult": 1.8,
+            "morale": 55,
+            "captain_rarity": "epic",
+            "captain_level": 50,
+            "captain_gear": [
+                "eq_common_weapon"
+            ],
+            "per_sea": 4,
+            "respawn_minutes": 30,
+            "speed_factor": 0.6,
+            "loot_factor": 1.5,
+            "items": {
+                "mat_kraken_tear": {
+                    "min": 3,
+                    "max": 3
+                }
+            },
+            "week_shards": 3,
+            "heart_chance": 0
+        },
+        {
+            "id": "elite_2",
+            "level": 2,
+            "name": "Kraken des abysses",
+            "sprite": "kraken",
+            "tier": 7,
+            "ships": [
+                "manowar",
+                "galleon",
+                "galleon"
+            ],
+            "hull_mult": 1.2,
+            "morale": 70,
+            "captain_rarity": "legendary",
+            "captain_level": 70,
+            "captain_gear": [
+                "eq_common_weapon",
+                "eq_common_necklace"
+            ],
+            "per_sea": 2,
+            "respawn_minutes": 60,
+            "speed_factor": 0.6,
+            "loot_factor": 1.5,
+            "items": {
+                "mat_kraken_tear": {
+                    "min": 6,
+                    "max": 6
+                }
+            },
+            "week_shards": 6,
+            "heart_chance": 0
+        },
+        {
+            "id": "elite_3",
+            "level": 3,
+            "name": "Kraken du Léviathan",
+            "sprite": "kraken",
+            "tier": 9,
+            "ships": [
+                "manowar",
+                "manowar",
+                "manowar",
+                "galleon",
+                "galleon"
+            ],
+            "hull_mult": 1.0,
+            "morale": 50,
+            "captain_rarity": "ultra",
+            "captain_level": 80,
+            "captain_gear": [
+                "eq_common_weapon",
+                "eq_common_necklace",
+                "eq_common_arms"
+            ],
+            "per_sea": 1,
+            "respawn_minutes": 180,
+            "speed_factor": 0.6,
+            "loot_factor": 2,
+            "items": {
+                "mat_kraken_tear": {
+                    "min": 12,
+                    "max": 12
+                }
+            },
+            "week_shards": 10,
+            "heart_chance": 0.05
+        }
+    ],
+    "_doc_elites": "Ennemis d'élite (11/12/2026, plan validé le 10/12) : Élite I/II/III basées sur les paliers 4/7/9 (tier = butin, XP et règle « flotte trop forte »), flotte ships avec PV x hull_mult et moral morale, commandées par le capitaine de la semaine en PNJ (captain_rarity, captain_level, captain_gear). per_sea par mer, respawn_minutes, speed_factor (lent). Battues : items (Larmes de Kraken), week_shards fragments du capitaine de la semaine, heart_chance de Cœur de Léviathan, butin du palier x loot_factor. sprite = dessin en mer (kraken animé). Morale et coque réglées par simulation (11/12, test TestEliteWinRates) : Élite I bat 2 galions + frégate 2 fois sur 3 et 3 galions toujours ; Élite II bat 2 VdG + galion ~60 % et 3 VdG toujours ; Élite III demande la Grande Armada (5 VdG)."
 }

@@ -408,7 +408,19 @@ func handleChasingPvE(db *gorm.DB, fleet *domain.Fleet) {
 			}
 		}
 
-		setCombatReport(db, fleet, "pve", target.Name, combatResult, loot)
+		// Élite battue : Larmes, fragments du capitaine de la semaine, parfois
+		// un Cœur (dans le Sac, pas dans la cale).
+		var drop *economy.EliteDrop
+		if e, ok := economy.GetPveElite(target.Elite); ok && combatResult.Winner == "fleet_a" {
+			week, _ := economy.WeekCaptainFor(playerID, time.Now())
+			d := economy.RollEliteDrop(e, week, economy.PveRewardFactor(fleet, target.Tier), rand.New(rand.NewSource(time.Now().UnixNano())))
+			if err := grantEliteDrop(db, playerID, &d); err != nil {
+				logger.Error("[PVE_TRACK] elite drop failed", "error", err)
+			} else {
+				drop = &d
+			}
+		}
+		setCombatReport(db, fleet, "pve", target.Name, combatResult, loot, drop)
 
 		// La cible ne disparaît que si elle a été vaincue.
 		if combatResult.Winner == "fleet_a" {
@@ -494,6 +506,9 @@ func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.
 			factor = economy.PveRewardFactor(attackerFleet, target.Tier)
 		}
 		loot = economy.PveLoot(target.Tier)
+		if e, ok := economy.GetPveElite(target.Elite); ok {
+			economy.ScaleLoot(loot, e.LootFactor) // élite : butin du palier x loot_factor
+		}
 		economy.ScaleLoot(loot, factor)
 		if rand.Float64() < economy.GetPveTier(target.Tier).TicketChance*factor {
 			loot[domain.CaptainTicket] = 1

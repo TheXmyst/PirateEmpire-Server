@@ -276,7 +276,8 @@ func upgradeHalfStar(tx *gorm.DB, playerID uuid.UUID, captain *domain.Captain) (
 // Triches (menu dev F1), sur son propre compte seulement.
 // ---------------------------------------------------------------------
 
-// DevAscensionRequest : action = "next_captain" (capitaine de la semaine
+// DevAscensionRequest : action = "spawn_elites" (élites de ta mer tout de
+// suite), "next_captain" (capitaine de la semaine
 // suivant), "reset_captain" (revenir au tirage), "materials" (+100 Larmes,
 // +5 Cœurs, +1 M d'or), "shards" (+500 fragments du capitaine de la
 // semaine), "max_stars" (étoiles au maximum pour le capitaine de la semaine).
@@ -300,6 +301,13 @@ func DevAscension(c echo.Context) error {
 	var msg string
 	err := db.Transaction(func(tx *gorm.DB) error {
 		switch req.Action {
+		case "spawn_elites":
+			// Élites de ta mer (Krakens I, II, III) tout de suite.
+			n, err := economy.DevSpawnElites(player.ID)
+			if err != nil {
+				return userErr("%s", err.Error())
+			}
+			msg = fmt.Sprintf("%d Krakens d'élite dans ta mer", n)
 		case "next_captain":
 			pool := economy.AllCaptainTemplatesSorted()
 			next := pool[0]
