@@ -49,6 +49,7 @@ type ChatMessage struct {
 	Text      string    `json:"text"`
 	Timestamp time.Time `json:"created_at"`
 	Vip       bool      `json:"vip,omitempty"` // l'auteur est VIP (couronne)
+	Avatar    string    `json:"avatar,omitempty"` // template_id du capitaine choisi par l'auteur
 }
 
 // ResourceNode represents a resource gathering point
@@ -94,6 +95,11 @@ type Player struct {
 	// Boutique : abonnement VIP (couronne) et passe de combat premium.
 	VipUntil         *time.Time `json:"vip_until,omitempty"`
 	PassPremiumUntil *time.Time `json:"pass_premium_until,omitempty"`
+	// Profil : pseudo déjà changé (définitif), avatar (template_id d'un
+	// capitaine, vide = initiale), dernier renommage de l'île (1 par 30 j).
+	UsernameChanged bool       `json:"username_changed"`
+	Avatar          string     `json:"avatar"`
+	IslandRenamedAt *time.Time `json:"island_renamed_at,omitempty"`
 
 	UnlockedTechs []string `json:"unlocked_techs"`
 

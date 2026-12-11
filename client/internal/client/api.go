@@ -1701,6 +1701,7 @@ type LeaderboardEntry struct {
 	Reputation int       `json:"reputation"`
 	Members    int       `json:"members,omitempty"`
 	Username   string    `json:"username,omitempty"`
+	Avatar     string    `json:"avatar,omitempty"` // joueurs : template_id du capitaine choisi
 }
 
 // GetLeaderboardPlayers returns the top players

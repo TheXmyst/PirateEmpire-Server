@@ -22,6 +22,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/mail"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/ocean"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/profile"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -436,6 +437,7 @@ func SendChat(c echo.Context) error {
 	var vip int64
 	db.Model(&domain.Player{}).Where("id = ? AND vip_until > ?", player.ID, time.Now()).Count(&vip)
 	msg.Vip = vip > 0
+	msg.Avatar = profile.AvatarsFor(db, []uuid.UUID{player.ID})[player.ID]
 	return c.JSON(http.StatusOK, map[string]interface{}{"status": "ok", "message": msg})
 }
 
@@ -513,8 +515,10 @@ func GetChat(c echo.Context) error {
 		for _, id := range vips {
 			isVip[id] = true
 		}
+		avatars := profile.AvatarsFor(db, ids)
 		for i := range msgs {
 			msgs[i].Vip = isVip[msgs[i].PlayerID]
+			msgs[i].Avatar = avatars[msgs[i].PlayerID]
 		}
 	}
 
@@ -3433,6 +3437,7 @@ type LeaderboardEntry struct {
 	Reputation int       `json:"reputation"`
 	Members    int       `json:"members,omitempty"`  // For guilds
 	Username   string    `json:"username,omitempty"` // For players
+	Avatar     string    `json:"avatar,omitempty"`   // For players : template_id du capitaine choisi
 }
 
 // GetLeaderboardPlayers endpoint for player rankings
@@ -3478,6 +3483,14 @@ func GetLeaderboardPlayers(c echo.Context) error {
 			Username:   pr.Username,
 			Reputation: pr.Reputation,
 		})
+	}
+	ids := make([]uuid.UUID, len(result))
+	for i := range result {
+		ids[i] = result[i].ID
+	}
+	avatars := profile.AvatarsFor(db, ids)
+	for i := range result {
+		result[i].Avatar = avatars[result[i].ID]
 	}
 
 	return c.JSON(http.StatusOK, result)

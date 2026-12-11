@@ -286,6 +286,10 @@ type socRow struct {
 	sub       string
 	highlight bool
 	btns      []socBtn
+	// Joueur : avatar (template_id, vide = initiale) et nom pour l'initiale.
+	player   bool
+	avatarID string
+	initial  string
 }
 
 type socLayout struct {
@@ -324,6 +328,9 @@ func roleLabel(r string) string {
 type socRowsBuilder struct {
 	x, w, y0, y float64
 	rows        []socRow
+	// Avatar de la prochaine carte (voir avatar()).
+	nextPlayer           bool
+	nextAvatar, nextName string
 }
 
 func (b *socRowsBuilder) header(s string) {
@@ -368,8 +375,18 @@ func (b *socRowsBuilder) card(title, tag, sub string, highlight, below bool, btn
 			bx -= 8
 		}
 	}
-	b.rows = append(b.rows, socRow{kind: socRowCard, r: r, title: title, tag: tag, sub: sub, highlight: highlight, btns: btns})
+	row := socRow{kind: socRowCard, r: r, title: title, tag: tag, sub: sub, highlight: highlight, btns: btns}
+	if b.nextPlayer {
+		row.player, row.avatarID, row.initial = true, b.nextAvatar, b.nextName
+		b.nextPlayer = false
+	}
+	b.rows = append(b.rows, row)
 	b.y += h + socGap
+}
+
+// avatar : la prochaine carte est celle d'un joueur, avec son avatar à gauche.
+func (b *socRowsBuilder) avatar(templateID, name string) {
+	b.nextPlayer, b.nextAvatar, b.nextName = true, templateID, name
 }
 
 func maxF(a, b float64) float64 {
@@ -520,6 +537,7 @@ func (g *Game) socialResultsRows(b *socRowsBuilder, guildInvite bool) {
 				btn = socBtn{label: "Inviter en ami", kind: btnPrimary, act: func() { g.socialDo("/social/friends/add", map[string]interface{}{"player_id": id}) }}
 			}
 		}
+		b.avatar(p.Avatar, p.Username)
 		b.card(p.Username, "", playerSub(p), false, false, btn)
 	}
 }
@@ -533,6 +551,7 @@ func (g *Game) socialFriendRows(b *socRowsBuilder) {
 		b.header(fmt.Sprintf("Invitations reçues (%d)", len(ov.Incoming)))
 		for _, p := range ov.Incoming {
 			id := p.ID
+			b.avatar(p.Avatar, p.Username)
 			b.card(p.Username, "veut devenir ton ami", playerSub(p), true, false,
 				socBtn{label: "Refuser", kind: btnSecondary, act: func() { g.socialDo("/social/friends/decline", map[string]interface{}{"player_id": id}) }},
 				socBtn{label: "Accepter", kind: btnSuccess, act: func() { g.socialDo("/social/friends/accept", map[string]interface{}{"player_id": id}) }})
@@ -545,6 +564,7 @@ func (g *Game) socialFriendRows(b *socRowsBuilder) {
 	}
 	for _, p := range ov.Friends {
 		id, name := p.ID, p.Username
+		b.avatar(p.Avatar, p.Username)
 		b.card(p.Username, "", playerSub(p), false, false,
 			socBtn{label: "Écrire", kind: btnSecondary, act: func() { g.openMailUI("prive"); g.mailCompose(name, "") }},
 			socBtn{label: "Retirer", kind: btnDanger, key: "rm-" + id.String(), act: func() { g.socialDo("/social/friends/remove", map[string]interface{}{"player_id": id}) }})
@@ -554,6 +574,7 @@ func (g *Game) socialFriendRows(b *socRowsBuilder) {
 		b.header(fmt.Sprintf("Invitations envoyées (%d)", len(ov.Outgoing)))
 		for _, p := range ov.Outgoing {
 			id := p.ID
+			b.avatar(p.Avatar, p.Username)
 			b.card(p.Username, "en attente", playerSub(p), false, false,
 				socBtn{label: "Annuler", kind: btnSecondary, act: func() { g.socialDo("/social/friends/cancel", map[string]interface{}{"player_id": id}) }})
 		}
@@ -632,6 +653,7 @@ func (g *Game) socialGuildRows(b *socRowsBuilder) {
 			b.header(fmt.Sprintf("Demandes à traiter (%d)", len(gd.Requests)))
 			for _, p := range gd.Requests {
 				id := p.ID
+				b.avatar(p.Avatar, p.Username)
 				b.card(p.Username, "veut rejoindre la guilde", playerSub(p), true, false,
 					socBtn{label: "Refuser", kind: btnSecondary, act: func() { g.socialDo("/guild/requests/decline", map[string]interface{}{"player_id": id}) }},
 					socBtn{label: "Accepter", kind: btnSuccess, act: func() { g.socialDo("/guild/requests/accept", map[string]interface{}{"player_id": id}) }})
@@ -648,6 +670,7 @@ func (g *Game) socialGuildRows(b *socRowsBuilder) {
 			sub += " · à bord depuis le " + p.Since.Local().Format("02/01")
 		}
 		if id == me {
+			b.avatar(p.Avatar, p.Username)
 			b.card(name+" (toi)", roleLabel(role), sub, false, false)
 			continue
 		}
@@ -670,13 +693,16 @@ func (g *Game) socialGuildRows(b *socRowsBuilder) {
 			actions = []socBtn{write}
 		}
 		if len(actions) == 1 {
+			b.avatar(p.Avatar, p.Username)
 			b.card(name, roleLabel(role), sub, false, false, actions...)
 			continue
 		}
 		if s.expanded == id {
 			fold := socBtn{label: "Fermer", kind: btnSecondary, act: func() { s.expanded = uuid.Nil }}
+			b.avatar(p.Avatar, p.Username)
 			b.card(name, roleLabel(role), sub, true, true, append(actions, fold)...)
 		} else {
+			b.avatar(p.Avatar, p.Username)
 			b.card(name, roleLabel(role), sub, false, false,
 				socBtn{label: "Gérer", kind: btnSecondary, act: func() { s.expanded = id; s.confirm = "" }})
 		}
@@ -686,6 +712,7 @@ func (g *Game) socialGuildRows(b *socRowsBuilder) {
 		b.header(fmt.Sprintf("Invitations envoyées (%d)", len(gd.Invited)))
 		for _, p := range gd.Invited {
 			id := p.ID
+			b.avatar(p.Avatar, p.Username)
 			b.card(p.Username, "en attente", playerSub(p), false, false,
 				socBtn{label: "Annuler", kind: btnSecondary, act: func() { g.socialDo("/guild/requests/decline", map[string]interface{}{"player_id": id}) }})
 		}
@@ -714,6 +741,7 @@ func (g *Game) socialBoardRows(b *socRowsBuilder) {
 		b.text("Chargement du classement…")
 	}
 	for _, e := range s.players {
+		b.avatar(e.Avatar, e.Name)
 		b.card(fmt.Sprintf("#%d  %s", e.Rank, e.Name), "", fmt.Sprintf("Réputation %d", e.Reputation), g.player != nil && e.ID == g.player.ID, false)
 	}
 }
@@ -969,22 +997,27 @@ func (g *Game) drawSocialRow(screen *ebiten.Image, row socRow) {
 		return
 	}
 	drawCard(screen, r.x, r.y, r.w, r.h, row.highlight)
-	textW := r.w - 24
+	tx := r.x + 12
+	if row.player {
+		drawAvatar(screen, row.avatarID, row.initial, r.x+12+21, r.y+socCardH/2, 21, themeGold)
+		tx += 50
+	}
+	textW := r.x + r.w - 12 - tx
 	if len(row.btns) > 0 && row.btns[0].r.y < r.y+socCardH-6 {
-		textW = row.btns[0].r.x - r.x - 20
+		textW = row.btns[0].r.x - tx - 8
 	}
 	fT := bodyFace(15, true)
 	title := ellipsize(row.title, fT, textW)
-	drawText(screen, title, fT, r.x+12, r.y+8, themeText, alignLeft)
+	drawText(screen, title, fT, tx, r.y+8, themeText, alignLeft)
 	if row.tag != "" {
 		tw := textWidth(title, fT)
 		fTag := bodyFace(12, true)
 		if rest := textW - tw - 14; rest > 40 {
-			drawText(screen, ellipsize(row.tag, fTag, rest), fTag, r.x+12+tw+10, r.y+11, themeGold, alignLeft)
+			drawText(screen, ellipsize(row.tag, fTag, rest), fTag, tx+tw+10, r.y+11, themeGold, alignLeft)
 		}
 	}
 	fS := bodyFace(13, false)
-	drawText(screen, ellipsize(row.sub, fS, textW), fS, r.x+12, r.y+32, themeMuted, alignLeft)
+	drawText(screen, ellipsize(row.sub, fS, textW), fS, tx, r.y+32, themeMuted, alignLeft)
 	for _, b := range row.btns {
 		g.drawSocialBtn(screen, b)
 	}
