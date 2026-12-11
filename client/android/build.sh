@@ -33,13 +33,28 @@ VERSION_CODE="$(git -C "$CLIENT_DIR" rev-list --count HEAD -- . 2>/dev/null || e
 
 echo "Compilation du jeu pour Android (version $CLIENT_VERSION, n° $VERSION_CODE)..."
 # ebitenmobile : l'outil d'Ebiten qui transforme le jeu en bibliothèque
-# Android (.aar). Même version qu'Ebiten dans go.mod.
-EBITEN_VERSION="$(cd "$CLIENT_DIR" && go list -m -f '{{.Version}}' github.com/hajimehoshi/ebiten/v2)"
+# Android (.aar). On le compile avec la même version d'Ebiten que le jeu, et
+# avec la version de gomobile notée dans client/go.mod (celle qu'Ebiten
+# choisit par défaut est trop vieille pour Go 1.25).
+EBITEN_VERSION="$(cd "$CLIENT_DIR" && GOWORK=off go list -m -f '{{.Version}}' github.com/hajimehoshi/ebiten/v2)"
+GOMOBILE_VERSION="$(cd "$CLIENT_DIR" && GOWORK=off go list -m -f '{{.Version}}' github.com/ebitengine/gomobile)"
 GOBIN_DIR="$ANDROID_DIR/.gobin"
-mkdir -p "$GOBIN_DIR"
-(cd "$CLIENT_DIR" && GOBIN="$GOBIN_DIR" go install "github.com/hajimehoshi/ebiten/v2/cmd/ebitenmobile@$EBITEN_VERSION")
+EBITENMOBILE="$GOBIN_DIR/ebitenmobile-$EBITEN_VERSION-$GOMOBILE_VERSION"
+if [ ! -x "$EBITENMOBILE" ]; then
+	TOOL_DIR="$(mktemp -d)"
+	(
+		cd "$TOOL_DIR"
+		export GOWORK=off GOFLAGS=-mod=mod
+		printf 'module ebitenmobiletool\n\ngo 1.25\n' > go.mod
+		printf '//go:build tools\n\npackage tools\n\nimport _ "github.com/hajimehoshi/ebiten/v2/cmd/ebitenmobile"\n' > tools.go
+		go get "github.com/hajimehoshi/ebiten/v2@$EBITEN_VERSION" "github.com/ebitengine/gomobile@$GOMOBILE_VERSION"
+		mkdir -p "$GOBIN_DIR"
+		go build -o "$EBITENMOBILE" github.com/hajimehoshi/ebiten/v2/cmd/ebitenmobile
+	)
+	rm -rf "$TOOL_DIR"
+fi
 mkdir -p "$ANDROID_DIR/app/libs"
-(cd "$CLIENT_DIR" && GOWORK=off "$GOBIN_DIR/ebitenmobile" bind -target android -androidapi 24 \
+(cd "$CLIENT_DIR" && GOWORK=off "$EBITENMOBILE" bind -target android -androidapi 24 \
 	-javapkg com.seadogs \
 	-trimpath -ldflags "-s -w -X github.com/TheXmyst/Sea-Dogs/client/internal/game.ClientVersion=$CLIENT_VERSION" \
 	-o "$ANDROID_DIR/app/libs/seadogs.aar" ./mobile)
