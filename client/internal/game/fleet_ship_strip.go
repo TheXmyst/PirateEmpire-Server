@@ -44,7 +44,7 @@ func (g *Game) freeShips(f *domain.Fleet) []domain.Ship {
 			continue
 		}
 		for _, s := range isl.Ships {
-			if s.FleetID == nil && s.State != "UnderConstruction" && s.State != "Destroyed" {
+			if s.FleetID == nil && s.State != "UnderConstruction" && s.State != "Destroyed" && s.State != domain.ShipStateGuildHangar {
 				out = append(out, s)
 			}
 		}

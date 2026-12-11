@@ -713,6 +713,9 @@ func removeMember(tx *gorm.DB, guildID, playerID uuid.UUID) error {
 	if err := tx.Where("guild_id = ? AND player_id = ?", guildID, playerID).Delete(&domain.GuildMember{}).Error; err != nil {
 		return err
 	}
+	if err := returnMemberShips(tx, guildID, playerID); err != nil {
+		return err
+	}
 	return tx.Model(&domain.Player{}).Where("id = ?", playerID).Update("guild_id", nil).Error
 }
 
@@ -836,6 +839,9 @@ func Leave(db *gorm.DB, meID uuid.UUID) (dissolved bool, err error) {
 
 // dissolve supprime une guilde vide et rend son ticket au fondateur.
 func dissolve(tx *gorm.DB, g *domain.Guild) error {
+	if err := returnGuildShips(tx, g.ID); err != nil {
+		return err
+	}
 	if err := tx.Where("guild_id = ?", g.ID).Delete(&domain.GuildInvite{}).Error; err != nil {
 		return err
 	}

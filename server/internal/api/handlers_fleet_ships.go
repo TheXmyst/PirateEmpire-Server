@@ -192,6 +192,9 @@ func ReplaceShipInFleet(c echo.Context) error {
 		if newShip.State == "UnderConstruction" {
 			return refuse(http.StatusBadRequest, "Le navire est en cours de construction")
 		}
+		if newShip.State == domain.ShipStateGuildHangar {
+			return refuse(http.StatusConflict, "Ce navire est au hangar de guilde : reprends-le d'abord (menu Guilde)")
+		}
 		if newShip.FleetID != nil {
 			return refuse(http.StatusConflict, "Ce navire est déjà dans une flotte : retire-le d'abord")
 		}

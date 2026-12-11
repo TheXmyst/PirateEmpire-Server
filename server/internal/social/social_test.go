@@ -17,7 +17,7 @@ func setup(t *testing.T, names ...string) (*gorm.DB, []uuid.UUID) {
 		t.Fatal(err)
 	}
 	if err := db.AutoMigrate(&domain.Player{}, &domain.Friend{}, &domain.FriendRequest{}, &domain.Guild{},
-		&domain.GuildMember{}, &domain.GuildInvite{}, &domain.Mail{}); err != nil {
+		&domain.GuildMember{}, &domain.GuildInvite{}, &domain.Mail{}, &domain.Ship{}); err != nil {
 		t.Fatal(err)
 	}
 	ids := make([]uuid.UUID, len(names))

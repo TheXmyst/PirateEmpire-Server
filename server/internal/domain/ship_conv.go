@@ -35,6 +35,11 @@ func (s *Ship) ToDTO() *dto.ShipDTO {
 		shipDTO.FleetID = &fleetIDStr
 	}
 
+	if s.HangarGuildID != nil {
+		g := s.HangarGuildID.String()
+		shipDTO.HangarGuildID = &g
+	}
+
 	if s.CaptainID != nil {
 		captainIDStr := s.CaptainID.String()
 		shipDTO.CaptainID = &captainIDStr
@@ -86,6 +91,14 @@ func (s *Ship) FromDTO(shipDTO *dto.ShipDTO) error {
 			return err
 		}
 		s.FleetID = &fleetID
+	}
+
+	if shipDTO.HangarGuildID != nil {
+		g, err := uuid.Parse(*shipDTO.HangarGuildID)
+		if err != nil {
+			return err
+		}
+		s.HangarGuildID = &g
 	}
 
 	if shipDTO.CaptainID != nil {

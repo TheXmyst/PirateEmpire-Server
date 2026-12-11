@@ -287,7 +287,7 @@ func (g *Game) DrawAvailableShips(screen *ebiten.Image, x, y, w, h float64) {
 
 	count := 0
 	for _, ship := range island.Ships {
-		if ship.State != "Destroyed" && ship.FleetID == nil {
+		if ship.State != "Destroyed" && ship.State != domain.ShipStateGuildHangar && ship.FleetID == nil {
 			count++
 		}
 	}
@@ -297,7 +297,8 @@ func (g *Game) DrawAvailableShips(screen *ebiten.Image, x, y, w, h float64) {
 	idx := 0
 	for _, ship := range island.Ships {
 		// Ni les navires détruits, ni ceux déjà dans une flotte
-		if ship.State == "Destroyed" || ship.FleetID != nil {
+		// Ni les navires du hangar de guilde (menu Guilde)
+		if ship.State == "Destroyed" || ship.State == domain.ShipStateGuildHangar || ship.FleetID != nil {
 			continue
 		}
 		itemY := listY + float64(idx)*72 - shipyardUI.PortScroll

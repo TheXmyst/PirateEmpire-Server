@@ -335,7 +335,7 @@ func (g *Game) UpdateAddShipModalShipyard() bool {
 	if g.player != nil && len(g.player.Islands) > 0 {
 		for i := range g.player.Islands[0].Ships {
 			s := &g.player.Islands[0].Ships[i]
-			if s.FleetID == nil && s.State != "UnderConstruction" {
+			if s.FleetID == nil && s.State != "UnderConstruction" && s.State != domain.ShipStateGuildHangar {
 				availableShips = append(availableShips, s)
 			}
 		}
@@ -453,7 +453,7 @@ func (g *Game) DrawAddShipModalShipyard(screen *ebiten.Image) {
 		for i := range g.player.Islands[0].Ships {
 			s := &g.player.Islands[0].Ships[i]
 			// Only show ships that are available (not in a fleet, not under construction)
-			if s.FleetID == nil && s.State != "UnderConstruction" {
+			if s.FleetID == nil && s.State != "UnderConstruction" && s.State != domain.ShipStateGuildHangar {
 				availableShips = append(availableShips, s)
 			}
 		}
