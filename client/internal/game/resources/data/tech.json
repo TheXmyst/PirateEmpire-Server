@@ -376,6 +376,87 @@
       "effects": {
         "production_gold": 0.08
       }
+    },
+    {
+      "id": "eco_prod_6",
+      "name": "Manufactures royales",
+      "description": "",
+      "tree": "economy",
+      "tier": 6,
+      "required_townhall": 25,
+      "required_academy": 25,
+      "cost": {
+        "wood": 290000,
+        "stone": 390000,
+        "gold": 980000,
+        "rum": 60000
+      },
+      "research_time_sec": 518400,
+      "effects": {
+        "production_wood": 0.08,
+        "production_stone": 0.08
+      }
+    },
+    {
+      "id": "eco_storage_6",
+      "name": "Docks fortifiés",
+      "description": "",
+      "tree": "economy",
+      "tier": 6,
+      "required_townhall": 25,
+      "required_academy": 25,
+      "cost": {
+        "wood": 290000,
+        "stone": 390000,
+        "gold": 980000,
+        "rum": 60000
+      },
+      "research_time_sec": 518400,
+      "effects": {
+        "storage_wood": 0.15,
+        "storage_stone": 0.15,
+        "storage_rum": 0.15,
+        "storage_gold": 0.15
+      }
+    },
+    {
+      "id": "eco_goldprod_3",
+      "name": "Comptoirs des Indes",
+      "description": "",
+      "tree": "economy",
+      "tier": 7,
+      "required_townhall": 30,
+      "required_academy": 30,
+      "cost": {
+        "wood": 820000,
+        "stone": 1100000,
+        "gold": 2700000,
+        "rum": 150000
+      },
+      "research_time_sec": 691200,
+      "effects": {
+        "production_gold": 0.1,
+        "production_rum": 0.1
+      }
+    },
+    {
+      "id": "eco_loot_2",
+      "name": "Pavillon noir",
+      "description": "",
+      "tree": "economy",
+      "tier": 7,
+      "required_townhall": 30,
+      "required_academy": 30,
+      "cost": {
+        "wood": 820000,
+        "stone": 1100000,
+        "gold": 2700000,
+        "rum": 150000
+      },
+      "research_time_sec": 691200,
+      "effects": {
+        "loot_bonus": 0.1
+      }
     }
   ],
   "naval": [
@@ -650,6 +731,84 @@
       "research_time_sec": 345600,
       "effects": {
         "speed_bonus": 0.08
+      }
+    },
+    {
+      "id": "nav_speed_6",
+      "name": "Voilure de course",
+      "description": "",
+      "tree": "naval",
+      "tier": 6,
+      "required_townhall": 25,
+      "required_academy": 25,
+      "cost": {
+        "wood": 290000,
+        "stone": 390000,
+        "gold": 980000,
+        "rum": 60000
+      },
+      "research_time_sec": 518400,
+      "effects": {
+        "speed_bonus": 0.08,
+        "wind_bonus": 0.05
+      }
+    },
+    {
+      "id": "nav_repairglobal_2",
+      "name": "Arsenal flottant",
+      "description": "",
+      "tree": "naval",
+      "tier": 6,
+      "required_townhall": 25,
+      "required_academy": 25,
+      "cost": {
+        "wood": 290000,
+        "stone": 390000,
+        "gold": 980000,
+        "rum": 60000
+      },
+      "research_time_sec": 518400,
+      "effects": {
+        "repair_global": 0.15
+      }
+    },
+    {
+      "id": "nav_travel_7",
+      "name": "Routes des alizés",
+      "description": "",
+      "tree": "naval",
+      "tier": 7,
+      "required_townhall": 30,
+      "required_academy": 30,
+      "cost": {
+        "wood": 820000,
+        "stone": 1100000,
+        "gold": 2700000,
+        "rum": 150000
+      },
+      "research_time_sec": 691200,
+      "effects": {
+        "travel_time": 0.05,
+        "counter_wind": 0.08
+      }
+    },
+    {
+      "id": "nav_speed_7",
+      "name": "Vaisseau de ligne",
+      "description": "",
+      "tree": "naval",
+      "tier": 7,
+      "required_townhall": 30,
+      "required_academy": 30,
+      "cost": {
+        "wood": 820000,
+        "stone": 1100000,
+        "gold": 2700000,
+        "rum": 150000
+      },
+      "research_time_sec": 691200,
+      "effects": {
+        "speed_bonus": 0.1
       }
     }
   ],
@@ -927,6 +1086,84 @@
       "effects": {
         "crew_loss_reduce": 0.05
       }
+    },
+    {
+      "id": "combat_units_3",
+      "name": "Vétérans",
+      "description": "",
+      "tree": "combat",
+      "tier": 6,
+      "required_townhall": 25,
+      "required_academy": 25,
+      "cost": {
+        "wood": 290000,
+        "stone": 390000,
+        "gold": 980000,
+        "rum": 60000
+      },
+      "research_time_sec": 518400,
+      "effects": {
+        "guerrier_bonus": 0.05,
+        "archer_bonus": 0.05,
+        "fusilier_bonus": 0.05
+      }
+    },
+    {
+      "id": "combat_hp_3",
+      "name": "Cuirasses",
+      "description": "",
+      "tree": "combat",
+      "tier": 6,
+      "required_townhall": 25,
+      "required_academy": 25,
+      "cost": {
+        "wood": 290000,
+        "stone": 390000,
+        "gold": 980000,
+        "rum": 60000
+      },
+      "research_time_sec": 518400,
+      "effects": {
+        "crew_hp": 0.08
+      }
+    },
+    {
+      "id": "combat_dmg_4",
+      "name": "Bordées dévastatrices",
+      "description": "",
+      "tree": "combat",
+      "tier": 7,
+      "required_townhall": 30,
+      "required_academy": 30,
+      "cost": {
+        "wood": 820000,
+        "stone": 1100000,
+        "gold": 2700000,
+        "rum": 150000
+      },
+      "research_time_sec": 691200,
+      "effects": {
+        "crew_damage": 0.08
+      }
+    },
+    {
+      "id": "combat_loss_3",
+      "name": "Chirurgiens de bord",
+      "description": "",
+      "tree": "combat",
+      "tier": 7,
+      "required_townhall": 30,
+      "required_academy": 30,
+      "cost": {
+        "wood": 820000,
+        "stone": 1100000,
+        "gold": 2700000,
+        "rum": 150000
+      },
+      "research_time_sec": 691200,
+      "effects": {
+        "crew_loss_reduce": 0.07
+      }
     }
   ],
   "logistics": [
@@ -1201,6 +1438,82 @@
       "research_time_sec": 345600,
       "effects": {
         "travel_time": 0.05
+      }
+    },
+    {
+      "id": "log_build_6",
+      "name": "Maîtres d'œuvre",
+      "description": "",
+      "tree": "logistics",
+      "tier": 6,
+      "required_townhall": 25,
+      "required_academy": 25,
+      "cost": {
+        "wood": 290000,
+        "stone": 390000,
+        "gold": 980000,
+        "rum": 60000
+      },
+      "research_time_sec": 518400,
+      "effects": {
+        "build_reduce": 0.06
+      }
+    },
+    {
+      "id": "log_research_6",
+      "name": "Bibliothèque royale",
+      "description": "",
+      "tree": "logistics",
+      "tier": 6,
+      "required_townhall": 25,
+      "required_academy": 25,
+      "cost": {
+        "wood": 290000,
+        "stone": 390000,
+        "gold": 980000,
+        "rum": 60000
+      },
+      "research_time_sec": 518400,
+      "effects": {
+        "research_reduce": 0.06
+      }
+    },
+    {
+      "id": "log_build_7",
+      "name": "Grands chantiers",
+      "description": "",
+      "tree": "logistics",
+      "tier": 7,
+      "required_townhall": 30,
+      "required_academy": 30,
+      "cost": {
+        "wood": 820000,
+        "stone": 1100000,
+        "gold": 2700000,
+        "rum": 150000
+      },
+      "research_time_sec": 691200,
+      "effects": {
+        "build_reduce": 0.05
+      }
+    },
+    {
+      "id": "log_research_7",
+      "name": "Académie royale",
+      "description": "",
+      "tree": "logistics",
+      "tier": 7,
+      "required_townhall": 30,
+      "required_academy": 30,
+      "cost": {
+        "wood": 820000,
+        "stone": 1100000,
+        "gold": 2700000,
+        "rum": 150000
+      },
+      "research_time_sec": 691200,
+      "effects": {
+        "research_reduce": 0.05
       }
     }
   ]

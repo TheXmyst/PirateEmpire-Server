@@ -32,6 +32,8 @@ type scrollZone struct {
 	off            *float64
 	x, y, w, h     float64
 	contentH       float64
+	offX           *float64 // zone qui défile aussi à l'horizontale (sinon nil)
+	contentW       float64
 	blocksOnly     bool // fenêtre qui arrête le défilement des zones en dessous
 	blockX, blockY float64
 	blockW, blockH float64
@@ -71,6 +73,40 @@ func scrollRegion(screen *ebiten.Image, off *float64, x, y, w, h, contentH float
 	}
 }
 
+// scrollRegion2D : comme scrollRegion, mais le contenu peut aussi dépasser
+// en largeur (contentW). Le doigt fait défiler dans les deux sens ; sur PC,
+// la molette fait défiler à la verticale s'il y a de quoi, sinon à
+// l'horizontale (Maj + molette : toujours à l'horizontale).
+func scrollRegion2D(screen *ebiten.Image, offX, offY *float64, x, y, w, h, contentW, contentH float64) {
+	if offX == nil || offY == nil || h <= 0 || w <= 0 {
+		return
+	}
+	*offY = math.Max(0, math.Min(scrollMax(h, contentH), *offY))
+	maxX := scrollMax(w, contentW)
+	*offX = math.Max(0, math.Min(maxX, *offX))
+	scrollZonesDrawing = append(scrollZonesDrawing, scrollZone{off: offY, offX: offX, x: x, y: y, w: w, h: h, contentH: contentH, contentW: contentW})
+	if screen == nil {
+		return
+	}
+	if scrollMax(h, contentH) > 0 {
+		drawScrollBar(screen, x+w-scrollBarW-3, y+4, h-8, h, contentH, *offY)
+	}
+	if maxX > 0 {
+		drawScrollBarH(screen, x+4, y+h-scrollBarW-3, w-8, w, contentW, *offX)
+	}
+}
+
+func drawScrollBarH(screen *ebiten.Image, x, y, trackW, viewW, contentW, off float64) {
+	fillRoundRect(screen, x, y, trackW, scrollBarW, scrollBarW/2, withAlpha(themeGoldDim, 0.35))
+	barW := math.Max(28, trackW*viewW/contentW)
+	maxOff := scrollMax(viewW, contentW)
+	bx := x
+	if maxOff > 0 {
+		bx += (trackW - barW) * (off / maxOff)
+	}
+	fillRoundRect(screen, bx, y, barW, scrollBarW, scrollBarW/2, themeGold)
+}
+
 // scrollBlocker : une fenêtre (x, y, w, h) qui empêche de faire défiler les
 // listes dessinées en dessous d'elle. À appeler pendant Draw, avant les
 // scrollRegion de cette fenêtre.
@@ -97,21 +133,26 @@ func applyScrollZones() {
 		scrollConsumed = true // fenêtre Réglages ouverte
 		return
 	}
-	var px, py, delta float64
+	var px, py, delta, deltaX float64
+	wheelX := false // molette d'une souris : peut basculer à l'horizontale
 	p := &pointer
 	if p.usingTouch {
-		if !p.primaryActive || !p.moved || p.multi || !p.dragScrolls || p.scrollDY == 0 {
+		if !p.primaryActive || !p.moved || p.multi || !p.dragScrolls || (p.scrollDY == 0 && p.scrollDX == 0) {
 			return
 		}
 		// Le doigt monte (dy < 0) : le contenu monte, on descend dans la liste.
-		px, py, delta = float64(p.startX), float64(p.startY), -p.scrollDY
+		px, py, delta, deltaX = float64(p.startX), float64(p.startY), -p.scrollDY, -p.scrollDX
 	} else {
-		_, wy := ebiten.Wheel()
-		if wy == 0 {
+		wx, wy := ebiten.Wheel()
+		if wy == 0 && wx == 0 {
 			return
 		}
+		if ebiten.IsKeyPressed(ebiten.KeyShift) {
+			wx, wy = wx+wy, 0
+		}
 		mx, my := ebiten.CursorPosition()
-		px, py, delta = float64(mx), float64(my), -wy*scrollWheelStep
+		px, py, delta, deltaX = float64(mx), float64(my), -wy*scrollWheelStep, -wx*scrollWheelStep
+		wheelX = true
 	}
 	for i := len(scrollZonesActive) - 1; i >= 0; i-- {
 		z := scrollZonesActive[i]
@@ -124,6 +165,23 @@ func applyScrollZones() {
 		}
 		if px < z.x || px > z.x+z.w || py < z.y || py > z.y+z.h {
 			continue
+		}
+		if z.offX != nil {
+			maxY, maxX := scrollMax(z.h, z.contentH), scrollMax(z.w, z.contentW)
+			dy, dx := delta, deltaX
+			if wheelX && maxY <= 0 && dx == 0 {
+				dy, dx = 0, dy // rien à faire défiler en hauteur : la molette va sur le côté
+			}
+			*z.off = math.Max(0, math.Min(maxY, *z.off+dy))
+			*z.offX = math.Max(0, math.Min(maxX, *z.offX+dx))
+			scrollConsumed = true
+			return
+		}
+		if delta == 0 {
+			// Geste purement horizontal sur une liste verticale : rien à faire,
+			// et on ne fait pas défiler ce qu'il y a derrière.
+			scrollConsumed = true
+			return
 		}
 		maxOff := scrollMax(z.h, z.contentH)
 		if maxOff <= 0 {
