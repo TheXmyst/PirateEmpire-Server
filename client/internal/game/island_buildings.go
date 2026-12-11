@@ -51,6 +51,7 @@ type buildingSprite struct {
 	shOY   float64
 	footX  float64 // pied du bâtiment dans l'image (px)
 	footY  float64
+	scale  float64         // image -> monde (buildingScale pour les anciens sprites)
 	opaque image.Rectangle // zone non transparente de l'image
 }
 
@@ -65,10 +66,10 @@ var islandSlots = []Slot{
 	{X: -1630, Y: 710, AllowedType: "Chantier Naval"},
 	{X: 150, Y: 840, AllowedType: "Carrière"},
 	{X: 760, Y: 560, AllowedType: "Entrepôt"},
-	{X: -320, Y: -200, AllowedType: "Tavern"},
+	{X: -400, Y: -210, AllowedType: "Tavern"},
 	{X: -80, Y: 520, AllowedType: "Milice"},
-	{X: 240, Y: 440, AllowedType: "Infirmary"},
-	{X: 420, Y: 260, AllowedType: "Forge"},
+	{X: -800, Y: 70, AllowedType: "Infirmary"}, // près de la plage
+	{X: -930, Y: -230, AllowedType: "Forge"},   // clairière près des falaises
 }
 
 // buildingGroundPos : position au sol d'un bâtiment. Chaque type n'a qu'un
@@ -100,7 +101,7 @@ func (g *Game) buildingScreenRect(b domain.Building) (x0, y0, x1, y1 float64, ok
 		return 0, 0, 0, 0, false
 	}
 	gx, gy := g.buildingGroundPos(b)
-	k := buildingScale
+	k := bs.scale
 	// On resserre un peu la zone (drapeaux et bords de socle ne comptent pas).
 	r := bs.opaque
 	padX := float64(r.Dx()) * 0.12
@@ -156,9 +157,9 @@ func (g *Game) drawIslandBuildings(screen *ebiten.Image) {
 	sw, sh := float64(g.screenWidth), float64(g.screenHeight)
 	list := g.sortedIslandBuildings(false)
 
-	place := func(op *ebiten.DrawImageOptions, gx, gy, ox, oy float64) {
+	place := func(op *ebiten.DrawImageOptions, gx, gy, ox, oy, k float64) {
 		op.GeoM.Translate(ox, oy)
-		op.GeoM.Scale(buildingScale, buildingScale)
+		op.GeoM.Scale(k, k)
 		op.GeoM.Translate(gx, gy)
 		op.GeoM.Translate(-g.camX, -g.camY)
 		op.GeoM.Scale(g.camZoom, g.camZoom)
@@ -174,7 +175,7 @@ func (g *Game) drawIslandBuildings(screen *ebiten.Image) {
 		}
 		gx, gy := g.buildingGroundPos(b)
 		op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
-		place(op, gx, gy, bs.shOX, bs.shOY)
+		place(op, gx, gy, bs.shOX, bs.shOY, bs.scale)
 		if b.Constructing {
 			op.ColorScale.ScaleAlpha(0.6)
 		}
@@ -189,7 +190,7 @@ func (g *Game) drawIslandBuildings(screen *ebiten.Image) {
 		}
 		gx, gy := g.buildingGroundPos(b)
 		op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
-		place(op, gx, gy, -bs.footX, -bs.footY)
+		place(op, gx, gy, -bs.footX, -bs.footY, bs.scale)
 		if b.Constructing {
 			op.ColorScale.ScaleAlpha(0.7)
 		}
@@ -249,8 +250,34 @@ func (g *Game) drawBuildingNamePlates(screen *ebiten.Image, list []domain.Buildi
 	}
 }
 
-// loadBuildingSprite charge, harmonise et prépare un sprite de bâtiment.
+// loadBuildingSprite charge, harmonise et prépare un ancien sprite de
+// bâtiment (300 px, retouche couleur).
 func loadBuildingSprite(path string) *buildingSprite {
+	src := decodeBuildingImage(path)
+	if src == nil {
+		return nil
+	}
+	return prepareBuildingSprite(src, true)
+}
+
+// loadBuildingSpriteHD charge un sprite de la nouvelle série (planches de
+// décembre 2026) : sans la retouche des anciens, mais harmonisé avec le
+// décor (island_buildings_hd.go), et mis à
+// l'échelle pour que sa largeur fasse worldW pixels sur l'île, quelle que
+// soit la résolution de l'image.
+func loadBuildingSpriteHD(path string, worldW float64) *buildingSprite {
+	src := decodeBuildingImage(path)
+	if src == nil {
+		return nil
+	}
+	bs := prepareBuildingSprite(src, false)
+	if w := bs.opaque.Dx(); w > 0 {
+		bs.scale = worldW / float64(w)
+	}
+	return bs
+}
+
+func decodeBuildingImage(path string) image.Image {
 	data, err := readAsset(path)
 	if err != nil {
 		log.Printf("Failed to open %s: %v", path, err)
@@ -261,12 +288,12 @@ func loadBuildingSprite(path string) *buildingSprite {
 		log.Printf("Failed to decode %s: %v", path, err)
 		return nil
 	}
-	return prepareBuildingSprite(src)
+	return src
 }
 
 // prepareBuildingSprite fait le travail de loadBuildingSprite à partir d'une
 // image déjà décodée.
-func prepareBuildingSprite(src image.Image) *buildingSprite {
+func prepareBuildingSprite(src image.Image, grade bool) *buildingSprite {
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
@@ -278,11 +305,17 @@ func prepareBuildingSprite(src image.Image) *buildingSprite {
 
 	opaque := alphaBounds(img, 100)
 	if opaque.Empty() {
-		return &buildingSprite{img: ebiten.NewImageFromImage(img), footX: float64(w) / 2, footY: float64(h), opaque: img.Bounds()}
+		return &buildingSprite{img: ebiten.NewImageFromImage(img), footX: float64(w) / 2, footY: float64(h), opaque: img.Bounds(), scale: buildingScale}
 	}
 
-	gradeBuilding(img)
-	softenBaseRim(img, opaque)
+	if grade {
+		gradeBuilding(img)
+		softenBaseRim(img, opaque)
+	} else {
+		// Nouvelle série : harmonisée avec le décor (island_buildings_hd.go).
+		harmonizeHD(img)
+		featherBase(img, opaque)
+	}
 
 	// Le pied : milieu en largeur, un peu au-dessus du bas du socle (le
 	// bas de l'image est le bord avant du socle, pas son centre).
@@ -299,6 +332,7 @@ func prepareBuildingSprite(src image.Image) *buildingSprite {
 		footX:  footX,
 		footY:  footY,
 		opaque: opaque,
+		scale:  buildingScale,
 	}
 }
 
@@ -310,7 +344,7 @@ func placeholderBuilding(c color.NRGBA) *buildingSprite {
 			img.SetNRGBA(x, y, c)
 		}
 	}
-	return prepareBuildingSprite(img)
+	return prepareBuildingSprite(img, true)
 }
 
 func alphaBounds(img *image.NRGBA, minA uint8) image.Rectangle {
