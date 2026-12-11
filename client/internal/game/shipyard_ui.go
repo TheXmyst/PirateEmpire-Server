@@ -40,7 +40,14 @@ var shipyardUI = ShipyardUI{
 // DrawShipyardMenu renders the complete tabbed shipyard interface
 func (g *Game) DrawShipyardMenu(screen *ebiten.Image) {
 	if !g.ui.ShowShipyard {
+		dismantleUI.open = false
 		return
+	}
+
+	// Fenêtre « Démonter » ouverte : le chantier en dessous ne voit pas le clic.
+	savedClick, wasOpen := pointer.clickForDraw, dismantleUI.open
+	if wasOpen {
+		pointer.clickForDraw = false
 	}
 
 	w, h := float64(g.screenWidth), float64(g.screenHeight)
@@ -126,6 +133,14 @@ func (g *Game) DrawShipyardMenu(screen *ebiten.Image) {
 
 	// Upgrade bar at bottom (drawn last to ensure it's on top)
 	g.DrawShipyardUpgradeBar(screen, winX, winY+winH-100, winW)
+	// Le clic rendu à la fenêtre seulement si elle était déjà ouverte : le clic
+	// qui vient de l'ouvrir ne doit pas la refermer.
+	if wasOpen {
+		pointer.clickForDraw = savedClick
+	}
+
+	// Fenêtre « Démonter » par-dessus tout le chantier.
+	g.DrawDismantleModal(screen)
 }
 
 // DrawConstructionTab renders the ship construction list and available ships
@@ -298,6 +313,18 @@ func (g *Game) DrawAvailableShips(screen *ebiten.Image, x, y, w, h float64) {
 			status, clr = "En construction…", themeOrange
 		}
 		drawText(view, shipTypeLabel(ship.Type)+" · "+status, bodyFace(13, false), itemX+14, itemY+36, clr, alignLeft)
+		// Démonter (navire terminé, au port, hors flotte) : 50 % du coût rendu.
+		if ship.State != "UnderConstruction" {
+			btn := dismantleButtonRect(itemX, itemY, itemW, itemH)
+			drawButton(view, btn.x, btn.y, btn.w, btn.h, "Démonter", btnDanger)
+			if isMouseJustPressed(ebiten.MouseButtonLeft) {
+				mx, my := cursorPosition()
+				fmx, fmy := float64(mx), float64(my)
+				if fmy >= listY && fmy <= listY+listH && btn.has(fmx, fmy) {
+					g.openDismantle(ship.ID, ship.Name)
+				}
+			}
+		}
 	}
 	if idx == 0 {
 		drawText(screen, "Aucun navire au port. Construis-en un à gauche !", bodyFace(14, false), x+16, listY, themeMuted, alignLeft)
