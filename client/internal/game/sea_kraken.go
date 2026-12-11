@@ -1,10 +1,10 @@
 package game
 
-// Ennemis d'élite en mer (11/12/2026) : le Kraken animé dessiné par Kevin
-// (planche IA, 32 images : il sort de l'eau, rugit, replonge). Les trois
-// niveaux d'élite (I, II, III) utilisent ce même dessin, plus gros à chaque
-// niveau. Planche : resources/sea/v3d/kraken.png, 8 x 4 images de 272 x 184,
-// ligne d'eau à y = 176 (même ancrage que les navires).
+// Ennemis d'élite en mer (11/12/2026) : animations dessinées par Kevin
+// (planches IA : le monstre sort de l'eau, rugit, replonge). Le serveur dit
+// quelle planche utiliser (elite_sprite) : « kraken » pour les Élites I et
+// III, « leviathan » (serpent de mer) pour l'Élite II. Plus gros à chaque
+// niveau. Planches dans resources/sea/v3d/ (voir seaEliteSheets).
 
 import (
 	"fmt"
@@ -19,11 +19,26 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/client/internal/domain"
 )
 
-const (
-	krakenFrameW, krakenFrameH = 272, 184
-	krakenAncX, krakenAncY     = 136.0, 176.0
-	krakenFPS                  = 11.0
-)
+const krakenFPS = 11.0
+
+// seaEliteSprite : une planche d'animation d'élite (images de même taille,
+// ancrage = ligne d'eau, comme les navires).
+type seaEliteSprite struct {
+	frames     []*ebiten.Image
+	ancX, ancY float64
+}
+
+// Planches d'élite (11/12/2026) : « kraken » (8 x 4 images de 272 x 184,
+// eau à y = 176) et « leviathan », le serpent de mer de l'Élite II dessiné par
+// Kevin (8 x 3 images de 272 x 216, eau à y = 208).
+var seaEliteSheets = map[string]struct {
+	file          string
+	cols, n, w, h int
+	ancY          float64
+}{
+	"kraken":    {"kraken.png", 8, 32, 272, 184, 176},
+	"leviathan": {"leviathan.png", 8, 24, 272, 216, 208},
+}
 
 // krakenScale : taille selon le niveau d'élite (x la taille d'un navire).
 func krakenScale(level int) float64 {
@@ -36,31 +51,51 @@ func krakenScale(level int) float64 {
 	return 1.05
 }
 
-// krakenLabelUp : hauteur de l'étiquette au-dessus du Kraken (unités de mer).
-func krakenLabelUp(level int) float64 {
-	return (krakenAncY*krakenScale(level)*seaShipK + 14) * seaWS
+// krakenLabelUp : hauteur de l'étiquette au-dessus de l'élite (unités de mer).
+func krakenLabelUp(level int, sp *seaEliteSprite) float64 {
+	anc := 176.0
+	if sp != nil {
+		anc = sp.ancY
+	}
+	return (anc*krakenScale(level)*seaShipK + 14) * seaWS
 }
 
-func loadKrakenFrames(path string) []*ebiten.Image {
-	atlas := loadImage(path)
-	if atlas == nil {
-		return nil
-	}
-	var out []*ebiten.Image
-	for i := 0; i < 32; i++ {
-		x, y := (i%8)*krakenFrameW, (i/8)*krakenFrameH
-		out = append(out, atlas.SubImage(image.Rect(x, y, x+krakenFrameW, y+krakenFrameH)).(*ebiten.Image))
+// loadEliteSprites : toutes les planches d'élite connues.
+func loadEliteSprites(dir string) map[string]*seaEliteSprite {
+	out := map[string]*seaEliteSprite{}
+	for name, sh := range seaEliteSheets {
+		atlas := loadImage(dir + sh.file)
+		if atlas == nil {
+			continue
+		}
+		sp := &seaEliteSprite{ancX: float64(sh.w) / 2, ancY: sh.ancY}
+		for i := 0; i < sh.n; i++ {
+			x, y := (i%sh.cols)*sh.w, (i/sh.cols)*sh.h
+			sp.frames = append(sp.frames, atlas.SubImage(image.Rect(x, y, x+sh.w, y+sh.h)).(*ebiten.Image))
+		}
+		out[name] = sp
 	}
 	return out
 }
 
-// seaKraken : le Kraken animé en (x, y), avec un remous sombre dessous.
-func (g *Game) seaKraken(dst *ebiten.Image, items *[]seaItem, x, y float64, level int, hover bool, t float64) {
+// eliteSprite : la planche d'une élite (celle envoyée par le serveur, sinon
+// le Kraken). nil si aucune n'est chargée.
+func (g *Game) eliteSprite(name string) *seaEliteSprite {
+	if sp := g.sea.elites[name]; sp != nil {
+		return sp
+	}
+	return g.sea.elites["kraken"]
+}
+
+// seaKraken : l'élite animée (Kraken, Léviathan...) en (x, y), avec un
+// remous sombre dessous.
+func (g *Game) seaKraken(dst *ebiten.Image, items *[]seaItem, sp *seaEliteSprite, x, y float64, level int, hover bool, t float64) {
 	s := &g.sea
 	k := g.camZoom * seaWS * seaShipK * krakenScale(level)
-	// Chaque Kraken a son propre décalage dans l'animation.
-	phase := math.Mod(math.Abs(x*0.37+y*0.73), 32)
-	frame := s.kraken[int(t*krakenFPS+phase)%len(s.kraken)]
+	// Chaque élite a son propre décalage dans l'animation.
+	n := len(sp.frames)
+	phase := math.Mod(math.Abs(x*0.37+y*0.73), float64(n))
+	frame := sp.frames[int(t*krakenFPS+phase)%n]
 	*items = append(*items, seaItem{y: y, draw: func() {
 		sx, sy := g.seaToScreen(x, y)
 		// Remous : eau plus sombre et anneau rouge (élite).
@@ -75,7 +110,7 @@ func (g *Game) seaKraken(dst *ebiten.Image, items *[]seaItem, x, y float64, leve
 			dst.DrawImage(s.ringOutline, rop)
 		}
 		op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
-		op.GeoM.Translate(-krakenAncX, -krakenAncY)
+		op.GeoM.Translate(-sp.ancX, -sp.ancY)
 		op.GeoM.Scale(k, k)
 		op.GeoM.Translate(sx, sy)
 		dst.DrawImage(frame, op)

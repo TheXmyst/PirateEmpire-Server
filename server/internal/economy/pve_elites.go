@@ -37,7 +37,7 @@ type PveEliteConfig struct {
 	ID             string                    `json:"id"`              // « elite_1 »
 	Level          int                       `json:"level"`           // 1, 2 ou 3 (Élite I, II, III)
 	Name           string                    `json:"name"`            // nom affiché
-	Sprite         string                    `json:"sprite"`          // dessin en mer (« kraken »)
+	Sprite         string                    `json:"sprite"`          // dessin en mer (« kraken », « leviathan »)
 	Tier           int                       `json:"tier"`            // palier de base (butin, XP, règle « flotte trop forte »)
 	Ships          []string                  `json:"ships"`           // composition fixe
 	HullMult       float64                   `json:"hull_mult"`       // PV des navires x ce facteur
@@ -400,7 +400,7 @@ func defaultPveElites() []PveEliteConfig {
 			CaptainRarity: domain.RarityEpic, CaptainLevel: 50, CaptainGear: []string{"eq_common_weapon"},
 			PerSea: 4, RespawnMinutes: 30, SpeedFactor: 0.6, Items: tear(3), WeekShards: 3, ShardChance: 0.1,
 			Gear: []EliteGearDrop{{Count: 1, Chances: map[string]float64{"common": 0.65, "uncommon": 0.30, "rare": 0.05}}}},
-		{ID: "elite_2", Level: 2, Name: "Kraken des abysses", Sprite: "kraken", Tier: 7,
+		{ID: "elite_2", Level: 2, Name: "Léviathan des abysses", Sprite: "leviathan", Tier: 7,
 			Ships: []string{"manowar", "galleon", "galleon"}, HullMult: 1.2, Morale: 70,
 			CaptainRarity: domain.RarityLegendary, CaptainLevel: 70, CaptainGear: []string{"eq_common_weapon", "eq_common_necklace"},
 			PerSea: 2, RespawnMinutes: 60, SpeedFactor: 0.6, Items: tear(6), WeekShards: 6, ShardChance: 0.1,
