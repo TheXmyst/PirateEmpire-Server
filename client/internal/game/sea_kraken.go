@@ -2,8 +2,9 @@ package game
 
 // Ennemis d'élite en mer (11/12/2026) : animations dessinées par Kevin
 // (planches IA : le monstre sort de l'eau, rugit, replonge). Le serveur dit
-// quelle planche utiliser (elite_sprite) : « kraken » pour les Élites I et
-// III, « leviathan » (serpent de mer) pour l'Élite II. Plus gros à chaque
+// quelle planche utiliser (elite_sprite) : « megalodon » (requin géant) pour
+// l'Élite I, « leviathan » (serpent de mer) pour l'Élite II, « kraken » pour
+// l'Élite III. Plus gros à chaque
 // niveau. Planches dans resources/sea/v3d/ (voir seaEliteSheets).
 
 import (
@@ -30,7 +31,8 @@ type seaEliteSprite struct {
 
 // Planches d'élite (11/12/2026) : « kraken » (8 x 4 images de 272 x 184,
 // eau à y = 176) et « leviathan », le serpent de mer de l'Élite II dessiné par
-// Kevin (8 x 3 images de 272 x 216, eau à y = 208).
+// Kevin (8 x 3 images de 272 x 216, eau à y = 208), et « megalodon », le
+// requin géant de l'Élite I (même format).
 var seaEliteSheets = map[string]struct {
 	file          string
 	cols, n, w, h int
@@ -38,6 +40,7 @@ var seaEliteSheets = map[string]struct {
 }{
 	"kraken":    {"kraken.png", 8, 32, 272, 184, 176},
 	"leviathan": {"leviathan.png", 8, 24, 272, 216, 208},
+	"megalodon": {"megalodon.png", 8, 24, 272, 216, 208},
 }
 
 // krakenScale : taille selon le niveau d'élite (x la taille d'un navire).

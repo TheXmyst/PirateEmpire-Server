@@ -37,7 +37,7 @@ type PveEliteConfig struct {
 	ID             string                    `json:"id"`              // « elite_1 »
 	Level          int                       `json:"level"`           // 1, 2 ou 3 (Élite I, II, III)
 	Name           string                    `json:"name"`            // nom affiché
-	Sprite         string                    `json:"sprite"`          // dessin en mer (« kraken », « leviathan »)
+	Sprite         string                    `json:"sprite"`          // dessin en mer (« kraken », « leviathan », « megalodon »)
 	Tier           int                       `json:"tier"`            // palier de base (butin, XP, règle « flotte trop forte »)
 	Ships          []string                  `json:"ships"`           // composition fixe
 	HullMult       float64                   `json:"hull_mult"`       // PV des navires x ce facteur
@@ -395,7 +395,7 @@ func defaultPveElites() []PveEliteConfig {
 		return map[string]EliteItemRange{"mat_kraken_tear": {Min: n, Max: n}}
 	}
 	return []PveEliteConfig{
-		{ID: "elite_1", Level: 1, Name: "Kraken des récifs", Sprite: "kraken", Tier: 4,
+		{ID: "elite_1", Level: 1, Name: "Mégalodon des récifs", Sprite: "megalodon", Tier: 4,
 			Ships: []string{"galleon", "frigate", "frigate"}, HullMult: 1.8, Morale: 55,
 			CaptainRarity: domain.RarityEpic, CaptainLevel: 50, CaptainGear: []string{"eq_common_weapon"},
 			PerSea: 4, RespawnMinutes: 30, SpeedFactor: 0.6, Items: tear(3), WeekShards: 3, ShardChance: 0.1,

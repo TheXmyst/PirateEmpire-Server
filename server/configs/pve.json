@@ -304,8 +304,8 @@
         {
             "id": "elite_1",
             "level": 1,
-            "name": "Kraken des récifs",
-            "sprite": "kraken",
+            "name": "Mégalodon des récifs",
+            "sprite": "megalodon",
             "tier": 4,
             "ships": [
                 "galleon",
