@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -54,6 +55,8 @@ public class MainActivity extends Activity implements Host {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // Les boutons de volume règlent le son du jeu.
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
 
         // Donne au jeu l'hôte et les dossiers de l'appli AVANT qu'il démarre.
         Mobile.start(this, getFilesDir().getAbsolutePath(), getCacheDir().getAbsolutePath());
@@ -115,6 +118,14 @@ public class MainActivity extends Activity implements Host {
                 Mobile.back();
             }
             return true;
+        }
+        switch (event.getKeyCode()) {
+            case KeyEvent.KEYCODE_VOLUME_UP:
+            case KeyEvent.KEYCODE_VOLUME_DOWN:
+            case KeyEvent.KEYCODE_VOLUME_MUTE:
+                // La vue du jeu garde toutes les touches pour elle : les
+                // boutons de volume sont laissés à Android.
+                return false;
         }
         return super.dispatchKeyEvent(event);
     }
