@@ -88,6 +88,7 @@ type PveOdds struct {
 	SinkMinPct    int                `json:"sink_min_pct"`
 	SinkMaxPct    int                `json:"sink_max_pct"`
 	MilitiaAtRisk int                `json:"militia_at_risk"`
+	EliteLoot     string             `json:"elite_loot,omitempty"` // élite : son butin en une phrase
 }
 
 // GetPveOdds : le serveur rejoue le combat avec la vraie flotte.

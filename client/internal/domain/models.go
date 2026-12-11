@@ -537,7 +537,8 @@ type FleetCombatReport struct {
 	Boss *BossReport `json:"boss,omitempty"`
 
 	// Élite battue : objets mis dans le Sac et fragments du capitaine de la semaine.
-	Items      map[string]int `json:"items,omitempty"`
+	Items      map[string]int    `json:"items,omitempty"`
+	ItemNames  map[string]string `json:"item_names,omitempty"`
 	Shards     int            `json:"shards,omitempty"`
 	ShardsName string         `json:"shards_name,omitempty"`
 }

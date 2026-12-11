@@ -104,6 +104,9 @@ func pveCompositionText(ships []string) string {
 
 // pveLootText : « Butin : +1 500 or, +1 200 bois… ».
 func pveLootText(o *client.PveOdds) string {
+	if o.EliteLoot != "" {
+		return "Butin : " + o.EliteLoot
+	}
 	order := map[string]int{"gold": 0, "wood": 1, "stone": 2, "rum": 3}
 	keys := make([]string, 0, len(o.Loot))
 	for k := range o.Loot {

@@ -500,15 +500,13 @@ func executePveCombat(db *gorm.DB, attackerFleet *domain.Fleet, target *economy.
 	// Butin du palier (configs/pve.json) + chance de ticket de gacha, réduits
 	// si la flotte est bien trop forte pour le palier (strong_fleet).
 	loot := make(map[domain.ResourceType]float64)
-	if combatRes.Winner == "fleet_a" {
+	_, isElite := economy.GetPveElite(target.Elite)
+	if combatRes.Winner == "fleet_a" && !isElite { // élites : ni ressources ni ticket (leur butin : handleChasingPvE)
 		factor := 1.0
 		if !target.Wreck {
 			factor = economy.PveRewardFactor(attackerFleet, target.Tier)
 		}
 		loot = economy.PveLoot(target.Tier)
-		if e, ok := economy.GetPveElite(target.Elite); ok {
-			economy.ScaleLoot(loot, e.LootFactor) // élite : butin du palier x loot_factor
-		}
 		economy.ScaleLoot(loot, factor)
 		if rand.Float64() < economy.GetPveTier(target.Tier).TicketChance*factor {
 			loot[domain.CaptainTicket] = 1
