@@ -22,7 +22,7 @@ func (g *Game) DevLog(lType, format string, a ...interface{}) {
 	}
 	// Dans le navigateur, les messages INFO restent dans le panneau dev (F1)
 	// mais ne vont pas dans la console, qui ralentit les téléphones.
-	if IsWebBuild && lType == "INFO" {
+	if isMobileBuild && lType == "INFO" {
 		return
 	}
 	fmt.Printf("[%s] [%s] %s\n", entry.Timestamp.Format("15:04:05"), lType, msg)

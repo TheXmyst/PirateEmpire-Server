@@ -1,0 +1,38 @@
+# Vérifie que l'appli Android se compile, et fournit un APK de test
+# (onglet « Actions » de GitHub > ce workflow > « Artifacts »).
+# Cet APK est signé avec une clé de test : pour essayer seulement, il ne
+# recevra pas les mises à jour automatiques (la vraie version vient du VPS).
+name: Appli Android
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["client/**", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["client/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: client/go.mod
+          cache-dependency-path: client/go.sum
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Compiler l'APK
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          ./client/android/build.sh "$RUNNER_TEMP/apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SeaDogs-apk-test
+          path: ${{ runner.temp }}/apk/SeaDogs.apk
+          retention-days: 14

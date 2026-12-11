@@ -55,6 +55,10 @@
   #fill { height: 100%; width: 0%; background: linear-gradient(#f0c35a, #b8822a); transition: width .2s; }
   #status { font-size: 16px; opacity: .85; text-align: center; padding: 0 16px; }
   #status.error { color: #ff9a8a; }
+  /* Téléphone Android : proposition d'installer l'appli (plus fluide). */
+  #apk { display: none; margin-top: 18px; padding: 10px 18px; border-radius: 12px;
+         background: linear-gradient(#f0c35a, #b8822a); color: #2b1a0e; font-weight: bold;
+         text-decoration: none; font-size: 16px; }
 </style>
 </head>
 <body>
@@ -62,6 +66,7 @@
   <h1>Sea Dogs</h1>
   <div id="bar"><div id="fill"></div></div>
   <div id="status">Hissez les voiles... chargement du jeu</div>
+  <a id="apk" href="/download/SeaDogs.apk">Installer l'appli Android (plus fluide)</a>
 </div>
 <div id="kbd">
   <span id="kbd-label"></span>
@@ -75,6 +80,13 @@
 <noscript><p style="color:#fff;text-align:center">JavaScript doit être activé pour jouer à Sea Dogs.</p></noscript>
 <script src="wasm_exec.js"></script>
 <script>
+// Sur un téléphone Android, si l'appli est publiée, on propose de l'installer
+// pendant le chargement (le jeu continue de se charger ici en attendant).
+if (/Android/i.test(navigator.userAgent)) {
+  fetch('/version?platform=android', { cache: 'no-store' })
+    .then(r => { if (r.ok) document.getElementById('apk').style.display = 'inline-block'; })
+    .catch(() => {});
+}
 (async () => {
   const fill = document.getElementById('fill');
   const status = document.getElementById('status');

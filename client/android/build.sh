@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Compile l'appli Android de SeaDogs (APK).
+#
+#   ./client/android/build.sh                 -> client/android/dist/SeaDogs.apk
+#   ./client/android/build.sh /un/dossier     -> /un/dossier/SeaDogs.apk
+#
+# Il faut : Go, Java 17, le SDK Android et le NDK (deploy/setup_android.sh
+# installe tout sur le VPS). Variables utiles :
+#   ANDROID_HOME (ou ANDROID_SDK_ROOT), ANDROID_NDK_HOME : outils Android ;
+#   SEADOGS_KEYSTORE, SEADOGS_KEYSTORE_PASSWORD : clé de signature (sans elle,
+#     l'APK est signé avec une clé de test : bien pour essayer, mais il ne
+#     pourra pas être remplacé par les vraies mises à jour) ;
+#   CLIENT_VERSION : version annoncée par /version (défaut : dernier commit
+#     qui touche client/).
+set -euo pipefail
+
+ANDROID_DIR="$(cd "$(dirname "$0")" && pwd)"
+CLIENT_DIR="$(cd "$ANDROID_DIR/.." && pwd)"
+OUT="${1:-$ANDROID_DIR/dist}"
+mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)"
+
+export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/opt/android-sdk}}"
+if [ -z "${ANDROID_NDK_HOME:-}" ] && [ -d "$ANDROID_HOME/ndk" ]; then
+	ANDROID_NDK_HOME="$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)"
+fi
+export ANDROID_NDK_HOME
+
+CLIENT_VERSION="${CLIENT_VERSION:-$(git -C "$CLIENT_DIR" log -1 --format=%h -- . 2>/dev/null || echo dev)}"
+# Numéro qui ne fait que monter (Android refuse une « mise à jour » plus
+# petite) : le nombre de commits qui touchent client/.
+VERSION_CODE="$(git -C "$CLIENT_DIR" rev-list --count HEAD -- . 2>/dev/null || echo 1)"
+
+echo "Compilation du jeu pour Android (version $CLIENT_VERSION, n° $VERSION_CODE)..."
+# ebitenmobile : l'outil d'Ebiten qui transforme le jeu en bibliothèque
+# Android (.aar). Même version qu'Ebiten dans go.mod.
+EBITEN_VERSION="$(cd "$CLIENT_DIR" && go list -m -f '{{.Version}}' github.com/hajimehoshi/ebiten/v2)"
+GOBIN_DIR="$ANDROID_DIR/.gobin"
+mkdir -p "$GOBIN_DIR"
+(cd "$CLIENT_DIR" && GOBIN="$GOBIN_DIR" go install "github.com/hajimehoshi/ebiten/v2/cmd/ebitenmobile@$EBITEN_VERSION")
+mkdir -p "$ANDROID_DIR/app/libs"
+(cd "$CLIENT_DIR" && GOWORK=off "$GOBIN_DIR/ebitenmobile" bind -target android -androidapi 24 \
+	-javapkg com.seadogs \
+	-trimpath -ldflags "-s -w -X github.com/TheXmyst/Sea-Dogs/client/internal/game.ClientVersion=$CLIENT_VERSION" \
+	-o "$ANDROID_DIR/app/libs/seadogs.aar" ./mobile)
+rm -f "$ANDROID_DIR/app/libs/seadogs-sources.jar"
+
+echo "Fabrication de l'APK..."
+(cd "$ANDROID_DIR" && ./gradlew --no-daemon -q assembleRelease \
+	-PseadogsVersionCode="$VERSION_CODE" -PseadogsVersionName="$CLIENT_VERSION")
+cp "$ANDROID_DIR/app/build/outputs/apk/release/app-release.apk" "$OUT/SeaDogs.apk"
+echo "APK prêt : $OUT/SeaDogs.apk"

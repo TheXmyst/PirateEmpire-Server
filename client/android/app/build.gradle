@@ -1,0 +1,61 @@
+// Appli Android de SeaDogs. Ne pas compiler à la main : utiliser
+// client/android/build.sh, qui prépare d'abord app/libs/seadogs.aar (le jeu).
+
+plugins {
+    id 'com.android.application'
+}
+
+// Numéro de version : donné par build.sh (nombre de commits qui touchent
+// client/, il ne fait que monter, Android l'exige pour les mises à jour).
+def seadogsVersionCode = (project.findProperty('seadogsVersionCode') ?: '1') as Integer
+def seadogsVersionName = (project.findProperty('seadogsVersionName') ?: 'dev') as String
+
+android {
+    namespace 'com.seadogs.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.seadogs.app'
+        minSdk 24
+        targetSdk 34
+        versionCode seadogsVersionCode
+        versionName seadogsVersionName
+    }
+
+    // Clé de signature : sur le VPS, dans /etc/seadogs (voir
+    // deploy/setup_android.sh). Sans elle, l'APK est signé avec une clé de
+    // test (il s'installe, mais ne pourra pas être mis à jour par la vraie).
+    signingConfigs {
+        release {
+            def ks = System.getenv('SEADOGS_KEYSTORE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('SEADOGS_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SEADOGS_KEY_ALIAS') ?: 'seadogs'
+                keyPassword System.getenv('SEADOGS_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('SEADOGS_KEYSTORE') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        // Le jeu est déjà compressé à l'intérieur : on évite de le refaire.
+        jniLibs { useLegacyPackaging = false }
+    }
+}
+
+dependencies {
+    implementation files('libs/seadogs.aar')
+    implementation 'androidx.core:core:1.13.1'
+}

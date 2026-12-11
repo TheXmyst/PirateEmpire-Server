@@ -1,0 +1,282 @@
+package com.seadogs.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.core.content.FileProvider;
+
+import java.io.File;
+
+import com.seadogs.mobile.Host;
+import com.seadogs.mobile.Mobile;
+
+// L'écran unique de l'appli : le jeu en plein écran, en paysage, plus une
+// barre de saisie (en haut) qui apparaît quand on touche un champ de texte.
+//
+// Le jeu lui-même est en Go (client/internal/game) ; il appelle cette classe
+// à travers l'interface Host (clavier, installeur des mises à jour).
+public class MainActivity extends Activity implements Host {
+    private SeaDogsView gameView;
+    private LinearLayout kbdBar;
+    private TextView kbdLabel;
+    private EditText kbdInput;
+    private boolean settingText; // le texte vient du jeu : ne pas le renvoyer
+
+    private static final int GOLD = Color.rgb(233, 190, 92);
+    private static final int WOOD = Color.rgb(43, 26, 14);
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        // Donne au jeu l'hôte et les dossiers de l'appli AVANT qu'il démarre.
+        Mobile.start(this, getFilesDir().getAbsolutePath(), getCacheDir().getAbsolutePath());
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        gameView = new SeaDogsView(this);
+        root.addView(gameView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(buildKeyboardBar(), new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        setContentView(root);
+        gameView.setFocusable(true);
+        gameView.setFocusableInTouchMode(true);
+        gameView.requestFocus();
+        hideSystemBars();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        gameView.suspendGame(); // coupe aussi la musique
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        gameView.resumeGame();
+        hideSystemBars();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            hideSystemBars();
+        }
+    }
+
+    // Plein écran « immersif » : barres d'Android cachées, elles réapparaissent
+    // un instant si on glisse depuis le bord.
+    @SuppressWarnings("deprecation")
+    private void hideSystemBars() {
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+    }
+
+    // Bouton (ou geste) retour : le jeu le reçoit comme Échap (fermer la
+    // fenêtre ouverte), au lieu de quitter l'appli.
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                Mobile.back();
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    // ---------- Barre de saisie (clavier du téléphone) ----------
+
+    private int dp(float v) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
+    }
+
+    private View buildKeyboardBar() {
+        kbdBar = new LinearLayout(this);
+        kbdBar.setOrientation(LinearLayout.HORIZONTAL);
+        kbdBar.setGravity(Gravity.CENTER_VERTICAL);
+        kbdBar.setPadding(dp(12), dp(6), dp(8), dp(6));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(WOOD);
+        bg.setStroke(dp(2), GOLD);
+        kbdBar.setBackground(bg);
+        kbdBar.setVisibility(View.GONE);
+
+        kbdLabel = new TextView(this);
+        kbdLabel.setTextColor(GOLD);
+        kbdLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        kbdLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        kbdLabel.setPadding(0, 0, dp(10), 0);
+        kbdBar.addView(kbdLabel);
+
+        kbdInput = new EditText(this);
+        kbdInput.setTextColor(Color.WHITE);
+        kbdInput.setHintTextColor(Color.GRAY);
+        kbdInput.setSingleLine(true);
+        kbdInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        kbdInput.setBackgroundColor(Color.rgb(20, 13, 7));
+        kbdInput.setPadding(dp(10), dp(6), dp(10), dp(6));
+        kbdInput.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(Editable s) {
+                if (!settingText) {
+                    Mobile.keyboardText(s.toString());
+                }
+            }
+        });
+        kbdInput.setOnEditorActionListener((v, actionId, event) -> {
+            if (event == null || event.getAction() == KeyEvent.ACTION_DOWN) {
+                Mobile.keyboardEnter();
+            }
+            return true;
+        });
+        kbdBar.addView(kbdInput, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        Button ok = new Button(this);
+        ok.setText("OK");
+        ok.setTextColor(WOOD);
+        ok.setTypeface(Typeface.DEFAULT_BOLD);
+        GradientDrawable okBg = new GradientDrawable();
+        okBg.setColor(GOLD);
+        okBg.setCornerRadius(dp(8));
+        ok.setBackground(okBg);
+        ok.setOnClickListener(v -> {
+            closeBar();
+            Mobile.keyboardClosed();
+        });
+        LinearLayout.LayoutParams okLp = new LinearLayout.LayoutParams(dp(64), dp(40));
+        okLp.leftMargin = dp(8);
+        kbdBar.addView(ok, okLp);
+        return kbdBar;
+    }
+
+    private void closeBar() {
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        imm.hideSoftInputFromWindow(kbdInput.getWindowToken(), 0);
+        kbdInput.clearFocus();
+        kbdBar.setVisibility(View.GONE);
+        gameView.requestFocus();
+        hideSystemBars();
+    }
+
+    // Appelé par le jeu (Go) : ouvre la barre et le clavier du téléphone.
+    @Override
+    public void showKeyboard(String label, String value, boolean password, boolean numeric, boolean hasNext) {
+        runOnUiThread(() -> {
+            kbdLabel.setText(label);
+            int type = numeric ? InputType.TYPE_CLASS_NUMBER : InputType.TYPE_CLASS_TEXT;
+            if (password) {
+                type = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD;
+            } else if (!numeric) {
+                type |= InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+            }
+            kbdInput.setInputType(type);
+            kbdInput.setImeOptions((hasNext ? EditorInfo.IME_ACTION_NEXT : EditorInfo.IME_ACTION_DONE)
+                    | EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN);
+            settingText = true;
+            kbdInput.setText(value);
+            kbdInput.setSelection(kbdInput.getText().length());
+            settingText = false;
+            kbdBar.setVisibility(View.VISIBLE);
+            kbdInput.requestFocus();
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            imm.restartInput(kbdInput);
+            imm.showSoftInput(kbdInput, InputMethodManager.SHOW_IMPLICIT);
+        });
+    }
+
+    @Override
+    public void setKeyboardText(String value) {
+        runOnUiThread(() -> {
+            if (value.equals(kbdInput.getText().toString())) {
+                return;
+            }
+            settingText = true;
+            kbdInput.setText(value);
+            kbdInput.setSelection(kbdInput.getText().length());
+            settingText = false;
+        });
+    }
+
+    @Override
+    public void hideKeyboard() {
+        runOnUiThread(this::closeBar);
+    }
+
+    // ---------- Mises à jour ----------
+
+    // Appelé par le jeu quand le nouvel APK est téléchargé et vérifié.
+    // Renvoie "" si l'installeur d'Android s'ouvre, sinon un message.
+    @Override
+    public String installAPK(String path) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !getPackageManager().canRequestPackageInstalls()) {
+            // Première mise à jour : Android demande d'autoriser SeaDogs à
+            // installer des applis. On ouvre le bon réglage directement.
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Exception ignored) {
+                }
+            });
+            return "Autorise SeaDogs à installer des applis, reviens ici puis appuie sur Réessayer.";
+        }
+        try {
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".updates", new File(path));
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, "application/vnd.android.package-archive");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+            return "";
+        } catch (Exception e) {
+            return "Impossible d'ouvrir l'installeur : " + e.getMessage();
+        }
+    }
+
+    // ---------- Erreur grave ----------
+
+    void showFatalError(Exception e) {
+        runOnUiThread(() -> new AlertDialog.Builder(this)
+                .setTitle("SeaDogs a rencontré un problème")
+                .setMessage(String.valueOf(e.getMessage()) + "\n\nVersion " + Mobile.version())
+                .setPositiveButton("Fermer", (d, w) -> finish())
+                .setCancelable(false)
+                .show());
+    }
+}

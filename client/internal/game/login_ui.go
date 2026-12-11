@@ -41,10 +41,13 @@ func (g *Game) UpdateLogin() error {
 					err := PerformUpdate(info, func(p float64) { g.ui.UpdateProgress = p })
 					if err != nil {
 						g.ui.UpdateError = err.Error()
-						g.ui.UpdateInProgress = false
 					}
+					// PC : le jeu a redémarré avant d'arriver ici. Android :
+					// l'installeur est ouvert ; si le joueur l'annule, le
+					// bouton permet de le rouvrir.
+					g.ui.UpdateInProgress = false
 				}()
-			case later.has(cmx, cmy):
+			case later.has(cmx, cmy) && !updateMandatory:
 				g.ui.ShowUpdateModal = false
 			}
 		}
@@ -186,7 +189,7 @@ func (g *Game) canResumeSession() bool {
 }
 
 func (g *Game) attemptLogin() {
-	if g.ui.LoginBusy {
+	if g.ui.LoginBusy || waitingForUpdateCheck(g) {
 		return
 	}
 	resume := g.canResumeSession()
@@ -270,6 +273,9 @@ func (g *Game) forgetSession() {
 }
 
 func (g *Game) attemptRegister() {
+	if waitingForUpdateCheck(g) {
+		return
+	}
 	if g.ui.Username == "" || g.ui.Password == "" {
 		g.ui.LoginError = "Champs vides"
 		return
@@ -494,6 +500,9 @@ func (g *Game) drawUpdateModal(screen *ebiten.Image) {
 	drawThemePanel(screen, cx-bw/2, cy-bh/2, bw, bh, 18)
 	drawText(screen, "Mise à jour disponible", titleFace(34), cx, cy-bh/2+22, themeGold, alignCenter)
 	drawText(screen, "Une nouvelle version de SeaDogs est prête.", bodyFace(15, false), cx, cy-50, themeText, alignCenter)
+	if updateInstallerOpened && g.ui.UpdateError == "" && !g.ui.UpdateInProgress {
+		drawText(screen, "Appuie sur « Mettre à jour » dans la fenêtre d'Android.", bodyFace(13, false), cx, cy-20, themeGold, alignCenter)
+	}
 	if g.ui.UpdateError != "" {
 		drawText(screen, ellipsize(g.ui.UpdateError, bodyFace(13, false), bw-40), bodyFace(13, false), cx, cy-20, themeOrange, alignCenter)
 	}
@@ -527,7 +536,19 @@ func (g *Game) drawUpdateModal(screen *ebiten.Image) {
 		label = "Réessayer"
 	}
 	drawText(screen, label, titleFace(26), cx, install.y+9, themeInk, alignCenter)
-	drawText(screen, "Plus tard", bodyFace(14, false), cx, later.y+7, themeMuted, alignCenter)
+	if !updateMandatory {
+		drawText(screen, "Plus tard", bodyFace(14, false), cx, later.y+7, themeMuted, alignCenter)
+	}
+}
+
+// waitingForUpdateCheck : sur Android la mise à jour est obligatoire, donc
+// on attend la réponse du serveur avant de laisser se connecter.
+func waitingForUpdateCheck(g *Game) bool {
+	if !updateMandatory || !updatesEnabled() || updateCheckDone.Load() {
+		return false
+	}
+	g.ui.LoginError = "Recherche de mise à jour, un instant…"
+	return true
 }
 
 // Mot de passe masqué : des points dessinés un par un, tous identiques.

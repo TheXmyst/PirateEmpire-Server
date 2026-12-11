@@ -2,7 +2,10 @@
 
 package game
 
-import "errors"
+import (
+	"errors"
+	"sync/atomic"
+)
 
 // Dans le navigateur, il n'y a rien à mettre à jour : recharger la page
 // suffit pour avoir la dernière version.
@@ -22,3 +25,11 @@ func PerformUpdate(info UpdateInfo, progress func(float64)) error {
 }
 
 func CleanupOldUpdate() {}
+
+const updateMandatory = false
+
+var updateInstallerOpened bool
+
+var updatesEnabled = func() bool { return false }
+
+var updateCheckDone atomic.Bool

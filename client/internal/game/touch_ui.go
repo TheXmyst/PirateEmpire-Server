@@ -322,4 +322,5 @@ func textFieldByID(id string) (textField, bool) {
 // Dans le navigateur, Ebiten le fait en redessinant chaque forme dans une
 // image 2x plus grande puis en la réduisant : avec ~300 formes par écran,
 // ça écroulait les téléphones (7-9 images/s). Sur PC on le garde.
-var vecAA = !IsWebBuild
+// L'appli Android fait pareil (même technique, même coût sur téléphone).
+var vecAA = !IsWebBuild && !isAndroid

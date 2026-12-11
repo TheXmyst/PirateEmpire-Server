@@ -33,6 +33,27 @@ main() {
 	EXE_SHA="$(sha256sum "$REPO_DIR/download.new/SeaDogs.exe" | cut -d' ' -f1)"
 	printf '{"version":"%s","file":"SeaDogs.exe","sha256":"%s"}\n' "$CLIENT_VERSION" "$EXE_SHA" > "$REPO_DIR/download.new/version.json"
 
+	echo "Compilation de l'appli Android (/download/SeaDogs.apk)..."
+	# Seulement si deploy/setup_android.sh a été lancé une fois (outils + clé).
+	ANDROID_ENV=/etc/seadogs/android.env
+	OLD_DL="$APP_DIR/download"
+	if [ ! -f "$ANDROID_ENV" ]; then
+		echo "  (pas encore installée sur ce serveur : lance une fois ./deploy/setup_android.sh)"
+	elif [ -f "$OLD_DL/SeaDogs.apk" ] && grep -q "\"version\":\"$CLIENT_VERSION\"" "$OLD_DL/version-android.json" 2>/dev/null; then
+		echo "  Jeu inchangé : on garde l'APK actuel."
+		cp "$OLD_DL/SeaDogs.apk" "$OLD_DL/version-android.json" "$REPO_DIR/download.new/"
+	elif (set -a; . "$ANDROID_ENV"; set +a; CLIENT_VERSION="$CLIENT_VERSION" ./client/android/build.sh "$REPO_DIR/download.new"); then
+		APK_SHA="$(sha256sum "$REPO_DIR/download.new/SeaDogs.apk" | cut -d' ' -f1)"
+		printf '{"version":"%s","file":"SeaDogs.apk","sha256":"%s"}\n' "$CLIENT_VERSION" "$APK_SHA" > "$REPO_DIR/download.new/version-android.json"
+	else
+		# Un souci côté Android ne doit pas bloquer la mise à jour du serveur.
+		echo "  ATTENTION : l'APK n'a pas pu être compilé (voir le message au-dessus)."
+		echo "  Le serveur est quand même mis à jour ; les joueurs gardent l'ancienne appli."
+		if [ -f "$OLD_DL/SeaDogs.apk" ]; then
+			cp "$OLD_DL/SeaDogs.apk" "$OLD_DL/version-android.json" "$REPO_DIR/download.new/" 2>/dev/null || true
+		fi
+	fi
+
 	echo "Sauvegarde de la base avant mise à jour..."
 	mkdir -p "$APP_DIR/backups"
 	if [ -f "$APP_DIR/seadogs.db" ]; then

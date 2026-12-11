@@ -27,11 +27,18 @@ func readAsset(path string) ([]byte, error) {
 	return fs.ReadFile(assetsFS, path)
 }
 
+// userDataDir : si rempli (appli Android), les fichiers du joueur vont là.
+var userDataDir string
+
 // userFilePath : les fichiers du joueur vont à côté du .exe, même si le jeu
 // est lancé depuis un autre dossier (raccourci, relance après mise à jour).
 func userFilePath(name string) string {
 	if filepath.IsAbs(name) {
 		return name
+	}
+	// Appli Android : dossier privé de l'appli (donné au lancement).
+	if userDataDir != "" {
+		return filepath.Join(userDataDir, name)
 	}
 	if exe, err := os.Executable(); err == nil {
 		if exe, err = filepath.EvalSymlinks(exe); err == nil {
