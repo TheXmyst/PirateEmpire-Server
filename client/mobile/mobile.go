@@ -55,7 +55,8 @@ func Back()                 { game.AndroidBack() }
 // Start a donné les dossiers de l'appli (sinon la session mémorisée et les
 // réglages ne seraient pas retrouvés).
 type lazyGame struct {
-	g *game.Game
+	g            *game.Game
+	lastW, lastH int
 }
 
 func (l *lazyGame) ready() bool {
@@ -86,10 +87,24 @@ func (l *lazyGame) Draw(screen *ebiten.Image) {
 }
 
 func (l *lazyGame) Layout(w, h int) (int, int) {
+	// Au tout premier instant, Android peut annoncer un écran de taille 0
+	// (la vue n'est pas encore placée) : Ebiten planterait en créant une
+	// image vide. On garde alors la dernière vraie taille (ou 1280x720).
+	if w <= 0 || h <= 0 {
+		if l.lastW > 0 && l.lastH > 0 {
+			return l.lastW, l.lastH
+		}
+		return 1280, 720
+	}
 	if l.g == nil {
 		return w, h
 	}
-	return l.g.Layout(w, h)
+	lw, lh := l.g.Layout(w, h)
+	if lw <= 0 || lh <= 0 {
+		lw, lh = w, h
+	}
+	l.lastW, l.lastH = lw, lh
+	return lw, lh
 }
 
 func init() {
