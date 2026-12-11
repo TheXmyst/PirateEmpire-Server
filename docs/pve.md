@@ -17,12 +17,12 @@ Armada), galions puis vaisseaux de guerre (VdG) :
 | 1 Épaves | 1 sloop abîmé (80 % de coque) | 1 sloop | — | 1 500 (1 000 or, 500 bois) | 5 % |
 | 2 Chasseurs | 2 brigantins | 3 brigantins | 3 sloops | 4 500 (1 500 or, 1 200 bois, 900 pierre, 900 rhum) | 20 % |
 | 3 Flibustiers | 2 frégates | 3 frégates | 2 brigantins + 1 frégate | 6 750 (2 250 or, 1 800 bois, 1 350 pierre, 1 350 rhum) | 30 % |
-| 4 Armada | 1 galion + 2 frégates | 3 galions | 3 frégates | 10 000 (3 000 / 3 000 / 2 000 / 2 000) | 40 % |
-| 5 Escadre de guerre | 2 galions + 1 frégate (moral 75) | 4 galions | 3 galions | 12 500 (3 750 / 3 750 / 2 500 / 2 500) | 45 % |
-| 6 Flotte de ligne | 3 galions (moral 75) | 5 galions | 5 frégates | 15 000 (4 500 / 4 500 / 3 000 / 3 000) | 50 % |
-| 7 Vaisseau amiral | 1 VdG + 2 galions (moral 80) | 3 VdG | 2 VdG + 1 galion | 18 000 (5 400 / 5 400 / 3 600 / 3 600) | 60 % |
-| 8 Flotte impériale | 2 VdG + 1 galion (moral 85) | 4 VdG | 3 VdG | 21 000 (6 300 / 6 300 / 4 200 / 4 200) | 75 % |
-| 9 Armada légendaire | 3 VdG (moral 90) | 5 VdG | 4 VdG | 24 000 (7 200 / 7 200 / 4 800 / 4 800) | 100 % |
+| 4 Armada | 1 galion + 2 frégates | 3 galions | 3 frégates | 20 000 (6 000 or, 6 000 bois, 4 000 pierre, 4 000 rhum) | 40 % |
+| 5 Escadre de guerre | 2 galions + 1 frégate (moral 75) | 4 galions | 3 galions | 28 000 (8 400 or, 8 400 bois, 5 600 pierre, 5 600 rhum) | 45 % |
+| 6 Flotte de ligne | 3 galions (moral 75) | 5 galions | 5 frégates | 36 000 (10 800 / 10 800 / 7 200 / 7 200) | 50 % |
+| 7 Vaisseau amiral | 1 VdG + 2 galions (moral 80) | 3 VdG | 2 VdG + 1 galion | 48 000 (14 400 / 14 400 / 9 600 / 9 600) | 60 % |
+| 8 Flotte impériale | 2 VdG + 1 galion (moral 85) | 4 VdG | 3 VdG | 60 000 (18 000 / 18 000 / 12 000 / 12 000) | 75 % |
+| 9 Armada légendaire | 3 VdG (moral 90) | 5 VdG | 4 VdG | 80 000 (24 000 / 24 000 / 16 000 / 16 000) | 100 % |
 
 Réputation par victoire : 10, 50, 200, 500, 800, 1 200, 1 800, 2 500, 3 500
 (`engine/reputation.go`). Sans capitaine ; dans la vraie partie, le
@@ -35,10 +35,11 @@ du temps et que la colonne « Bat » gagne au plus 10 %. Si tu changes une
 composition ou un moral, relance `go test ./internal/economy/`.
 
 Le butin reste plafonné par la cale (réglage de chargement 100, 125 ou
-150 %). Depuis le 11/12/2026, dès le palier 4 il vaut pile la cale d'une
-flotte de la même composition que la cible (3 : 3 : 2 : 2 en or, bois,
-pierre, rhum ; `TestPveLootFitsHold`) : rien n'est perdu faute de place.
-Choix de Kevin : pas de caisses dans le Sac pour le surplus.
+150 %). Cales agrandies le 11/12/2026 (sloop 1 500, brigantin 2 500,
+frégate 4 000, galion 12 000, vaisseau de guerre 27 000) : le butin de
+chaque palier tient dans la cale, chargée à 100 %, d'une flotte de la même
+composition que la cible (`TestPveLootFitsHold`). Une flotte plus petite
+laisse toujours le surplus sur l'épave.
 
 Les cibles sont communes à toute la mer : voir « Cibles partagées » plus bas.
 

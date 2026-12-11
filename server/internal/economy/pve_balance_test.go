@@ -152,8 +152,7 @@ func TestPveFixedCompositions(t *testing.T) {
 }
 
 func TestPveLootPerTier(t *testing.T) {
-	// Dès le palier 4 : la cale pleine d'une flotte de la même composition (11/12/2026).
-	want := map[int]float64{1: 1500, 2: 4500, 3: 6750, 4: 10000, 5: 12500, 6: 15000, 7: 18000, 8: 21000, 9: 24000}
+	want := map[int]float64{1: 1500, 2: 4500, 3: 6750, 4: 20000, 5: 28000, 6: 36000, 7: 48000, 8: 60000, 9: 80000}
 	for tier, total := range want {
 		sum := 0.0
 		loot := PveLoot(tier)
@@ -202,10 +201,10 @@ func TestPveDefeatSinkRate(t *testing.T) {
 	}
 }
 
-// Dès le palier 4, le butin tient pile dans la cale d'une flotte de la même
-// composition que la cible : rien n'est perdu faute de place.
+// Cales agrandies le 11/12/2026 : le butin de chaque palier tient dans la
+// cale (chargement 100 %) d'une flotte de la même composition que la cible.
 func TestPveLootFitsHold(t *testing.T) {
-	for tier := 4; tier <= PveTierCount(); tier++ {
+	for tier := 1; tier <= PveTierCount(); tier++ {
 		hold := 0.0
 		for _, s := range GetPveTier(tier).Ships {
 			hold += ShipCargoCapacity(s)

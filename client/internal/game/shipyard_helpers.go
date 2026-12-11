@@ -532,19 +532,19 @@ func (g *Game) getAvailableShipTypes() []shipTypeEntry {
 	g.ensureShipCatalog()
 	list := []shipTypeEntry{
 		{ID: "sloop", Name: "Sloop", ReqLevel: 1, RequiredTech: "tech_naval_1",
-			Stats: "Éclaireur et récolte.\nPV 100 | Feu 14 | Cargo 1 000 | Récolte 0,6",
+			Stats: "Éclaireur et récolte.\nPV 100 | Feu 14 | Cargo 1 500 | Récolte 0,6",
 			Cost:  map[domain.ResourceType]float64{domain.Wood: 2500, domain.Gold: 1000}, BuildTime: "1h"},
 		{ID: "brigantine", Name: "Brigantin", ReqLevel: 5, RequiredTech: "tech_naval_2",
-			Stats: "Polyvalent.\nPV 250 | Feu 27 | Cargo 1 800 | Récolte 0,7",
+			Stats: "Polyvalent.\nPV 250 | Feu 27 | Cargo 2 500 | Récolte 0,7",
 			Cost:  map[domain.ResourceType]float64{domain.Wood: 7000, domain.Gold: 4000, domain.Rum: 500, domain.Stone: 1500}, BuildTime: "2h"},
 		{ID: "frigate", Name: "Frégate", ReqLevel: 10, RequiredTech: "tech_naval_3",
-			Stats: "Chasseur (dégâts).\nPV 500 | Feu 62 | Cargo 2 500 | Récolte 0,85",
+			Stats: "Chasseur (dégâts).\nPV 500 | Feu 62 | Cargo 4 000 | Récolte 0,85",
 			Cost:  map[domain.ResourceType]float64{domain.Wood: 16000, domain.Gold: 10000, domain.Rum: 1000, domain.Stone: 4000}, BuildTime: "4h"},
 		{ID: "galleon", Name: "Galion", ReqLevel: 15, RequiredTech: "tech_naval_4",
-			Stats: "Tank et cargo.\nPV 1 200 | Feu 90 | Cargo 5 000 | Récolte 1",
+			Stats: "Tank et cargo.\nPV 1 200 | Feu 90 | Cargo 12 000 | Récolte 1",
 			Cost:  map[domain.ResourceType]float64{domain.Wood: 70000, domain.Gold: 50000, domain.Rum: 5000, domain.Stone: 30000}, BuildTime: "8h"},
 		{ID: "manowar", Name: "Vaisseau de Guerre", ReqLevel: 25, RequiredTech: "tech_naval_5",
-			Stats: "Ligne lourde.\nPV 3 000 | Feu 240 | Cargo 8 000 | Récolte 1,4",
+			Stats: "Ligne lourde.\nPV 3 000 | Feu 240 | Cargo 27 000 | Récolte 1,4",
 			Cost:  map[domain.ResourceType]float64{domain.Wood: 250000, domain.Gold: 180000, domain.Rum: 20000, domain.Stone: 100000}, BuildTime: "24h"},
 	}
 	for i := range list {

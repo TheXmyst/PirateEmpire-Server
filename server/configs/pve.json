@@ -100,10 +100,10 @@
             "captain_level_max": 50,
             "captain_rarity": "rare",
             "loot": {
-                "gold": 3000,
-                "wood": 3000,
-                "stone": 2000,
-                "rum": 2000
+                "gold": 6000,
+                "wood": 6000,
+                "stone": 4000,
+                "rum": 4000
             },
             "ticket_chance": 0.4,
             "share": 0.1,
@@ -132,10 +132,10 @@
                 "eq_common_weapon"
             ],
             "loot": {
-                "gold": 3750,
-                "wood": 3750,
-                "stone": 2500,
-                "rum": 2500
+                "gold": 8400,
+                "wood": 8400,
+                "stone": 5600,
+                "rum": 5600
             },
             "ticket_chance": 0.45,
             "share": 0.08,
@@ -165,10 +165,10 @@
                 "eq_common_weapon"
             ],
             "loot": {
-                "gold": 4500,
-                "wood": 4500,
-                "stone": 3000,
-                "rum": 3000
+                "gold": 10800,
+                "wood": 10800,
+                "stone": 7200,
+                "rum": 7200
             },
             "ticket_chance": 0.5,
             "share": 0.06,
@@ -198,10 +198,10 @@
                 "eq_common_weapon"
             ],
             "loot": {
-                "gold": 5400,
-                "wood": 5400,
-                "stone": 3600,
-                "rum": 3600
+                "gold": 14400,
+                "wood": 14400,
+                "stone": 9600,
+                "rum": 9600
             },
             "ticket_chance": 0.6,
             "share": 0.04,
@@ -232,10 +232,10 @@
                 "eq_common_necklace"
             ],
             "loot": {
-                "gold": 6300,
-                "wood": 6300,
-                "stone": 4200,
-                "rum": 4200
+                "gold": 18000,
+                "wood": 18000,
+                "stone": 12000,
+                "rum": 12000
             },
             "ticket_chance": 0.75,
             "share": 0.03,
@@ -266,10 +266,10 @@
                 "eq_common_necklace"
             ],
             "loot": {
-                "gold": 7200,
-                "wood": 7200,
-                "stone": 4800,
-                "rum": 4800
+                "gold": 24000,
+                "wood": 24000,
+                "stone": 16000,
+                "rum": 16000
             },
             "ticket_chance": 1.0,
             "share": 0.02,
