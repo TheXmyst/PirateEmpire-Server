@@ -346,8 +346,8 @@
         {
             "id": "elite_2",
             "level": 2,
-            "name": "Kraken des abysses",
-            "sprite": "kraken",
+            "name": "Léviathan des abysses",
+            "sprite": "leviathan",
             "tier": 7,
             "ships": [
                 "manowar",
