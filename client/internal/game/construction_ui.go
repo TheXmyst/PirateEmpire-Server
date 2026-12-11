@@ -154,7 +154,7 @@ func (g *Game) DrawConstructionMenu(screen *ebiten.Image) {
 
 		// Icon
 		if item.Icon != nil {
-			op := &ebiten.DrawImageOptions{}
+			op := &ebiten.DrawImageOptions{Filter: ebiten.FilterLinear}
 			iw := item.Icon.Bounds().Dx()
 			scale := 64.0 / float64(iw)
 			op.GeoM.Scale(scale, scale)

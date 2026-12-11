@@ -171,36 +171,41 @@ func (g *Game) loadAssets() {
 		g.buildingSprites[t] = bs
 		return bs.img
 	}
-	g.iconTownhall = loadB("Hôtel de Ville", "resources/assets/townhall/Build_townhall_LvA.png")
-	g.iconSawmill = loadB("Scierie", "resources/assets/sawmill/build_sawmill_LvA.png")
-	g.iconGoldMine = loadB("Mine d'Or", "resources/assets/gold_mine/build_Goldmine_LvA.png")
-	g.iconStoneQuarry = loadB("Carrière", "resources/assets/stone_quarry/build_stonequarry_LvA.png")
-	g.iconWarehouse = loadB("Entrepôt", "resources/assets/warehouse/build_warehouse_LvA.png")
-	g.iconDistillery = loadB("Distillerie", "resources/assets/distillery/build_distillery_LvA.png")
+	// Nouvelle série (planches de Kevin, 11/12/2026) : largeur sur l'île en
+	// pixels monde. Académie et Chantier naval gardent l'ancien sprite.
+	const hdW, hdTownhallW = 385.0, 460.0
+	loadHD := func(t, path string, w float64) *ebiten.Image {
+		bs := loadBuildingSpriteHD(path, w)
+		if bs == nil {
+			return nil
+		}
+		g.buildingSprites[t] = bs
+		return bs.img
+	}
+	g.iconTownhall = loadHD("Hôtel de Ville", "resources/assets/townhall/Build_townhall_LvA.png", hdTownhallW)
+	g.iconSawmill = loadHD("Scierie", "resources/assets/sawmill/build_sawmill_LvA.png", hdW)
+	g.iconGoldMine = loadHD("Mine d'Or", "resources/assets/gold_mine/build_Goldmine_LvA.png", hdW)
+	g.iconStoneQuarry = loadHD("Carrière", "resources/assets/stone_quarry/build_stonequarry_LvA.png", hdW)
+	g.iconWarehouse = loadHD("Entrepôt", "resources/assets/warehouse/build_warehouse_LvA.png", hdW)
+	g.iconDistillery = loadHD("Distillerie", "resources/assets/distillery/build_distillery_LvA.png", hdW)
+	g.iconTavern = loadHD("Tavern", "resources/assets/Tavern/build_tavern_LvA.png", hdW)
+	g.iconMilitia = loadHD("Milice", "resources/assets/militia/build_millitia_LvA.png", hdW)
+	g.iconInfirmary = loadHD("Infirmary", "resources/assets/infirmary/build_infirmary_LvA.png", hdW)
+	g.iconForge = loadHD("Forge", "resources/assets/forge/build_forge_LvA.png", hdW)
 	g.iconShipyard = loadB("Chantier Naval", "resources/assets/shipyard/build_shipyard_LvA.png")
 	g.iconAcademy = loadB("Académie", "resources/assets/academy/build_academy_LvA.png")
-	g.iconTavern = loadB("Tavern", "resources/assets/Tavern/build_tavern_LvA.png")
-	g.iconMilitia = loadB("Milice", "resources/assets/militia/build_millitia_LvA.png")
-	if g.iconMilitia == nil {
-		g.iconMilitia = g.iconTavern // Use Tavern icon as fallback
-		g.buildingSprites["Milice"] = g.buildingSprites["Tavern"]
+
+	// Repli si une image manque : carré de couleur.
+	if g.iconInfirmary == nil {
+		inf := placeholderBuilding(color.NRGBA{255, 105, 180, 255})
+		g.buildingSprites["Infirmary"] = inf
+		g.iconInfirmary = inf.img
 	}
-
-	// Placeholder for Infirmary (sprite à venir)
-	inf := placeholderBuilding(color.NRGBA{255, 105, 180, 255})
-	g.buildingSprites["Infirmary"] = inf
-	g.iconInfirmary = inf.img
-
-	// Forge : carré rouge en attendant le sprite
-	forge := placeholderBuilding(color.NRGBA{200, 40, 40, 255})
-	g.buildingSprites["Forge"] = forge
-	g.iconForge = forge.img
-	// Draw simple text overlay if possible, or just rely on hovering/building name
-	// Basic pixel "cross" or similar could be added here
-	// Horizontal bar
-	// uiFillRect(g.iconInfirmary, 16, 28, 32, 8, color.White, vecAA)
-	// Vertical bar
-	// uiFillRect(g.iconInfirmary, 28, 16, 8, 32, color.White, vecAA)
+	if g.iconForge == nil {
+		forge := placeholderBuilding(color.NRGBA{200, 40, 40, 255})
+		g.buildingSprites["Forge"] = forge
+		g.iconForge = forge.img
+	}
 
 	g.iconHammer1 = loadImage("resources/images/icon_hammer_1.png")
 
