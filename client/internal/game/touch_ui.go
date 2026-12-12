@@ -86,6 +86,10 @@ func (g *Game) Update() error {
 	g.updatePointer()
 	g.updateSettingsUI() // avant le reste : la fenêtre prend le pointeur
 	applyScrollZones()
+	// Le clavier du téléphone avant la fenêtre Profil : elle prend le toucher
+	// (capturePointer), et l'appli Android n'ouvrirait plus le clavier en
+	// touchant ses champs.
+	syncSoftKeyboard(g)
 	g.updateProfileUI() // après le défilement (sa grille défile), avant le jeu
 	// Tutoriel : sa bulle prend ses clics, et en phase guidée il bloque ceux
 	// qui sortent de la cible (avant que le reste du jeu ne les voie).
@@ -98,7 +102,6 @@ func (g *Game) Update() error {
 	if isMouseJustPressed(ebiten.MouseButtonLeft) && !g.ui.ShowPrereqModal {
 		pointer.clickForDraw = true
 	}
-	syncSoftKeyboard(g)
 	err := g.updateGame()
 	diag.update += time.Since(t0)
 	diag.updates++

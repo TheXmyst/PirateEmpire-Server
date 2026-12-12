@@ -136,8 +136,8 @@ func (g *Game) openProfile() {
 	p.focus = profFocusNone
 	p.confirm = false
 	p.msg, p.msgErr = "", false
-	p.name = g.player.Username
-	p.island = g.islandName()
+	// Champs vides : sur téléphone, pas besoin d'effacer l'ancien nom.
+	p.name, p.island = "", ""
 	p.scroll = 0
 	pointer.clickForDraw = false // le clic qui ouvre ne clique pas dedans
 	if p.loading {
@@ -191,7 +191,7 @@ func (g *Game) askUsername() {
 	switch {
 	case g.usernameLocked():
 		p.say("Ton pseudo a déjà été changé, il est définitif.", true)
-	case name == g.player.Username:
+	case name == "" || name == g.player.Username:
 		p.say("Écris ton nouveau pseudo dans la case.", true)
 	case !validUsernameClient(name):
 		p.say("Pseudo : 3 à 20 caractères, lettres, chiffres, _ ou -", true)
@@ -257,7 +257,7 @@ func (g *Game) renameIsland() {
 	case g.islandWait() != "":
 		p.say("Tu pourras renommer ton île le "+g.islandWait()+".", true)
 		return
-	case name == g.islandName():
+	case name == "" || name == g.islandName():
 		p.say("Écris le nouveau nom de ton île dans la case.", true)
 		return
 	case utf8.RuneCountInString(name) < 3:
@@ -463,9 +463,9 @@ func (g *Game) drawProfileUI(screen *ebiten.Image) {
 	wait := g.islandWait()
 	if wait == "" {
 		registerTextField(textField{id: "profile-island", x: L.islField.x, y: L.islField.y, w: L.islField.w, h: L.islField.h,
-			value: &p.island, focused: p.focus == profFocusIsland, label: "Nom de l'île"})
+			value: &p.island, focused: p.focus == profFocusIsland, label: "Nouveau nom de l'île"})
 	}
-	drawInputField(screen, L.islField.x, L.islField.y, L.islField.w, L.islField.h, p.island, "Nom de l'île", p.focus == profFocusIsland)
+	drawInputField(screen, L.islField.x, L.islField.y, L.islField.w, L.islField.h, p.island, "Nouveau nom de l'île", p.focus == profFocusIsland)
 	kind = btnPrimary
 	if wait != "" || busy {
 		kind = btnDisabled
