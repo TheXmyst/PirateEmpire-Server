@@ -370,13 +370,22 @@ var techEffectNames = map[string]string{
 	"storage_wood": "Stockage de bois", "storage_stone": "Stockage de pierre",
 	"storage_gold": "Stockage d'or", "storage_rum": "Stockage de rhum",
 	"speed_bonus": "Vitesse des navires", "travel_time": "Temps de trajet",
-	"research_reduce": "Durée des recherches", "build_reduce": "Durée des constructions",
-	"wind_bonus": "Bonus de vent", "counter_wind": "Vent contraire", "crew_damage": "Dégâts de l'équipage",
+	"research_reduce": "Temps de recherche", "build_reduce": "Temps de construction",
+	"wind_bonus": "Vent favorable", "counter_wind": "Pénalité de vent contraire", "crew_damage": "Dégâts de l'équipage",
 	"crew_hp": "Vie de l'équipage", "extra_ships": "Navires par flotte", "extra_queue": "File de construction",
 	"guerrier_bonus": "Bonus guerriers", "archer_bonus": "Bonus archers", "fusilier_bonus": "Bonus fusiliers",
-	"triangle_bonus": "Avantage d'unités", "triangle_malus": "Désavantage d'unités",
+	"triangle_bonus": "Avantage d'unités", "triangle_malus": "Pénalité d'unités contrées",
 	"crew_loss_reduce": "Pertes d'équipage", "loot_bonus": "Butin",
 	"repair_wood": "Coût de réparation (bois)", "repair_gold": "Coût de réparation (or)", "repair_global": "Coût de réparation",
+}
+
+// techReducingEffects : effets qui RÉDUISENT quelque chose (durée, coût,
+// pertes, pénalité). Le serveur les applique en x(1 - v), donc on les
+// affiche « -x % » ; tous les autres effets sont des hausses « +x % ».
+var techReducingEffects = map[string]bool{
+	"research_reduce": true, "build_reduce": true, "travel_time": true,
+	"repair_wood": true, "repair_gold": true, "repair_global": true,
+	"crew_loss_reduce": true, "counter_wind": true, "triangle_malus": true,
 }
 
 func formatTechEffect(k string, v float64) string {
@@ -384,11 +393,41 @@ func formatTechEffect(k string, v float64) string {
 	if name == "" {
 		name = k
 	}
+	if techReducingEffects[k] {
+		v = -math.Abs(v)
+	}
 	val := fmt.Sprintf("%+.0f %%", v*100)
 	if k == "extra_ships" || k == "extra_queue" {
 		val = fmt.Sprintf("%+.0f", v)
 	}
 	return name + " " + val
+}
+
+// techResearchReduction : réduction de durée de recherche comme le serveur la
+// calcule (api/handlers.go) : technos research_reduce + Académie (-0,75 % par
+// niveau au-delà de 5), plafonnée à 90 %.
+func techResearchReduction(data CTechRoot, unlocked []string, academyLevel int) float64 {
+	own := make(map[string]bool, len(unlocked))
+	for _, id := range unlocked {
+		own[id] = true
+	}
+	r := 0.0
+	for _, list := range [][]CTechnology{data.Economy, data.Naval, data.Combat, data.Logistics} {
+		for _, t := range list {
+			if own[t.ID] {
+				r += t.Effects["research_reduce"]
+			}
+		}
+	}
+	if academyLevel > 5 {
+		r += float64(academyLevel-5) * 0.0075
+	}
+	return math.Min(0.9, math.Max(0, r))
+}
+
+// techResearchDuration : durée réelle d'une recherche (en secondes).
+func techResearchDuration(baseSec int, reduction float64) int {
+	return int(float64(baseSec) * (1 - reduction))
 }
 
 // drawTechDetail : panneau de droite pour la technologie sélectionnée.
@@ -425,7 +464,12 @@ func (ui *TechUI) drawTechDetail(screen *ebiten.Image, g *Game, t CTechnology, i
 	if drawCost(screen, row2, island.Resources, px, cy) > 0 {
 		cy += 18
 	}
-	drawText(screen, "Durée "+formatDuration(t.TimeSec), bodyFace(13, false), px, cy+2, themeMuted, alignLeft)
+	red := techResearchReduction(ui.Data, g.player.UnlockedTechs, g.finishedBuildingLevel("Académie"))
+	drawText(screen, "Durée "+formatDuration(techResearchDuration(t.TimeSec, red)), bodyFace(13, false), px, cy+2, themeMuted, alignLeft)
+	if red > 0 {
+		cy += 17
+		drawText(screen, fmt.Sprintf("Base %s, bonus -%.1f %%", formatDuration(t.TimeSec), red*100), bodyFace(12, false), px, cy+2, themeGreen, alignLeft)
+	}
 	cy += 24
 
 	thOK := g.finishedBuildingLevel("Hôtel de Ville") >= t.ReqTH
