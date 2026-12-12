@@ -29,9 +29,12 @@ type UIState struct {
 	Password     string
 	IsTypingUser bool
 	IsTypingPass bool
-	LoginError   string
-	CaretTimer   int
-	RememberMe   bool
+	// Inscription : mot de passe retapé, pour éviter les fautes de frappe.
+	PasswordConfirm string
+	IsTypingConfirm bool
+	LoginError      string
+	CaretTimer      int
+	RememberMe      bool
 	// SavedUser / SavedToken : session gardée par « Se souvenir de moi ». Tant
 	// que le pseudo n'a pas changé et que le mot de passe est vide, « SET SAIL »
 	// reprend cette session sans redemander le mot de passe.
