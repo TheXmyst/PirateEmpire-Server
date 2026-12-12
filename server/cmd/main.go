@@ -327,6 +327,12 @@ func main() {
 		protected.POST("/guild/settings", api.SetGuildSettings)
 		protected.POST("/guild/leave", api.LeaveGuild)
 		protected.GET("/leaderboard/players", api.GetLeaderboardPlayers)
+
+		// Profil : pseudo (1 fois), nom de l'île (30 j), avatar
+		protected.GET("/profile", api.GetProfile)
+		protected.POST("/profile/username", api.ChangeUsername)
+		protected.POST("/profile/island-name", api.RenameIsland)
+		protected.POST("/profile/avatar", api.SetAvatar)
 		protected.GET("/leaderboard/guilds", api.GetLeaderboardGuilds)
 
 		// Quêtes de progression

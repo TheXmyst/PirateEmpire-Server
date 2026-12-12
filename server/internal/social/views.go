@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/profile"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -14,6 +15,7 @@ import (
 type PlayerCard struct {
 	ID         uuid.UUID  `json:"id"`
 	Username   string     `json:"username"`
+	Avatar     string     `json:"avatar,omitempty"` // template_id du capitaine choisi
 	Reputation int        `json:"reputation"`
 	GuildID    *uuid.UUID `json:"guild_id,omitempty"`
 	GuildName  string     `json:"guild_name,omitempty"`
@@ -104,12 +106,13 @@ func Cards(db *gorm.DB, ids []uuid.UUID) []PlayerCard {
 		}
 	}
 	names := guildNames(db, gids)
+	avatars := profile.AvatarsFor(db, ids)
 	for _, id := range ids {
 		p := byID[id]
 		if p == nil {
 			continue
 		}
-		c := PlayerCard{ID: p.ID, Username: p.Username, Reputation: p.Reputation, GuildID: p.GuildID}
+		c := PlayerCard{ID: p.ID, Username: p.Username, Avatar: avatars[p.ID], Reputation: p.Reputation, GuildID: p.GuildID}
 		if p.GuildID != nil {
 			c.GuildName = names[*p.GuildID]
 		}

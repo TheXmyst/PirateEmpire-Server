@@ -86,6 +86,7 @@ func (g *Game) Update() error {
 	g.updatePointer()
 	g.updateSettingsUI() // avant le reste : la fenêtre prend le pointeur
 	applyScrollZones()
+	g.updateProfileUI() // après le défilement (sa grille défile), avant le jeu
 	// Tutoriel : sa bulle prend ses clics, et en phase guidée il bloque ceux
 	// qui sortent de la cible (avant que le reste du jeu ne les voie).
 	g.updateTutorial()
@@ -125,6 +126,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		pointer.clickForDraw = false
 	}
 	g.drawGame(screen)
+	g.drawProfileUI(screen) // dans les zones de défilement : sa grille défile
 	endScrollZones()
 	if rumOpen {
 		pointer.clickForDraw = rumClick

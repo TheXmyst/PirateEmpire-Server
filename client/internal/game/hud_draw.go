@@ -196,15 +196,13 @@ func (g *Game) DrawHUD(screen *ebiten.Image) {
 func (g *Game) drawCaptainCard(screen *ebiten.Image) {
 	r := g.captainCardRect()
 	drawThemePanel(screen, r.x, r.y, r.w, r.h, r.h/2)
+	// Le cadre ouvre le profil (profile_ui.go) : léger reflet au survol.
+	if !g.IsModalOpen() && isHovered(r.x, r.y, r.w, r.h) {
+		fillRoundRect(screen, r.x+2, r.y+2, r.w-4, r.h-4, r.h/2-2, color.NRGBA{255, 255, 255, 22})
+	}
 	cx, cy := r.x+r.h/2, r.y+r.h/2
 	rad := float32(r.h/2 - 7)
-	vector.DrawFilledCircle(screen, float32(cx), float32(cy), rad, color.RGBA{110, 66, 30, 255}, vecAA)
-	vector.StrokeCircle(screen, float32(cx), float32(cy), rad, 2, themeGold, vecAA)
-	initial := "?"
-	if n := []rune(g.player.Username); len(n) > 0 {
-		initial = strings.ToUpper(string(n[0]))
-	}
-	drawText(screen, initial, titleFace(26), cx, cy-16, themeGold, alignCenter)
+	drawAvatar(screen, g.player.Avatar, g.player.Username, cx, cy, float64(rad), themeGold)
 	if g.isVip() {
 		// Couronne VIP posée sur le médaillon.
 		kx, ky := cx+float64(rad)*0.75, cy-float64(rad)*0.75

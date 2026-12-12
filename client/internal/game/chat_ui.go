@@ -24,6 +24,9 @@ func (g *Game) updateChatInput() {
 
 	g.updateChatSlide()
 	g.ui.ChatMinimized = false
+	if g.profile.open {
+		return // la fenêtre Profil a le clavier et le pointeur
+	}
 
 	if isMouseJustPressed(ebiten.MouseButtonLeft) {
 		mx, my := cursorPosition()
@@ -202,8 +205,9 @@ const (
 	chatTextPad    = 14.0 // marge gauche et droite des messages
 	chatTimeW      = 38.0 // place de l'heure « 15:04 »
 	chatAuthorMaxW = 110.0
-	chatWheelLines = 2   // lignes défilées par cran de molette
-	chatServerMax  = 256 // limite du serveur, en octets, pseudo compris
+	chatAvatarW    = 24.0 // petit médaillon de l'avatar avant le pseudo
+	chatWheelLines = 2    // lignes défilées par cran de molette
+	chatServerMax  = 256  // limite du serveur, en octets, pseudo compris
 )
 
 // chatLine : une ligne affichée du chat. Un long message en donne plusieurs ;
@@ -243,6 +247,9 @@ func (g *Game) chatLines() []chatLine {
 	for i, msg := range g.chatMessages {
 		author, body := chatParts(msg)
 		x := chatTextPad + chatTimeW
+		if msg.Avatar != "" {
+			x += chatAvatarW
+		}
 		if msg.Vip {
 			x += 17
 		}
@@ -418,6 +425,10 @@ func (g *Game) DrawChat(screen *ebiten.Image) {
 			}
 			if !ln.first {
 				authorClr = themeGoldDim
+			}
+			if msg.Avatar != "" {
+				drawAvatar(screen, msg.Avatar, author, x+11, lineY+9, 9, themeGoldDim)
+				x += chatAvatarW
 			}
 			if msg.Vip {
 				drawIcon(screen, "crown", x+7, lineY+8, 14, themeGold)
