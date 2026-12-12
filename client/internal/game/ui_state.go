@@ -235,19 +235,21 @@ type UIState struct {
 	InterceptTargetName      string // Target fleet name
 	InterceptAttackerName    string // Attacker fleet name
 
-	PveChases          map[string]string    // flotte -> cible PvE poursuivie (cibles partagées)
-	PveTargetsMutex    sync.RWMutex         // Protects PveTargets map/slice
-	PveTargets         []domain.PveTarget   // Cached PVE targets
-	PveTargetsBusy     bool                 // Loading targets
-	PveTargetsError    string               // Error loading targets
-	PveEngageBusy      bool                 // Engaging target
-	PveEngageError     string               // Error engaging
-	PveEngageErrorCode string               // Error code from server (reason_code)
-	ShowPveEngageError bool                 // Show engagement error modal
-	PveCombatResult    *domain.CombatResult // Combat result to display
-	ShowPveResultUI    bool                 // Show combat result UI
-	PveResultScroll    float64              // Scroll position for result UI
-	HoverPveTarget     string               // Hovered target ID
+	PveChases          map[string]string         // flotte -> cible PvE poursuivie (cibles partagées)
+	PveTargetsMutex    sync.RWMutex              // Protects PveTargets map/slice
+	PveTargets         []domain.PveTarget        // Cached PVE targets
+	PveTargetsBusy     bool                      // Loading targets
+	PveTargetsError    string                    // Error loading targets
+	PveEngageBusy      bool                      // Engaging target
+	PveEngageError     string                    // Error engaging
+	PveEngageErrorCode string                    // Error code from server (reason_code)
+	ShowPveEngageError bool                      // Show engagement error modal
+	PveCombatResult    *domain.CombatResult      // Combat result to display
+	ShowPveResultUI    bool                      // Show combat result UI
+	PveResultScroll    float64                   // Scroll position for result UI
+	PveResultReport    *domain.FleetCombatReport // rapport complet (butin, pertes) pour la bannière
+	PveResultDetail    bool                      // false : bannière ; true : rapport détaillé
+	HoverPveTarget     string                    // Hovered target ID
 
 	// Chat Overlay
 	ShowChat          bool    // Chat panel target visibility

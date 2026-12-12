@@ -131,6 +131,8 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	}
 	g.drawRumGate(screen)
 	g.drawTutorial(screen)
+	// Combat animé : par-dessus le jeu et le tutoriel.
+	g.drawCombatAnim(screen)
 	g.drawTouchButtons(screen)
 	g.drawSettingsUI(screen)
 	drawBrightness(screen) // en dernier : s'applique à tout l'écran

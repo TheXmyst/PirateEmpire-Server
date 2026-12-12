@@ -422,6 +422,9 @@ func handleChasingPvE(db *gorm.DB, fleet *domain.Fleet) {
 		// Élite battue : Larmes, fragments du capitaine de la semaine, parfois
 		// un Cœur (dans le Sac, pas dans la cale).
 		var drop *economy.EliteDrop
+		if e, ok := economy.GetPveElite(target.Elite); ok {
+			combatResult.EnemySprite = e.Sprite
+		}
 		if e, ok := economy.GetPveElite(target.Elite); ok && combatResult.Winner == "fleet_a" {
 			week, _ := economy.WeekCaptainFor(playerID, time.Now())
 			d := economy.RollEliteDrop(e, week, economy.PveRewardFactor(fleet, target.Tier), rand.New(rand.NewSource(time.Now().UnixNano())))

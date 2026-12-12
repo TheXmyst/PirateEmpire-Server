@@ -73,15 +73,16 @@ var fontChoices = []struct {
 }
 
 type gameSettings struct {
-	Brightness   float64 `json:"brightness"`    // 0.5 à 1.5 (1 = normal)
-	Music        float64 `json:"music"`         // 0 à 1
-	Muted        bool    `json:"muted"`         // son coupé
-	UIScale      float64 `json:"ui_scale"`      // voir uiScaleChoices
-	TextScale    float64 `json:"text_scale"`    // voir textScaleChoices
-	Font         string  `json:"font"`          // voir fontChoices
-	PirateTitles bool    `json:"pirate_titles"` // titres en police pirate
-	Quality      string  `json:"quality"`       // voir qualityChoices
-	LowRes       bool    `json:"low_res"`       // mer dessinée à 75 % puis agrandie
+	Brightness   float64 `json:"brightness"`     // 0.5 à 1.5 (1 = normal)
+	Music        float64 `json:"music"`          // 0 à 1
+	Muted        bool    `json:"muted"`          // son coupé
+	UIScale      float64 `json:"ui_scale"`       // voir uiScaleChoices
+	TextScale    float64 `json:"text_scale"`     // voir textScaleChoices
+	Font         string  `json:"font"`           // voir fontChoices
+	PirateTitles bool    `json:"pirate_titles"`  // titres en police pirate
+	Quality      string  `json:"quality"`        // voir qualityChoices
+	LowRes       bool    `json:"low_res"`        // mer dessinée à 75 % puis agrandie
+	NoCombatAnim bool    `json:"no_combat_anim"` // résultat direct, sans le combat animé
 }
 
 func defaultSettings() gameSettings {
