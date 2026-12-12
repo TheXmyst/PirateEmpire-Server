@@ -70,17 +70,23 @@ func (g *Game) UpdateLogin() error {
 	if clicked && lay.toggle.has(cmx, cmy) {
 		g.ui.IsRegisterMode = !g.ui.IsRegisterMode
 		g.ui.LoginError = "" // Clear errors when switching
+		g.ui.PasswordConfirm = ""
+		if g.ui.IsTypingConfirm {
+			g.setLoginFocus(loginFocusPass)
+		}
 	}
 
 	// Focus des champs.
 	if clicked {
 		switch {
 		case lay.user.has(cmx, cmy):
-			g.ui.IsTypingUser, g.ui.IsTypingPass = true, false
+			g.setLoginFocus(loginFocusUser)
 		case lay.pass.has(cmx, cmy):
-			g.ui.IsTypingUser, g.ui.IsTypingPass = false, true
+			g.setLoginFocus(loginFocusPass)
+		case g.ui.IsRegisterMode && lay.confirm.has(cmx, cmy):
+			g.setLoginFocus(loginFocusConfirm)
 		default:
-			g.ui.IsTypingUser, g.ui.IsTypingPass = false, false
+			g.setLoginFocus(loginFocusNone)
 		}
 	}
 
@@ -100,16 +106,22 @@ func (g *Game) UpdateLogin() error {
 		}
 	}
 	if isKeyJustPressed(ebiten.KeyTab) {
-		if g.ui.IsTypingUser {
-			g.ui.IsTypingUser = false
-			g.ui.IsTypingPass = true
-		} else {
-			g.ui.IsTypingUser = true
-			g.ui.IsTypingPass = false
+		// Pseudo -> mot de passe (-> confirmation en inscription) -> pseudo.
+		switch {
+		case g.ui.IsTypingUser:
+			g.setLoginFocus(loginFocusPass)
+		case g.ui.IsTypingPass && g.ui.IsRegisterMode:
+			g.setLoginFocus(loginFocusConfirm)
+		default:
+			g.setLoginFocus(loginFocusUser)
 		}
 	}
 
 	g.handleTextInput()
+	// Confirmation corrigée : le message d'erreur n'a plus lieu d'être.
+	if g.ui.LoginError == loginMismatchMsg && g.ui.PasswordConfirm == g.ui.Password {
+		g.ui.LoginError = ""
+	}
 	return nil
 }
 
@@ -126,12 +138,30 @@ func loginErrorText(err error) string {
 	return msg
 }
 
-// rememberBox : case « Se souvenir de moi » et son texte (zone cliquable).
+const loginMismatchMsg = "Les mots de passe ne correspondent pas"
+
+// Champ actif de l'écran de connexion.
+const (
+	loginFocusNone = iota
+	loginFocusUser
+	loginFocusPass
+	loginFocusConfirm
+)
+
+func (g *Game) setLoginFocus(f int) {
+	g.ui.IsTypingUser = f == loginFocusUser
+	g.ui.IsTypingPass = f == loginFocusPass
+	g.ui.IsTypingConfirm = f == loginFocusConfirm
+}
+
 // loginLayout : position de chaque élément de l'écran de connexion. Le dessin
 // (DrawLogin) et les clics (UpdateLogin) lisent les mêmes rectangles, ils ne
 // peuvent plus se décaler.
 type loginRects struct {
 	panel, user, pass, remember, main, toggle hudRect
+	// confirm : « Confirmer le mot de passe », en inscription seulement
+	// (vide en mode connexion).
+	confirm hudRect
 }
 
 const (
@@ -157,6 +187,34 @@ func (g *Game) loginLayout() loginRects {
 	px := w/2 - loginPanelW/2
 	fx := w/2 - loginFieldW/2
 	var r loginRects
+
+	// Inscription : un champ de plus (confirmation du mot de passe), le
+	// panneau s'allonge.
+	if g.ui.IsRegisterMode {
+		const regH = loginPanelH + 76
+		if bottom-top-6 < regH {
+			// Écran court : champs un peu moins hauts et plus serrés.
+			const ph = 368.0
+			py := math.Max(8, math.Min(top+2, bottom-ph))
+			r.panel = hudRect{px, py, loginPanelW, ph}
+			r.user = hudRect{fx, py + 58, loginFieldW, 40}
+			r.pass = hudRect{fx, py + 120, loginFieldW, 40}
+			r.confirm = hudRect{fx, py + 182, loginFieldW, 40}
+			r.remember = hudRect{fx, py + 228, loginFieldW, 24}
+			r.main = hudRect{fx, py + 258, loginFieldW, 44}
+			r.toggle = hudRect{fx, py + 320, loginFieldW, 36}
+			return r
+		}
+		py := math.Max(8, math.Min(top+6, bottom-regH))
+		r.panel = hudRect{px, py, loginPanelW, regH}
+		r.user = hudRect{fx, py + 70, loginFieldW, loginFieldH}
+		r.pass = hudRect{fx, py + 146, loginFieldW, loginFieldH}
+		r.confirm = hudRect{fx, py + 222, loginFieldW, loginFieldH}
+		r.remember = hudRect{fx, py + 280, loginFieldW, 26}
+		r.main = hudRect{fx, py + 322, loginFieldW, 52}
+		r.toggle = hudRect{fx, py + 400, loginFieldW, 42}
+		return r
+	}
 
 	// Écran court (téléphone en paysage) : panneau plus serré, pour rester
 	// sous le logo au lieu de passer dessus.
@@ -276,8 +334,15 @@ func (g *Game) attemptRegister() {
 	if waitingForUpdateCheck(g) {
 		return
 	}
-	if g.ui.Username == "" || g.ui.Password == "" {
+	if g.ui.Username == "" || g.ui.Password == "" || g.ui.PasswordConfirm == "" {
 		g.ui.LoginError = "Champs vides"
+		return
+	}
+	if g.ui.Password != g.ui.PasswordConfirm {
+		// Faute de frappe : rien n'est envoyé, on fait retaper la confirmation.
+		g.ui.LoginError = loginMismatchMsg
+		g.ui.PasswordConfirm = ""
+		g.setLoginFocus(loginFocusConfirm)
 		return
 	}
 
@@ -292,6 +357,7 @@ func (g *Game) attemptRegister() {
 		}
 
 		// Auto Login after Register
+		g.ui.PasswordConfirm = ""
 		g.attemptLogin()
 	}()
 }
@@ -328,6 +394,8 @@ func (g *Game) handleTextInput() {
 			g.ui.Username += string(chars)
 		} else if g.ui.IsTypingPass {
 			g.ui.Password += string(chars)
+		} else if g.ui.IsTypingConfirm {
+			g.ui.PasswordConfirm += string(chars)
 		}
 	}
 
@@ -337,6 +405,8 @@ func (g *Game) handleTextInput() {
 			g.ui.Username = dropLastRune(g.ui.Username)
 		} else if g.ui.IsTypingPass {
 			g.ui.Password = dropLastRune(g.ui.Password)
+		} else if g.ui.IsTypingConfirm {
+			g.ui.PasswordConfirm = dropLastRune(g.ui.PasswordConfirm)
 		}
 	}
 }
@@ -394,8 +464,18 @@ func (g *Game) DrawLogin(screen *ebiten.Image) {
 
 	registerTextField(textField{id: "login-user", x: lay.user.x, y: lay.user.y, w: lay.user.w, h: lay.user.h,
 		value: &g.ui.Username, focused: g.ui.IsTypingUser, label: "Nom du capitaine", next: "login-pass"})
+	passNext := ""
+	if g.ui.IsRegisterMode {
+		passNext = "login-confirm"
+	}
 	registerTextField(textField{id: "login-pass", x: lay.pass.x, y: lay.pass.y, w: lay.pass.w, h: lay.pass.h,
-		value: &g.ui.Password, focused: g.ui.IsTypingPass, label: "Mot de passe", password: true})
+		value: &g.ui.Password, focused: g.ui.IsTypingPass, label: "Mot de passe", password: true, next: passNext})
+	if g.ui.IsRegisterMode {
+		c := lay.confirm
+		drawText(screen, "Confirmer le mot de passe", labelF, c.x+2, c.y-20, themeMuted, alignLeft)
+		registerTextField(textField{id: "login-confirm", x: c.x, y: c.y, w: c.w, h: c.h,
+			value: &g.ui.PasswordConfirm, focused: g.ui.IsTypingConfirm, label: "Confirmer le mot de passe", password: true})
+	}
 
 	drawLoginField(screen, lay.user, g.ui.IsTypingUser)
 	utxt := g.ui.Username
@@ -405,7 +485,17 @@ func (g *Game) DrawLogin(screen *ebiten.Image) {
 	drawText(screen, utxt, bodyFace(15, false), lay.user.x+14, lay.user.y+lay.user.h/2-10, themeText, alignLeft)
 
 	drawLoginField(screen, lay.pass, g.ui.IsTypingPass)
-	g.drawPasswordDots(screen, lay.pass.x+14, lay.pass.y, lay.pass.w-28, lay.pass.h)
+	g.drawPasswordDots(screen, g.ui.Password, g.ui.IsTypingPass, lay.pass.x+14, lay.pass.y, lay.pass.w-28, lay.pass.h)
+
+	if g.ui.IsRegisterMode {
+		c := lay.confirm
+		drawLoginField(screen, c, g.ui.IsTypingConfirm)
+		// Place à droite pour la coche / la croix.
+		g.drawPasswordDots(screen, g.ui.PasswordConfirm, g.ui.IsTypingConfirm, c.x+14, c.y, c.w-28-24, c.h)
+		if g.ui.PasswordConfirm != "" {
+			drawConfirmMark(screen, c.x+c.w-24, c.y+c.h/2, g.ui.PasswordConfirm == g.ui.Password)
+		}
+	}
 
 	// Se souvenir de moi : case dorée + texte, la ligne entière est cliquable.
 	rb := lay.remember
@@ -482,6 +572,20 @@ func drawLoginField(screen *ebiten.Image, r hudRect, focused bool) {
 	} else {
 		strokeRoundRect(screen, r.x, r.y, r.w, r.h, 9, 1.4, themeGoldDark)
 	}
+}
+
+// drawConfirmMark : coche verte si les deux mots de passe sont identiques,
+// croix orange sinon (centrée en cx, cy).
+func drawConfirmMark(screen *ebiten.Image, cx, cy float64, ok bool) {
+	x, y := float32(cx), float32(cy)
+	if ok {
+		green := color.NRGBA{110, 200, 90, 255}
+		vector.StrokeLine(screen, x-7, y, x-2, y+5, 2.8, green, true)
+		vector.StrokeLine(screen, x-2, y+5, x+7, y-6, 2.8, green, true)
+		return
+	}
+	vector.StrokeLine(screen, x-6, y-6, x+6, y+6, 2.8, themeOrange, true)
+	vector.StrokeLine(screen, x+6, y-6, x-6, y+6, 2.8, themeOrange, true)
 }
 
 // updateModalButtons : boutons « Installer » et « Plus tard ».
@@ -561,12 +665,12 @@ const (
 
 // drawPasswordDots dessine le contenu du champ mot de passe (x, w : zone de
 // texte à l'intérieur du cadre ; y, h : le cadre).
-func (g *Game) drawPasswordDots(screen *ebiten.Image, x, y, w, h float64) {
+func (g *Game) drawPasswordDots(screen *ebiten.Image, value string, focused bool, x, y, w, h float64) {
 	midY := y + h/2
-	caretOn := g.ui.IsTypingPass && (g.ui.CaretTimer/30)%2 == 0
-	n := utf8.RuneCountInString(g.ui.Password)
+	caretOn := focused && (g.ui.CaretTimer/30)%2 == 0
+	n := utf8.RuneCountInString(value)
 
-	if n == 0 && g.canResumeSession() {
+	if n == 0 && !g.ui.IsRegisterMode && g.canResumeSession() {
 		// Session mémorisée : pas besoin de retaper le mot de passe.
 		f := bodyFace(uiTextSize, false)
 		drawText(screen, "Mot de passe mémorisé", f, x, midY-8, color.RGBA{200, 185, 150, 170}, alignLeft)
