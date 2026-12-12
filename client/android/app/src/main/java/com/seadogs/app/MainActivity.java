@@ -2,6 +2,10 @@ package com.seadogs.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
@@ -29,7 +33,12 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.FileProvider;
+
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.FirebaseOptions;
+import com.google.firebase.messaging.FirebaseMessaging;
 
 import java.io.File;
 
@@ -63,6 +72,9 @@ public class MainActivity extends Activity implements Host {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // Les boutons de volume règlent le son du jeu.
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
+
+        // Canaux de notifications (un par famille, réglables dans Android).
+        createNotificationChannels();
 
         // Donne au jeu l'hôte et les dossiers de l'appli AVANT qu'il démarre.
         Mobile.start(this, getFilesDir().getAbsolutePath(), getCacheDir().getAbsolutePath());
@@ -283,6 +295,109 @@ public class MainActivity extends Activity implements Host {
             return "";
         } catch (Exception e) {
             return "Impossible d'ouvrir l'installeur : " + e.getMessage();
+        }
+    }
+
+    // ---------- Notifications (Firebase) ----------
+    //
+    // Les notifications sont envoyées par le serveur via Firebase : c'est
+    // Android (les services Google) qui les affiche, même appli fermée. Quand
+    // le joueur est dans le jeu, Firebase ne les affiche pas (le serveur
+    // n'en envoie d'ailleurs pas aux joueurs en jeu).
+
+    private static final int REQ_NOTIFICATIONS = 4201;
+    private static final String PREFS = "seadogs";
+
+    // Identifiants = familles du serveur (server/internal/push).
+    private void createNotificationChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return;
+        }
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm == null) {
+            return;
+        }
+        String[][] channels = {
+                {"builds", "Chantiers et recherches", "Bâtiment, recherche ou navire terminé"},
+                {"fleets", "Flottes", "Une flotte rentre au port"},
+                {"pvp", "Attaques", "Flotte ennemie en approche, île attaquée"},
+                {"social", "Amis et guilde", "Demandes d'ami, invitations de guilde"},
+                {"messages", "Messages", "Messages privés, cadeaux, annonces"},
+                {"daily", "Rappel du jour", "Récompense du jour à récupérer"},
+        };
+        for (String[] c : channels) {
+            int importance = c[0].equals("pvp") ? NotificationManager.IMPORTANCE_HIGH
+                    : c[0].equals("daily") ? NotificationManager.IMPORTANCE_DEFAULT
+                    : NotificationManager.IMPORTANCE_HIGH;
+            NotificationChannel ch = new NotificationChannel(c[0], c[1], importance);
+            ch.setDescription(c[2]);
+            nm.createNotificationChannel(ch);
+        }
+    }
+
+    // Appelé par le jeu avec la configuration Firebase donnée par le serveur.
+    @Override
+    public void initPush(String apiKey, String appID, String projectID, String senderID) {
+        runOnUiThread(() -> {
+            try {
+                if (FirebaseApp.getApps(this).isEmpty()) {
+                    FirebaseOptions options = new FirebaseOptions.Builder()
+                            .setApiKey(apiKey)
+                            .setApplicationId(appID)
+                            .setProjectId(projectID)
+                            .setGcmSenderId(senderID)
+                            .build();
+                    FirebaseApp.initializeApp(this, options);
+                }
+                FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+                    if (task.isSuccessful() && task.getResult() != null) {
+                        Mobile.pushToken(task.getResult());
+                    }
+                });
+            } catch (Exception ignored) {
+                // Pas de services Google sur ce téléphone : pas de notifications.
+            }
+        });
+    }
+
+    @Override
+    public boolean notificationsAllowed() {
+        return NotificationManagerCompat.from(this).areNotificationsEnabled();
+    }
+
+    // Android 13+ : la fenêtre « Autoriser SeaDogs à envoyer des
+    // notifications ? ». Si le joueur a déjà refusé (Android ne la montre
+    // plus), ou sur un Android plus ancien, on ouvre les réglages de l'appli.
+    @Override
+    public void requestNotificationPermission() {
+        runOnUiThread(() -> {
+            if (notificationsAllowed()) {
+                return;
+            }
+            SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+            boolean askedBefore = prefs.getBoolean("notif_permission_asked", false);
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
+                    && (!askedBefore || shouldShowRequestPermissionRationale("android.permission.POST_NOTIFICATIONS"))) {
+                prefs.edit().putBoolean("notif_permission_asked", true).apply();
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFICATIONS);
+                return;
+            }
+            openNotificationSettings();
+        });
+    }
+
+    private void openNotificationSettings() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            startActivity(intent);
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Exception ignored) {
+            }
         }
     }
 

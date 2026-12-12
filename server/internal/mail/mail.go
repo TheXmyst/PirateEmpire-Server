@@ -21,6 +21,7 @@ import (
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/api/dto"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/push"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -57,6 +58,7 @@ func Send(db *gorm.DB, m *domain.Mail) error {
 		return err
 	}
 	prune(db, m.PlayerID)
+	push.FromMail(m) // notification sur le téléphone (si le joueur n'est pas en jeu)
 	return nil
 }
 

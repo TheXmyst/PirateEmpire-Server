@@ -174,6 +174,7 @@ type Game struct {
 	tut       tutorialUI
 
 	settingsUI settingsUIState // fenêtre Réglages (settings_ui.go)
+	push       pushUIState     // notifications de l'appli Android (push_ui.go)
 	profile    profileUIState  // fenêtre Profil (profile_ui.go)
 
 	soc socialUI // menu Social : amis et guildes (social_ui.go)

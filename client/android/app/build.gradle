@@ -60,4 +60,8 @@ android {
 dependencies {
     implementation files('libs/seadogs.aar')
     implementation 'androidx.core:core:1.13.1'
+    // Notifications envoyées par le serveur. Firebase est démarré par
+    // MainActivity.initPush avec la configuration donnée par le serveur
+    // (/push/config) : pas de google-services.json dans l'appli.
+    implementation 'com.google.firebase:firebase-messaging:24.1.0'
 }

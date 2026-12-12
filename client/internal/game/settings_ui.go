@@ -41,6 +41,7 @@ type settingsLayout struct {
 	lowRes           uiBox
 	combatAnim       uiBox
 	reset, done      uiBox
+	notifs           uiBox // Notifications (appli Android seulement)
 	rowY             [9]float64 // haut des intitulés de chaque ligne
 }
 
@@ -109,6 +110,7 @@ func (g *Game) settingsLayout() settingsLayout {
 
 	L.reset = uiBox{L.x + pad, L.y + h - 62, 190, 44}
 	L.done = uiBox{L.x + w - pad - 190, L.y + h - 62, 190, 44}
+	L.notifs = uiBox{L.x + w/2 - 115, L.y + h - 62, 230, 44}
 	return L
 }
 
@@ -122,7 +124,13 @@ func (g *Game) toggleSettings() {
 	s.drag = setDragNone
 }
 
+// showNotifButton : bouton Notifications (appli Android, joueur connecté).
+func (g *Game) showNotifButton() bool {
+	return pushPlatformSupported() && g.player != nil && g.state != StateLogin
+}
+
 func (g *Game) closeSettings() {
+	g.push.open = false
 	g.settingsUI.open = false
 	g.settingsUI.drag = setDragNone
 	saveSettings()
@@ -136,11 +144,20 @@ func (g *Game) updateSettingsUI() {
 	if g.audioManager != nil {
 		g.audioManager.ApplyVolume()
 	}
+	// Fenêtre « Activer les notifications ? » (push_ui.go).
+	if g.updatePushPrompt() {
+		capturePointer()
+		return
+	}
 	s := &g.settingsUI
 	if !s.open {
 		return
 	}
 	defer capturePointer()
+	if g.push.open {
+		g.updatePushSettings()
+		return
+	}
 
 	if consumeEscape() {
 		g.closeSettings()
@@ -203,8 +220,13 @@ func (g *Game) updateSettingsUI() {
 		settings.LowRes = !settings.LowRes
 	case L.combatAnim.has(mx, my):
 		settings.NoCombatAnim = !settings.NoCombatAnim
+	case g.showNotifButton() && L.notifs.has(mx, my):
+		g.openPushSettings()
+		return
 	case L.reset.has(mx, my):
+		asked := settings.NotifAsked
 		settings = defaultSettings()
+		settings.NotifAsked = asked
 		resetFaceCache()
 		seaAuto.reset()
 	default:
@@ -256,11 +278,16 @@ func sliderValue(b uiBox, mx float64) float64 {
 // Dessin
 
 func (g *Game) drawSettingsUI(screen *ebiten.Image) {
+	captureOwner = true
+	defer func() { captureOwner = false }()
+	g.drawPushPrompt(screen)
 	if !g.settingsUI.open {
 		return
 	}
-	captureOwner = true
-	defer func() { captureOwner = false }()
+	if g.push.open {
+		g.drawPushSettings(screen)
+		return
+	}
 
 	L := g.settingsLayout()
 	drawDimBackground(screen, 150)
@@ -377,6 +404,9 @@ func (g *Game) drawSettingsUI(screen *ebiten.Image) {
 	}
 
 	drawButton(screen, L.reset.x, L.reset.y, L.reset.w, L.reset.h, "Réinitialiser", btnSecondary)
+	if g.showNotifButton() {
+		drawButton(screen, L.notifs.x, L.notifs.y, L.notifs.w, L.notifs.h, "Notifications", btnSecondary)
+	}
 	drawButton(screen, L.done.x, L.done.y, L.done.w, L.done.h, "Fermer", btnPrimary)
 }
 

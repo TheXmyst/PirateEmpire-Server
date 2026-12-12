@@ -83,6 +83,7 @@ type gameSettings struct {
 	Quality      string  `json:"quality"`        // voir qualityChoices
 	LowRes       bool    `json:"low_res"`        // mer dessinée à 75 % puis agrandie
 	NoCombatAnim bool    `json:"no_combat_anim"` // résultat direct, sans le combat animé
+	NotifAsked   bool    `json:"notif_asked"`    // fenêtre « Activer les notifications ? » déjà montrée
 }
 
 func defaultSettings() gameSettings {
