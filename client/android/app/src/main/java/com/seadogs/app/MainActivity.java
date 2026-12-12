@@ -15,6 +15,8 @@ import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputType;
@@ -384,6 +386,17 @@ public class MainActivity extends Activity implements Host {
                 return;
             }
             openNotificationSettings();
+        });
+    }
+
+    // Bouton « Quitter le jeu » des Réglages : ferme l'appli et la retire des
+    // applis récentes, puis arrête le processus pour que le prochain
+    // lancement reparte de zéro (le jeu Go ne sait pas redémarrer à chaud).
+    @Override
+    public void quitApp() {
+        runOnUiThread(() -> {
+            finishAndRemoveTask();
+            new Handler(Looper.getMainLooper()).postDelayed(() -> System.exit(0), 400);
         });
     }
 

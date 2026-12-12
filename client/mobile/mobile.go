@@ -28,6 +28,7 @@ type Host interface {
 	InitPush(apiKey, appID, projectID, senderID string)
 	NotificationsAllowed() bool
 	RequestNotificationPermission()
+	QuitApp()
 }
 
 var (
