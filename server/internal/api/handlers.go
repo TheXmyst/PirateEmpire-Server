@@ -1386,7 +1386,7 @@ func StartShipConstruction(c echo.Context) error {
 	// 3. Check Limit (Max 3 ships for now) - Count only Active or Constructing, not Sunk/Destroyed (State?)
 	activeShips := 0
 	for _, s := range island.Ships {
-		if s.State != "Destroyed" {
+		if s.State != "Destroyed" && s.State != domain.ShipStateGuildHangar { // le hangar de guilde ne compte pas
 			activeShips++
 		}
 	}
@@ -1649,6 +1649,9 @@ func AddShipToFleet(c echo.Context) error {
 	if ship.State == "UnderConstruction" {
 		fmt.Printf("[FLEET] AddShipToFleet: Ship is under construction\n")
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Le navire est en cours de construction"})
+	}
+	if ship.State == domain.ShipStateGuildHangar {
+		return c.JSON(http.StatusConflict, map[string]string{"error": "Ce navire est au hangar de guilde : reprends-le d'abord (menu Guilde)"})
 	}
 
 	// Check if already in a fleet

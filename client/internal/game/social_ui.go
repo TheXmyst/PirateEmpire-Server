@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/TheXmyst/Sea-Dogs/client/internal/client"
+	"github.com/TheXmyst/Sea-Dogs/client/internal/domain"
 	"github.com/google/uuid"
 	"github.com/hajimehoshi/ebiten/v2"
 )
@@ -52,6 +53,8 @@ type socialUI struct {
 
 	guildList   []client.SocialGuildCard
 	guildListAt time.Time
+
+	hangar *client.HangarView // hangar de navires de ma guilde
 
 	query      string
 	results    []client.SocialPlayer
@@ -134,6 +137,12 @@ func (g *Game) setSocialOverview(ov *client.SocialOverview) {
 	if ov.Guild == nil && (s.guildListAt.IsZero() || time.Since(s.guildListAt) > 30*time.Second) && s.tab == "guild" {
 		g.fetchGuildList()
 	}
+	switch {
+	case ov.Guild == nil:
+		s.hangar = nil
+	case g.ui.ShowSocialUI && s.tab == "guild":
+		g.fetchHangar() // membres partis, navires rentrés...
+	}
 }
 
 func (g *Game) socialPending() int {
@@ -182,7 +191,88 @@ func (g *Game) onSocialTab() {
 	case "guild":
 		if s.ov == nil || s.ov.Guild == nil {
 			g.fetchGuildList()
+		} else {
+			g.fetchHangar()
 		}
+	}
+}
+
+// fetchHangar : recharge le hangar de navires de la guilde.
+func (g *Game) fetchHangar() {
+	s := &g.soc
+	go func() {
+		if h, err := g.api.GetGuildHangar(); err == nil {
+			s.hangar = h
+		} else {
+			s.hangar = nil
+		}
+	}()
+}
+
+// hangarDo : déposer ou reprendre un navire, puis rafraîchir le hangar et l'île.
+func (g *Game) hangarDo(path string, shipID uuid.UUID) {
+	s := &g.soc
+	if s.busy {
+		return
+	}
+	s.busy = true
+	s.err, s.info, s.confirm = "", "", ""
+	go func() {
+		defer func() { s.busy = false }()
+		res, err := g.api.HangarAction(path, shipID)
+		if err != nil {
+			s.err = friendlyError(err)
+			return
+		}
+		s.info = res.Message
+		s.hangar = res.Hangar
+		if captains, cerr := g.api.GetCaptains(); cerr == nil {
+			g.captains = captains
+		}
+		g.refreshStatusAfterDevAction()
+	}()
+}
+
+// socialHangarRows : le hangar de la guilde, puis mes navires libres au port.
+func (g *Game) socialHangarRows(b *socRowsBuilder) {
+	h := g.soc.hangar
+	if h == nil {
+		return
+	}
+	b.header(fmt.Sprintf("Hangar de la guilde (%d / %d)", len(h.Ships), h.Capacity))
+	b.text(fmt.Sprintf("Chacun y range jusqu'à %d navires : ils ne comptent plus sur ton île et serviront aux batailles de guilde. Tu peux reprendre les tiens quand tu veux, et ils rentrent tout seuls si tu quittes la guilde.", h.PerMember))
+	for _, sh := range h.Ships {
+		id := sh.ID
+		if sh.Mine {
+			b.card(sh.Name, shipTypeLabel(sh.Type), "À toi", false, false,
+				socBtn{label: "Reprendre", kind: btnSecondary, act: func() { g.hangarDo("/guild/hangar/withdraw", id) }})
+		} else {
+			b.card(sh.Name, shipTypeLabel(sh.Type), "À "+sh.OwnerName, false, false)
+		}
+	}
+	if g.player == nil || len(g.player.Islands) == 0 {
+		return
+	}
+	var free []domain.Ship
+	for _, s := range g.player.Islands[0].Ships {
+		if s.FleetID == nil && s.State != "UnderConstruction" && s.State != "Destroyed" && s.State != domain.ShipStateGuildHangar {
+			free = append(free, s)
+		}
+	}
+	if len(free) == 0 {
+		return
+	}
+	b.header(fmt.Sprintf("Tes navires libres au port (%d / %d au hangar)", h.MyCount, h.PerMember))
+	full := h.MyCount >= h.PerMember
+	for _, sh := range free {
+		id := sh.ID
+		sub := "Part seul : capitaine et matelots restent sur l'île"
+		kind := btnPrimary
+		if full {
+			kind, sub = btnDisabled, "Ta part du hangar est pleine"
+		}
+		b.card(sh.Name, shipTypeLabel(sh.Type), sub, false, false,
+			socBtn{label: "Au hangar", kind: kind, act: func() { g.hangarDo("/guild/hangar/deposit", id) }})
 	}
 }
 
@@ -707,6 +797,8 @@ func (g *Game) socialGuildRows(b *socRowsBuilder) {
 				socBtn{label: "Gérer", kind: btnSecondary, act: func() { s.expanded = id; s.confirm = "" }})
 		}
 	}
+
+	g.socialHangarRows(b)
 
 	if manager && len(gd.Invited) > 0 {
 		b.header(fmt.Sprintf("Invitations envoyées (%d)", len(gd.Invited)))

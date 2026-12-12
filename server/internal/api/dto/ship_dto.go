@@ -17,6 +17,7 @@ type ShipDTO struct {
 	Y               float64    `json:"y"`
 	FinishTime      time.Time  `json:"finish_time"`
 	CaptainID       *string    `json:"captain_id,omitempty"`
+	HangarGuildID   *string    `json:"hangar_guild_id,omitempty"`
 	MilitiaWarriors int        `json:"militia_warriors"`
 	MilitiaArchers  int        `json:"militia_archers"`
 	MilitiaGunners  int        `json:"militia_gunners"`

@@ -101,6 +101,8 @@ func DismantleShip(c echo.Context) error {
 			return refuse(http.StatusConflict, "Ce navire est encore en construction")
 		case ship.State == "Destroyed" || ship.State == "Sunk":
 			return refuse(http.StatusConflict, "Ce navire a déjà coulé")
+		case ship.State == domain.ShipStateGuildHangar:
+			return refuse(http.StatusConflict, "Ce navire est au hangar de guilde : reprends-le d'abord (menu Guilde)")
 		case ship.FleetID != nil:
 			return refuse(http.StatusConflict, "Sors d'abord ce navire de sa flotte (menu Flotte), puis démonte-le au port")
 		}

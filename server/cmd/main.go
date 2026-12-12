@@ -326,6 +326,9 @@ func main() {
 		protected.POST("/guild/role", api.SetGuildRole)
 		protected.POST("/guild/settings", api.SetGuildSettings)
 		protected.POST("/guild/leave", api.LeaveGuild)
+		protected.GET("/guild/hangar", api.GetGuildHangar)
+		protected.POST("/guild/hangar/deposit", api.DepositHangarShip)
+		protected.POST("/guild/hangar/withdraw", api.WithdrawHangarShip)
 		protected.GET("/leaderboard/players", api.GetLeaderboardPlayers)
 
 		// Profil : pseudo (1 fois), nom de l'île (30 j), avatar

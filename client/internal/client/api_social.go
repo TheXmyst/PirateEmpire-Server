@@ -1,6 +1,8 @@
 package client
 
 import (
+	"encoding/json"
+	"net/http"
 	neturl "net/url"
 	"time"
 
@@ -115,4 +117,54 @@ func (c *APIClient) SocialAction(path string, body map[string]interface{}) (*Soc
 func (c *APIClient) AdminGuildTicket() error {
 	var out map[string]string
 	return c.postJSON("/admin/guild-ticket", map[string]string{}, &out)
+}
+
+// --- Hangar de guilde (server/internal/social/hangar.go) ---
+
+type HangarShip struct {
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	Type      string    `json:"type"`
+	OwnerID   uuid.UUID `json:"owner_id"`
+	OwnerName string    `json:"owner_name"`
+	Mine      bool      `json:"mine"`
+}
+
+type HangarView struct {
+	GuildName string       `json:"guild_name"`
+	Ships     []HangarShip `json:"ships"`
+	MyCount   int          `json:"my_count"`
+	PerMember int          `json:"per_member"`
+	Capacity  int          `json:"capacity"`
+}
+
+type HangarResponse struct {
+	Message string      `json:"message"`
+	Hangar  *HangarView `json:"hangar"`
+}
+
+// GetGuildHangar : le hangar de navires de ma guilde.
+func (c *APIClient) GetGuildHangar() (*HangarView, error) {
+	resp, err := c.doAuthorizedRequest("GET", "/guild/hangar", nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, serverError(resp, nil)
+	}
+	var out HangarResponse
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	return out.Hangar, nil
+}
+
+// HangarAction : /guild/hangar/deposit ou /guild/hangar/withdraw.
+func (c *APIClient) HangarAction(path string, shipID uuid.UUID) (*HangarResponse, error) {
+	var out HangarResponse
+	if err := c.postJSON(path, map[string]string{"ship_id": shipID.String()}, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }

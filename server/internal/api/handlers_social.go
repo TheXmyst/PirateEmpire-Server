@@ -23,6 +23,9 @@ package api
 //   POST /guild/role                  nommer officier / matelot / passer la barre (chef)
 //   POST /guild/settings              guilde ouverte ou sur demande (chef)
 //   POST /guild/leave                 quitter
+//   GET  /guild/hangar                hangar de navires de ma guilde
+//   POST /guild/hangar/deposit        déposer un de mes navires {ship_id}
+//   POST /guild/hangar/withdraw       reprendre un de mes navires {ship_id}
 //   GET  /leaderboard/guilds          classement des guildes
 //   POST /admin/guild-ticket          admin : se rendre un ticket de guilde
 
@@ -354,4 +357,63 @@ func AdminGuildTicket(c echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur du serveur, réessaie"})
 	}
 	return c.JSON(http.StatusOK, map[string]string{"message": "Ticket de guilde ajouté"})
+}
+
+// --- Hangar de guilde ---
+
+type hangarShipRequest struct {
+	ShipID uuid.UUID `json:"ship_id"`
+}
+
+// HangarResponse : message + hangar à jour.
+type HangarResponse struct {
+	Message string             `json:"message,omitempty"`
+	Hangar  *social.HangarView `json:"hangar"`
+}
+
+// GetGuildHangar : GET /guild/hangar
+func GetGuildHangar(c echo.Context) error {
+	me, ok := socialMe(c)
+	if !ok {
+		return nil
+	}
+	v, err := social.Hangar(repository.GetDB(), me)
+	if err != nil {
+		return socialFail(c, err)
+	}
+	return c.JSON(http.StatusOK, HangarResponse{Hangar: v})
+}
+
+func hangarAction(c echo.Context, act func(me, ship uuid.UUID) (string, error)) error {
+	me, ok := socialMe(c)
+	if !ok {
+		return nil
+	}
+	req := new(hangarShipRequest)
+	if err := c.Bind(req); err != nil || req.ShipID == uuid.Nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Requête invalide"})
+	}
+	msg, err := act(me, req.ShipID)
+	if err != nil {
+		return socialFail(c, err)
+	}
+	v, err := social.Hangar(repository.GetDB(), me)
+	if err != nil {
+		v = nil // le joueur a pu quitter la guilde entre-temps : le message suffit
+	}
+	return c.JSON(http.StatusOK, HangarResponse{Message: msg, Hangar: v})
+}
+
+// DepositHangarShip : POST /guild/hangar/deposit {ship_id}
+func DepositHangarShip(c echo.Context) error {
+	return hangarAction(c, func(me, ship uuid.UUID) (string, error) {
+		return social.HangarDeposit(repository.GetDB(), me, ship)
+	})
+}
+
+// WithdrawHangarShip : POST /guild/hangar/withdraw {ship_id}
+func WithdrawHangarShip(c echo.Context) error {
+	return hangarAction(c, func(me, ship uuid.UUID) (string, error) {
+		return social.HangarWithdraw(repository.GetDB(), me, ship)
+	})
 }

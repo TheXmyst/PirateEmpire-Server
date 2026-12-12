@@ -303,6 +303,9 @@ type Captain struct {
 	Flags           map[string]bool `json:"-"`
 }
 
+// ShipStateGuildHangar : navire au hangar de guilde (hors île, hors flotte).
+const ShipStateGuildHangar = "GuildHangar"
+
 type Ship struct {
 	ID       uuid.UUID  `json:"id"`
 	PlayerID uuid.UUID  `json:"player_id"`
@@ -322,6 +325,9 @@ type Ship struct {
 	FinishTime time.Time `json:"finish_time"`
 
 	CaptainID *uuid.UUID `json:"captain_id"`
+
+	// HangarGuildID : navire déposé au hangar de sa guilde (State = ShipStateGuildHangar).
+	HangarGuildID *uuid.UUID `json:"hangar_guild_id,omitempty"`
 
 	// Militia composition per ship (for RPS combat system)
 	MilitiaWarriors int `json:"militia_warriors"`

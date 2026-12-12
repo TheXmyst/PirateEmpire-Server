@@ -225,7 +225,7 @@ func (g *Game) DrawAddShipModal(screen *ebiten.Image) {
 	if g.player != nil && len(g.player.Islands) > 0 {
 		for i := range g.player.Islands[0].Ships {
 			s := &g.player.Islands[0].Ships[i]
-			if s.FleetID == nil && s.State != "UnderConstruction" {
+			if s.FleetID == nil && s.State != "UnderConstruction" && s.State != domain.ShipStateGuildHangar {
 				availableShips = append(availableShips, s)
 			}
 		}

@@ -654,6 +654,10 @@ type Ship struct {
 
 	CaptainID *uuid.UUID `json:"captain_id" gorm:"type:uuid;index"`
 
+	// HangarGuildID : guilde dont le hangar garde ce navire (State =
+	// ShipStateGuildHangar). Le navire reste au joueur ; nil = sur son île.
+	HangarGuildID *uuid.UUID `json:"hangar_guild_id,omitempty" gorm:"type:uuid;index"`
+
 	// Militia composition per ship (for RPS combat system)
 	MilitiaWarriors int `json:"militia_warriors" gorm:"default:0"`
 	MilitiaArchers  int `json:"militia_archers" gorm:"default:0"`
@@ -664,6 +668,10 @@ type Ship struct {
 	CrewJSON []byte           `json:"-" gorm:"column:crew"`
 	Crew     map[UnitType]int `json:"-" gorm:"-"`
 }
+
+// ShipStateGuildHangar : navire déposé au hangar de sa guilde (hors île,
+// hors flotte, ne compte pas dans la limite de navires de l'île).
+const ShipStateGuildHangar = "GuildHangar"
 
 func (s *Ship) BeforeSave(tx *gorm.DB) (err error) {
 	if s.Crew != nil {
