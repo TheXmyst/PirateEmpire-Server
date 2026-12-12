@@ -31,6 +31,14 @@ type AndroidHost interface {
 	// Renvoie "" si l'installeur s'est ouvert, sinon un message pour le
 	// joueur (par exemple : autorisation à donner).
 	InstallAPK(path string) string
+	// InitPush démarre Firebase avec la configuration du serveur, puis
+	// donne le jeton du téléphone au jeu (AndroidPushToken).
+	InitPush(apiKey, appID, projectID, senderID string)
+	// NotificationsAllowed : le joueur a-t-il autorisé les notifications ?
+	NotificationsAllowed() bool
+	// RequestNotificationPermission : demande d'Android 13+ (ou, si le
+	// joueur a déjà refusé, ouvre les réglages de notifications de l'appli).
+	RequestNotificationPermission()
 }
 
 var androidHost AndroidHost

@@ -140,6 +140,9 @@ var worldIgnoredTables = map[string]bool{
 	"event_attempts":    true,
 	"player_activities": true,
 	"chat_messages":     true,
+	// Notifications (téléphones, réglages) : internal/push.
+	"push_devices":  true,
+	"push_settings": true,
 }
 
 // registerWriteCounter branche un petit compteur sur GORM : à chaque INSERT,

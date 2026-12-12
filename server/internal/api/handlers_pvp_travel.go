@@ -3,10 +3,12 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/auth"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/push"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -125,6 +127,9 @@ func SendPvpAttack(c echo.Context) error {
 	if err := db.Save(&fleet).Error; err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur sauvegarde flotte"})
 	}
+
+	// Le défenseur est prévenu sur son téléphone (s'il n'est pas en jeu).
+	push.PvPIncoming(targetIsland.PlayerID, player.Username, time.Duration(travelTimeMinutes*float64(time.Minute)))
 
 	// Checkpoint: Log success
 	fmt.Printf("[PVP_TRAVEL] send_attack requester=%s fleet=%s target_island=%s ok\n", player.ID, fleet.ID, targetIsland.ID)

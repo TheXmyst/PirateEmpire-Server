@@ -84,3 +84,11 @@ func ActiveSince(db *gorm.DB, since time.Time) []uuid.UUID {
 	}
 	return out
 }
+
+// LastSeen : dernier passage connu en mémoire (zéro si aucun depuis le
+// démarrage du serveur).
+func LastSeen(playerID uuid.UUID) time.Time {
+	mu.Lock()
+	defer mu.Unlock()
+	return seen[playerID]
+}

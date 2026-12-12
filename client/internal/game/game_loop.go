@@ -78,6 +78,9 @@ func (g *Game) updateGame() error {
 		return nil
 	}
 
+	// Notifications de l'appli Android (push_ui.go)
+	g.updatePush()
+
 	// Reload chat history when player changes (new session)
 	if g.player != nil && g.chatHistoryPlayerID != g.player.ID {
 		g.resetChatForPlayer(g.player.ID)

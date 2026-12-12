@@ -19,6 +19,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/events"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/logger"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/ocean"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/push"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/social"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/webclient"
@@ -137,6 +138,11 @@ func main() {
 	events.Deliver = api.DeliverGrants
 	events.Init(db)
 
+	// Notifications de l'appli Android (Firebase). Sans les fichiers
+	// /etc/seadogs/firebase-service-account.json et google-services.json,
+	// elles sont simplement désactivées.
+	push.Init(db)
+
 	// Portes des mers dans l'océan primordial.
 	if err := ocean.Load(db); err != nil {
 		panic(err)
@@ -229,10 +235,19 @@ func main() {
 	// Reconnexion avec le jeton de « Se souvenir de moi ».
 	game.POST("/session/resume", api.ResumeSession, authLimiter, auth.RequireAuth)
 
+	// Notifications : configuration Firebase pour l'appli (publique).
+	game.GET("/push/config", api.GetPushConfig)
+
 	// Protected routes (require authentication)
 	protected := game.Group("")
 	protected.Use(auth.RequireAuth)
 	{
+		// Notifications de l'appli Android (handlers_push.go)
+		protected.POST("/push/register", api.RegisterPushDevice)
+		protected.POST("/push/unregister", api.UnregisterPushDevice)
+		protected.GET("/push/settings", api.GetPushSettings)
+		protected.POST("/push/settings", api.SetPushSettings)
+
 		// Chat
 		protected.POST("/chat/send", api.SendChat, api.CountsForQuests(economy.QuestCounterChatMessages))
 		protected.GET("/chat/feed", api.GetChat)

@@ -25,6 +25,9 @@ type Host interface {
 	SetKeyboardText(value string)
 	HideKeyboard()
 	InstallAPK(path string) string
+	InitPush(apiKey, appID, projectID, senderID string)
+	NotificationsAllowed() bool
+	RequestNotificationPermission()
 }
 
 var (
@@ -50,6 +53,9 @@ func KeyboardText(v string) { game.AndroidKeyboardText(v) }
 func KeyboardEnter()        { game.AndroidKeyboardEnter() }
 func KeyboardClosed()       { game.AndroidKeyboardClosed() }
 func Back()                 { game.AndroidBack() }
+
+// PushToken : jeton Firebase du téléphone (notifications), donné par l'appli.
+func PushToken(token string) { game.AndroidPushToken(token) }
 
 // lazyGame : le vrai jeu n'est créé qu'à la première image, une fois que
 // Start a donné les dossiers de l'appli (sinon la session mémorisée et les

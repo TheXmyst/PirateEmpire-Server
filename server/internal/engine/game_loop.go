@@ -12,6 +12,7 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/events"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/logger"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/ocean"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/push"
 	"github.com/google/uuid"
 )
 
@@ -140,8 +141,10 @@ func tickIsland(w *World, island *domain.Island, now time.Time) {
 	techCache.Store(island.ID, economy.PlayerTechMods(&island.Player))
 
 	// Check Research Completion
+	researching := island.Player.ResearchingTechID
 	if completeResearchIfDue(island, now) {
 		w.markDirty(island.ID, DirtyPlayer)
+		push.ResearchDone(island.PlayerID, economy.TechNameFR(researching))
 	}
 
 	// Check Ship Construction Completion
@@ -152,6 +155,7 @@ func tickIsland(w *World, island *domain.Island, now time.Time) {
 				s.State = "Ready"
 				s.FinishTime = time.Time{} // Clear
 				w.markDirty(island.ID, DirtyFleets)
+				push.ShipDone(island.PlayerID, s.Name)
 				fmt.Printf("[GAME LOOP] Ship %s Construction Complete!\n", s.Name)
 			}
 		}
@@ -634,6 +638,7 @@ func calculateResources(island *domain.Island, delta time.Duration) bool {
 			if time.Now().After(b.FinishTime) {
 				b.Constructing = false
 				b.Level++
+				push.BuildingDone(island.PlayerID, economy.BuildingDisplayName(b.Type), b.Level)
 				fmt.Printf("[GAME LOOP] Building %s Finished Construction! New Level: %d\n", b.ID, b.Level)
 				buildingsChanged = true
 			} else if b.Level < 1 {
@@ -753,6 +758,12 @@ func updateFleetMoraleAndXP(w *World, island *domain.Island, deltaSeconds float6
 		prev, known := w.prevState[f.ID]
 		w.prevState[f.ID] = f.State
 		atPort := f.State == domain.FleetStateIdle
+
+		// Retour au port (quel que soit le chemin : récolte, PvE, attaque...)
+		// : notification sur le téléphone.
+		if known && prev != domain.FleetStateIdle && atPort {
+			push.FleetHome(island.PlayerID, f.Name)
+		}
 
 		// Départ du port : bonus de moral du capitaine
 		if known && prev == domain.FleetStateIdle && !atPort && eff.DepartureMorale > 0 {
