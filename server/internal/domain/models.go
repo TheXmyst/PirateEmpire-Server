@@ -59,6 +59,9 @@ type ChatMessage struct {
 	CreatedAt time.Time `json:"created_at"`
 	// Vip : l'auteur est VIP (calculé à la lecture, pas en base).
 	Vip bool `json:"vip,omitempty" gorm:"-"`
+	// Avatar : template_id du capitaine choisi par l'auteur (calculé à la
+	// lecture, pas en base).
+	Avatar string `json:"avatar,omitempty" gorm:"-"`
 }
 
 // ShopGift : journal des packs de la boutique livrés (cadeaux et achats admin).
@@ -116,6 +119,14 @@ type Player struct {
 	// IsDev : accès au menu développeur (triches sur son propre compte), donné
 	// par un admin depuis le F1. Aucun autre droit admin (handlers_dev_access.go).
 	IsDev bool `json:"is_dev" gorm:"default:false"`
+
+	// Profil (api/handlers_profile.go). UsernameChanged : le pseudo a déjà
+	// été changé une fois (ensuite il est définitif). Avatar : template_id
+	// d'un capitaine débloqué (vide = le premier capitaine obtenu).
+	// IslandRenamedAt : dernier changement du nom de l'île (1 par 30 jours).
+	UsernameChanged bool       `json:"username_changed" gorm:"default:false"`
+	Avatar          string     `json:"avatar" gorm:"default:''"`
+	IslandRenamedAt *time.Time `json:"island_renamed_at,omitempty"`
 
 	// Unlocked Technologies (JSON Array of IDs)
 	UnlockedTechsJSON []byte   `json:"-" gorm:"column:unlocked_techs"`

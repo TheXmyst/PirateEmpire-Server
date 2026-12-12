@@ -45,5 +45,32 @@ func (p *Player) ToDTO() *dto.PlayerDTO {
 		DailyShardExchangeDay:        p.DailyShardExchangeDay,
 		VipUntil:                     p.VipUntil,
 		PassPremiumUntil:             p.PassPremiumUntil,
+		UsernameChanged:              p.UsernameChanged,
+		Avatar:                       p.ResolvedAvatar(),
+		IslandRenamedAt:              p.IslandRenamedAt,
 	}
+}
+
+// ResolvedAvatar : l'avatar affiché du joueur (template_id d'un capitaine).
+// S'il n'en a pas choisi, c'est son premier capitaine obtenu ; vide s'il n'a
+// aucun capitaine (le client dessine alors l'initiale du pseudo).
+// p.Captains doit être chargé pour le repli.
+func (p *Player) ResolvedAvatar() string {
+	if p.Avatar != "" {
+		return p.Avatar
+	}
+	best := -1
+	for i := range p.Captains {
+		c := &p.Captains[i]
+		if c.TemplateID == "" {
+			continue
+		}
+		if best < 0 || c.CreatedAt.Before(p.Captains[best].CreatedAt) {
+			best = i
+		}
+	}
+	if best < 0 {
+		return ""
+	}
+	return p.Captains[best].TemplateID
 }

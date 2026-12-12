@@ -1,7 +1,9 @@
 package economy
 
 import (
+	"encoding/json"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
+	"math"
 )
 
 // TechModifiers centralizes all computed bonuses from technologies.
@@ -24,6 +26,7 @@ type TechModifiers struct {
 	CrewStatsMultiplier   map[string]float64 // "hp", "damage"
 	UnitTypeBonus         map[domain.UnitType]float64
 	TriangleBonus         float64
+	TriangleMalus         float64 // réduit la pénalité quand on est contré
 	CrewLossReduction     float64
 	DamageReductionGlobal float64
 
@@ -110,6 +113,7 @@ func ComputeTechModifiers(unlockedTechs []string) TechModifiers {
 		}
 		if e.RepairGlobal > 0 {
 			addMap(mods.RepairCostMultiplier, domain.Wood, e.RepairGlobal)
+			addMap(mods.RepairCostMultiplier, domain.Stone, e.RepairGlobal)
 			addMap(mods.RepairCostMultiplier, domain.Gold, e.RepairGlobal)
 		}
 
@@ -132,6 +136,7 @@ func ComputeTechModifiers(unlockedTechs []string) TechModifiers {
 		}
 
 		mods.TriangleBonus += e.TriangleBonus
+		mods.TriangleMalus += e.TriangleMalus
 		mods.CrewLossReduction += e.CrewLossReduce
 
 		// --- Logistics ---
@@ -141,4 +146,36 @@ func ComputeTechModifiers(unlockedTechs []string) TechModifiers {
 	}
 
 	return mods
+}
+
+// PlayerTechMods : modificateurs des technologies d'un joueur (nil : aucun).
+func PlayerTechMods(p *domain.Player) TechModifiers {
+	if p == nil {
+		return ComputeTechModifiers(nil)
+	}
+	techs := p.UnlockedTechs
+	if len(techs) == 0 && len(p.UnlockedTechsJSON) > 0 {
+		_ = json.Unmarshal(p.UnlockedTechsJSON, &techs)
+	}
+	return ComputeTechModifiers(techs)
+}
+
+// TravelSpeedFactor : vitesse en mer donnée par les technos (Voiles,
+// Clipper : +x % ; Cartes, Courants, Routes, Phare, Cartographie : temps de
+// trajet -x %, plafonné à -50 %).
+func (m TechModifiers) TravelSpeedFactor() float64 {
+	return (1 + m.ShipSpeedMultiplier) / (1 - math.Min(0.5, math.Max(0, m.TravelTimeReduction)))
+}
+
+// ApplyWind : effet des technos sur le vent (Compas, Astrolabe, Sextant :
+// vent favorable +x % ; Carène, Gouvernail : pénalité de vent contraire
+// réduite de x %).
+func (m TechModifiers) ApplyWind(windFactor float64) float64 {
+	switch {
+	case windFactor > 1:
+		return windFactor * (1 + m.WindEfficiency)
+	case windFactor < 1:
+		return 1 - (1-windFactor)*(1-math.Min(0.9, m.CounterWindMitigation))
+	}
+	return windFactor
 }

@@ -118,14 +118,15 @@ func grantCaptainXP(db *gorm.DB, captainID uuid.UUID, xp int) {
 
 // applyLootBonus : butin des victoires augmenté par le capitaine, plus une
 // chance de ticket bonus. Les tickets ne sont pas multipliés.
-func applyLootBonus(loot map[domain.ResourceType]float64, captain *domain.Captain) {
+// techLoot : bonus de butin des technos (Commerce de contrebande, 11/12/2026).
+func applyLootBonus(loot map[domain.ResourceType]float64, captain *domain.Captain, techLoot float64) {
 	eff := economy.ComputeCaptainEffects(captain)
-	if eff.LootPct > 0 {
+	if bonus := eff.LootPct + techLoot; bonus > 0 {
 		for res, amount := range loot {
 			if res == domain.CaptainTicket {
 				continue
 			}
-			loot[res] = math.Floor(amount * (1 + eff.LootPct))
+			loot[res] = math.Floor(amount * (1 + bonus))
 		}
 	}
 	if eff.TicketChance > 0 && rand.Float64() < eff.TicketChance {
@@ -139,9 +140,11 @@ func applyLootBonus(loot map[domain.ResourceType]float64, captain *domain.Captai
 // remplacé par les navires réellement coulés).
 func applyFleetLosses(db *gorm.DB, fleet *domain.Fleet, captain *domain.Captain, res *economy.CombatResult, rules economy.LossRules) {
 	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+	rules.CrewKeep = islandTechMods(db, fleet.IslandID).CrewLossReduction
 	losses := economy.ResolveFleetLosses(res, fleet, rng, rules)
 	res.MilitiaLostA = losses.MilitiaLost
 	res.CaptainInjuredA = nil
+	persistHullDamage(db, fleet, res, losses.Sunk)
 	if !losses.Defeat {
 		return
 	}
@@ -154,7 +157,7 @@ func applyFleetLosses(db *gorm.DB, fleet *domain.Fleet, captain *domain.Captain,
 			continue
 		}
 		db.Model(&domain.Ship{}).Where("id = ?", s.ID).Updates(map[string]interface{}{
-			"militia_warriors": 0, "militia_archers": 0, "militia_gunners": 0,
+			"militia_warriors": s.MilitiaWarriors, "militia_archers": s.MilitiaArchers, "militia_gunners": s.MilitiaGunners,
 		})
 	}
 	if captain != nil {
@@ -187,4 +190,13 @@ func applyFleetLosses(db *gorm.DB, fleet *domain.Fleet, captain *domain.Captain,
 	}
 	fmt.Printf("[DEFEAT] fleet=%s intensity=%.2f sunk=%d/%d militia_lost=%d\n",
 		fleet.ID, res.EnemyHealthLeftA, len(losses.Sunk), len(fleet.Ships), losses.MilitiaLost)
+}
+
+// persistHullDamage : les dégâts du combat restent sur la coque des navires
+// qui rentrent (audit du 11/12/2026). Réparation gratuite au port
+// (economy.PortRepairPctPerMinute) ou immédiate et payante (/ships/repair).
+func persistHullDamage(db *gorm.DB, fleet *domain.Fleet, res *economy.CombatResult, sunk []uuid.UUID) {
+	for _, s := range economy.ApplyHullDamage(fleet, res, sunk) {
+		db.Model(&domain.Ship{}).Where("id = ?", s.ID).Update("health", s.Health)
+	}
 }

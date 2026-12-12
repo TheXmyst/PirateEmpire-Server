@@ -20,6 +20,11 @@ func (g *Game) UpdateHUDInput() {
 		return
 	}
 	mx, my := cursorPosition()
+	if g.captainCardRect().has(float64(mx), float64(my)) {
+		g.Log("[UI_NAV] click profile")
+		g.openProfile()
+		return
+	}
 	if g.shopButtonHit(float64(mx), float64(my)) {
 		g.Log("[UI_NAV] click tab=shop")
 		g.openShopUI("")
@@ -136,6 +141,7 @@ func (g *Game) IsHoveringUI() bool {
 func (g *Game) IsModalOpen() bool {
 	return g.isMenuOpen ||
 		g.settingsUI.open ||
+		g.profile.open ||
 		g.ui.ShowConstruction ||
 		g.ui.ShowShipyard ||
 		g.ui.ShowFleetUI ||

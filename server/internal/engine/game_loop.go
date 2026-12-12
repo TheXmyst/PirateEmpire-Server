@@ -136,6 +136,9 @@ func tickIsland(w *World, island *domain.Island, now time.Time) {
 	island.LastUpdated = now
 	w.markDirty(island.ID, DirtyIsland)
 
+	// Technos du joueur, gardées pour les flottes en attaque (tech_mods.go).
+	techCache.Store(island.ID, economy.PlayerTechMods(&island.Player))
+
 	// Check Research Completion
 	if completeResearchIfDue(island, now) {
 		w.markDirty(island.ID, DirtyPlayer)
@@ -152,6 +155,11 @@ func tickIsland(w *World, island *domain.Island, now time.Time) {
 				fmt.Printf("[GAME LOOP] Ship %s Construction Complete!\n", s.Name)
 			}
 		}
+	}
+
+	// Réparation gratuite des coques au port (audit du 11/12/2026).
+	if repairShipsAtPort(island, deltaSeconds) {
+		w.markDirty(island.ID, DirtyFleets)
 	}
 
 	if calculateResources(island, delta) {
@@ -249,7 +257,7 @@ func arriveHome(island *domain.Island, f *domain.Fleet) {
 		if res == domain.Rum {
 			// Le rhum reste à bord pour la prochaine sortie (jusqu'à
 			// RumReserveHours heures de mer) : seul le surplus descend.
-			amount = economy.RumToUnload(amount, len(f.Ships))
+			amount = economy.FleetRumToUnload(amount, f)
 		}
 		if amount > 0 {
 			if deposited := island.Deposit(res, amount); deposited > 0 {
@@ -333,16 +341,9 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 		baseSpeed *= economy.CaptainSpeedMultiplier(capEff, economy.FleetMorale(f), false)
 		baseSpeed *= economy.OverloadSpeedFactor(f, capEff.CargoPct)
 
-		// Apply Tech Bonuses on top of ship-type speed
-		if island.Player.ID != uuid.Nil {
-			var techs []string
-			if len(island.Player.UnlockedTechsJSON) > 0 {
-				if err := json.Unmarshal(island.Player.UnlockedTechsJSON, &techs); err == nil {
-					mods := economy.ComputeTechModifiers(techs)
-					baseSpeed *= (1.0 + mods.ShipSpeedMultiplier)
-				}
-			}
-		}
+		// Technos : voiles (vitesse) et cartes (temps de trajet), 11/12/2026.
+		islandTech := cachedTechMods(island.ID)
+		baseSpeed *= islandTech.TravelSpeedFactor()
 
 		// RUM MECHANIC: Speed Penalty & Consumption (Movement Only)
 		// Phase B & C Impl
@@ -362,7 +363,7 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 			// Tick is 100ms (0.1s) BUT UpdateFleetStationing is called with deltaSeconds.
 			// deltaSeconds matches the actual wall-clock time passed.
 			// CalculateFleetRumConsumption returns rate Per Second.
-			consPerSec := economy.ComputeRumConsumption(len(f.Ships), false) // isNPC=false
+			consPerSec := economy.FleetRumPerSecond(f) // isNPC=false
 			consumption := consPerSec * deltaSeconds
 
 			// Captain Bonus
@@ -465,7 +466,7 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 					if economy.GlobalWeather != nil {
 						windMod = economy.GlobalWeather.GetWindFactor(angleDeg)
 					}
-					windMod = economy.ApplyWindWithCaptain(capEff, windMod)
+					windMod = economy.ApplyWindWithCaptain(capEff, islandTech.ApplyWind(windMod))
 
 					// Move (en contournant les îles, 11/12/2026)
 					currentSpeed := baseSpeed * windMod
@@ -568,7 +569,7 @@ func UpdateFleetStationing(island *domain.Island, deltaSeconds float64) bool {
 					if economy.GlobalWeather != nil {
 						windMod = economy.GlobalWeather.GetWindFactor(angleDeg)
 					}
-					windMod = economy.ApplyWindWithCaptain(capEff, windMod)
+					windMod = economy.ApplyWindWithCaptain(capEff, islandTech.ApplyWind(windMod))
 
 					// Move (en contournant les îles, 11/12/2026)
 					currentSpeed := baseSpeed * windMod
@@ -801,4 +802,54 @@ func (w *World) processWorldEvents(now time.Time) {
 	if err := w.runWithDBLocked(func() error { return events.Run(w.db, act, now) }); err != nil {
 		logger.Error("[EVENTS] action failed", "action", int(act), "error", err)
 	}
+}
+
+// repairShipsAtPort : les navires au port (flotte à quai ou hors flotte)
+// regagnent economy.PortRepairPctPerMinute de leur coque par minute. Un même
+// navire peut apparaître dans la flotte et dans la liste de l'île : toutes ses
+// copies reçoivent la même valeur.
+func repairShipsAtPort(island *domain.Island, seconds float64) bool {
+	if seconds <= 0 {
+		return false
+	}
+	atPort := map[uuid.UUID]bool{}
+	inFleetAway := map[uuid.UUID]bool{}
+	for i := range island.Fleets {
+		f := &island.Fleets[i]
+		for j := range f.Ships {
+			if f.State == domain.FleetStateIdle {
+				atPort[f.Ships[j].ID] = true
+			} else {
+				inFleetAway[f.Ships[j].ID] = true
+			}
+		}
+	}
+	for j := range island.Ships {
+		s := &island.Ships[j]
+		if s.FleetID == nil && !inFleetAway[s.ID] {
+			atPort[s.ID] = true
+		}
+	}
+	repaired := map[uuid.UUID]float64{}
+	visit := func(s *domain.Ship) {
+		if !atPort[s.ID] || s.Health >= s.MaxHealth {
+			return
+		}
+		if v, done := repaired[s.ID]; done {
+			s.Health = v
+			return
+		}
+		if economy.PortRepair(s, seconds) {
+			repaired[s.ID] = s.Health
+		}
+	}
+	for i := range island.Fleets {
+		for j := range island.Fleets[i].Ships {
+			visit(&island.Fleets[i].Ships[j])
+		}
+	}
+	for j := range island.Ships {
+		visit(&island.Ships[j])
+	}
+	return len(repaired) > 0
 }

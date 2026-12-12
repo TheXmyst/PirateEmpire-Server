@@ -24,6 +24,9 @@ type PlayerDTO struct {
 	DailyShardExchangeDay        string     `json:"daily_shard_exchange_day"`
 	VipUntil                     *time.Time `json:"vip_until,omitempty"`          // abonnement VIP (couronne)
 	PassPremiumUntil             *time.Time `json:"pass_premium_until,omitempty"` // passe de combat premium
+	UsernameChanged              bool       `json:"username_changed"`             // pseudo déjà changé (définitif)
+	Avatar                       string     `json:"avatar"`                       // template_id du capitaine choisi (résolu)
+	IslandRenamedAt              *time.Time `json:"island_renamed_at,omitempty"`  // dernier renommage de l'île
 }
 
 // StatusResponse represents the full response from GetStatus endpoint

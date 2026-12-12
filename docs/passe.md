@@ -21,6 +21,12 @@ Onglet « Passe de combat » de la Boutique (07/12/2026).
 - Seuls les objets du Sac et les tickets sont acceptés.
 - Les quantités sont provisoires et seront réajustées au lancement.
 
+Les caisses de ressources du pass suivent la production de l'île
+(11/12/2026) : x1 jusqu'à l'HdV 10, puis x1,15 par niveau d'HdV (x4 à
+l'HdV 20), recomposées en caisses (`economy.ScaleResourceGrants`). Les
+accélérateurs, coffres et tickets ne changent pas. La fenêtre du pass
+affiche déjà les quantités du joueur.
+
 ## Routes
 
 - `GET /battle-pass` renvoie la saison, l'XP, le palier, la liste des paliers, ce qui est déjà pris et le nombre de récompenses à prendre.

@@ -86,6 +86,11 @@ func (g *Game) Update() error {
 	g.updatePointer()
 	g.updateSettingsUI() // avant le reste : la fenêtre prend le pointeur
 	applyScrollZones()
+	// Le clavier du téléphone avant la fenêtre Profil : elle prend le toucher
+	// (capturePointer), et l'appli Android n'ouvrirait plus le clavier en
+	// touchant ses champs.
+	syncSoftKeyboard(g)
+	g.updateProfileUI() // après le défilement (sa grille défile), avant le jeu
 	// Tutoriel : sa bulle prend ses clics, et en phase guidée il bloque ceux
 	// qui sortent de la cible (avant que le reste du jeu ne les voie).
 	g.updateTutorial()
@@ -97,7 +102,6 @@ func (g *Game) Update() error {
 	if isMouseJustPressed(ebiten.MouseButtonLeft) && !g.ui.ShowPrereqModal {
 		pointer.clickForDraw = true
 	}
-	syncSoftKeyboard(g)
 	err := g.updateGame()
 	diag.update += time.Since(t0)
 	diag.updates++
@@ -125,12 +129,15 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		pointer.clickForDraw = false
 	}
 	g.drawGame(screen)
+	g.drawProfileUI(screen) // dans les zones de défilement : sa grille défile
 	endScrollZones()
 	if rumOpen {
 		pointer.clickForDraw = rumClick
 	}
 	g.drawRumGate(screen)
 	g.drawTutorial(screen)
+	// Combat animé : par-dessus le jeu et le tutoriel.
+	g.drawCombatAnim(screen)
 	g.drawTouchButtons(screen)
 	g.drawSettingsUI(screen)
 	drawBrightness(screen) // en dernier : s'applique à tout l'écran

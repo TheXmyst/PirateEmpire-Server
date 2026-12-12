@@ -34,7 +34,7 @@ const (
 )
 
 // CaptainXPPvEVictory : XP d'une victoire PvE selon le palier de la cible.
-var CaptainXPPvEVictory = map[int]int{1: 20, 2: 40, 3: 70, 4: 110}
+var CaptainXPPvEVictory = map[int]int{1: 20, 2: 40, 3: 70, 4: 110, 5: 160, 6: 220, 7: 300, 8: 400, 9: 550} // paliers 5-9 ajoutés le 11/12/2026 (0 XP avant)
 
 // MoraleRatePerSecond renvoie de combien le moral d'une flotte change par
 // seconde dans son état actuel (positif au port, négatif en mer).

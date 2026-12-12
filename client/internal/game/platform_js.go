@@ -31,6 +31,7 @@ import (
 //go:embed resources/assets/townhall resources/assets/sawmill resources/assets/gold_mine
 //go:embed resources/assets/stone_quarry resources/assets/warehouse resources/assets/distillery
 //go:embed resources/assets/shipyard resources/assets/academy resources/assets/Tavern resources/assets/militia
+//go:embed resources/assets/infirmary resources/assets/forge
 var assetsFS embed.FS
 
 // IsWebBuild vaut true seulement dans la version navigateur.

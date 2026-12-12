@@ -17,6 +17,7 @@ import (
 type SocialPlayer struct {
 	ID         uuid.UUID  `json:"id"`
 	Username   string     `json:"username"`
+	Avatar     string     `json:"avatar,omitempty"` // template_id du capitaine choisi
 	Reputation int        `json:"reputation"`
 	GuildID    *uuid.UUID `json:"guild_id,omitempty"`
 	GuildName  string     `json:"guild_name,omitempty"`

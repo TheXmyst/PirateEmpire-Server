@@ -29,9 +29,12 @@ type UIState struct {
 	Password     string
 	IsTypingUser bool
 	IsTypingPass bool
-	LoginError   string
-	CaretTimer   int
-	RememberMe   bool
+	// Inscription : mot de passe retapé, pour éviter les fautes de frappe.
+	PasswordConfirm string
+	IsTypingConfirm bool
+	LoginError      string
+	CaretTimer      int
+	RememberMe      bool
 	// SavedUser / SavedToken : session gardée par « Se souvenir de moi ». Tant
 	// que le pseudo n'a pas changé et que le mot de passe est vide, « SET SAIL »
 	// reprend cette session sans redemander le mot de passe.
@@ -65,7 +68,11 @@ type UIState struct {
 	FleetDetailsContentH float64 // Hauteur de la fiche, pour limiter le défilement
 	FleetMessage         string  // Résultat de la dernière action du menu flotte
 	FleetMessageErr      bool
-	FleetBusy            bool // Une action du menu flotte est en cours
+	// Réparation payante d'une flotte : 1er clic = prix, 2e clic = confirmer.
+	RepairQuoteFleet string
+	RepairQuote      string
+	RepairQuoteAt    time.Time
+	FleetBusy        bool // Une action du menu flotte est en cours
 
 	// Choix d'un navire du port pour une flotte (ajouter ou remplacer)
 	ShowShipPicker       bool
@@ -231,19 +238,21 @@ type UIState struct {
 	InterceptTargetName      string // Target fleet name
 	InterceptAttackerName    string // Attacker fleet name
 
-	PveChases          map[string]string    // flotte -> cible PvE poursuivie (cibles partagées)
-	PveTargetsMutex    sync.RWMutex         // Protects PveTargets map/slice
-	PveTargets         []domain.PveTarget   // Cached PVE targets
-	PveTargetsBusy     bool                 // Loading targets
-	PveTargetsError    string               // Error loading targets
-	PveEngageBusy      bool                 // Engaging target
-	PveEngageError     string               // Error engaging
-	PveEngageErrorCode string               // Error code from server (reason_code)
-	ShowPveEngageError bool                 // Show engagement error modal
-	PveCombatResult    *domain.CombatResult // Combat result to display
-	ShowPveResultUI    bool                 // Show combat result UI
-	PveResultScroll    float64              // Scroll position for result UI
-	HoverPveTarget     string               // Hovered target ID
+	PveChases          map[string]string         // flotte -> cible PvE poursuivie (cibles partagées)
+	PveTargetsMutex    sync.RWMutex              // Protects PveTargets map/slice
+	PveTargets         []domain.PveTarget        // Cached PVE targets
+	PveTargetsBusy     bool                      // Loading targets
+	PveTargetsError    string                    // Error loading targets
+	PveEngageBusy      bool                      // Engaging target
+	PveEngageError     string                    // Error engaging
+	PveEngageErrorCode string                    // Error code from server (reason_code)
+	ShowPveEngageError bool                      // Show engagement error modal
+	PveCombatResult    *domain.CombatResult      // Combat result to display
+	ShowPveResultUI    bool                      // Show combat result UI
+	PveResultScroll    float64                   // Scroll position for result UI
+	PveResultReport    *domain.FleetCombatReport // rapport complet (butin, pertes) pour la bannière
+	PveResultDetail    bool                      // false : bannière ; true : rapport détaillé
+	HoverPveTarget     string                    // Hovered target ID
 
 	// Chat Overlay
 	ShowChat          bool    // Chat panel target visibility

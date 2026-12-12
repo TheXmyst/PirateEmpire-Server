@@ -50,6 +50,11 @@ func PveOddsRating(winPct int) string {
 
 // EstimatePveOdds : chances de la flotte contre la cible (ne modifie rien).
 func EstimatePveOdds(fleet *domain.Fleet, captain *domain.Captain, target *PveTarget) PveOdds {
+	return EstimatePveOddsWithTech(fleet, captain, target, NewTechModifiers())
+}
+
+// EstimatePveOddsWithTech : idem avec les technologies du joueur (technos Combat).
+func EstimatePveOddsWithTech(fleet *domain.Fleet, captain *domain.Captain, target *PveTarget, tech TechModifiers) PveOdds {
 	tc := GetPveTier(target.Tier)
 	rules := PveLossRules()
 	out := PveOdds{
@@ -95,7 +100,7 @@ func EstimatePveOdds(fleet *domain.Fleet, captain *domain.Captain, target *PveTa
 		b := NpcFleetForTarget(target)
 		capB := target.Captain
 		e := ComputeEngagementMorale(a, b, captain, &capB)
-		r, err := ExecuteNavalCombat(&a, &b, captain, &capB, e, int64(i)*7919+1)
+		r, err := ExecuteNavalCombatWithTech(&a, &b, captain, &capB, e, int64(i)*7919+1, tech, NewTechModifiers())
 		if err == nil && r.Winner == "fleet_a" {
 			wins++
 		}

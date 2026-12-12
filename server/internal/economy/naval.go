@@ -3,9 +3,11 @@ package economy
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/gamedata"
 )
 
 type ShipConfig struct {
@@ -20,6 +22,15 @@ type ShipConfig struct {
 	RepairCostFactor      map[domain.ResourceType]float64 `json:"repair_cost_factor"`
 	RequiredShipyardLevel int                             `json:"required_shipyard_level"`
 	RequiredTechID        string                          `json:"required_tech"`
+
+	// Combat et entretien (audit du 11/12/2026) : une seule source pour le
+	// moteur de combat (gamedata.GetShipBaseStats) et le client.
+	Role        string  `json:"role,omitempty"`
+	Firepower   float64 `json:"firepower"`    // dégâts par manche
+	Armor       float64 `json:"armor"`        // part des dégâts absorbée (0-0,9)
+	Evasion     float64 `json:"evasion"`      // chance d'esquive de base
+	RumPerHour  float64 `json:"rum_per_hour"` // rhum bu par heure en mer
+	RepairShare float64 `json:"repair_share"` // part du coût pour réparer 100 % de la coque
 }
 
 var ShipInfos map[string]ShipConfig
@@ -30,16 +41,17 @@ func LoadShipConfig(path string) error {
 		return err
 	}
 
-	var data map[string]map[string]ShipConfig
+	var data struct {
+		Ships map[string]ShipConfig `json:"ships"`
+	}
 	if err := json.Unmarshal(file, &data); err != nil {
 		return err
 	}
-
-	if ships, ok := data["ships"]; ok {
-		ShipInfos = ships
-	} else {
+	if len(data.Ships) == 0 {
 		return fmt.Errorf("invalid ship config format")
 	}
+	ShipInfos = data.Ships
+	registerCombatStats(data.Ships)
 	return nil
 }
 
@@ -155,6 +167,41 @@ func ComputeRumConsumption(shipCount int, isNPC bool) float64 {
 	return baseCons * PlayerRumConsumptionMultiplier
 }
 
+// FleetRumPerSecond : rhum bu par seconde en mer par une flotte, selon le
+// type de ses navires (rum_per_hour de configs/ships.json : 20 pour un sloop,
+// 150 pour un vaisseau de guerre). Avant le 11/12/2026 : 72/h pour tous.
+func FleetRumPerSecond(f *domain.Fleet) float64 {
+	if f == nil {
+		return 0
+	}
+	perHour := 0.0
+	for _, s := range f.Ships {
+		perHour += ShipRumPerHour(s.Type)
+	}
+	return perHour / 3600 * PlayerRumConsumptionMultiplier
+}
+
+// ShipRumPerHour : rhum bu par heure en mer par un navire.
+func ShipRumPerHour(shipType string) float64 {
+	if c, ok := ShipInfos[shipType]; ok && c.RumPerHour > 0 {
+		return c.RumPerHour
+	}
+	if st, err := gamedata.GetShipBaseStats(shipType); err == nil && st.RumConsumption > 0 {
+		return st.RumConsumption
+	}
+	return 72
+}
+
+// FleetRumReserveCap : rhum gardé à bord au retour (RumReserveHours de mer).
+func FleetRumReserveCap(f *domain.Fleet) float64 {
+	return FleetRumPerSecond(f) * 3600 * RumReserveHours
+}
+
+// FleetRumToUnload : rhum de la cale à décharger au port (au-delà de la réserve).
+func FleetRumToUnload(inCargo float64, f *domain.Fleet) float64 {
+	return math.Max(0, inCargo-FleetRumReserveCap(f))
+}
+
 // RumReserveHours : le rhum qu'une flotte garde à bord en rentrant au port,
 // en heures de mer. Au-delà (rhum récolté sur un spot, par exemple), le
 // surplus est déchargé sur l'île comme le reste de la cargaison.
@@ -173,4 +220,23 @@ func RumToUnload(inCargo float64, shipCount int) float64 {
 		return 0
 	}
 	return extra
+}
+
+// registerCombatStats donne au moteur de combat les stats lues dans
+// configs/ships.json (avant le 11/12/2026, elles étaient recopiées en dur
+// dans gamedata et ne collaient plus : vitesse de la frégate 1,1 au combat
+// contre 0,9 en mer).
+func registerCombatStats(ships map[string]ShipConfig) {
+	stats := make(map[string]gamedata.ShipBaseStats, len(ships))
+	for id, c := range ships {
+		stats[id] = gamedata.ShipBaseStats{
+			HP:              c.MaxHealth,
+			Speed:           c.BaseSpeed,
+			DamageReduction: c.Armor,
+			RumConsumption:  c.RumPerHour,
+			Firepower:       c.Firepower,
+			Evasion:         c.Evasion,
+		}
+	}
+	gamedata.RegisterShipStats(stats)
 }

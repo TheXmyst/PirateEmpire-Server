@@ -168,21 +168,83 @@ func ComputePvpLoot(defender map[domain.ResourceType]float64, defenderTownHall i
 // ComputePvpLootWithBonus : comme ComputePvpLoot, avec un bonus de butin du
 // capitaine (0.20 = 25 % × 1,2 des ressources pillables, jamais plus que tout).
 func ComputePvpLootWithBonus(defender map[domain.ResourceType]float64, defenderTownHall int, freeCargo, lootBonus float64) map[domain.ResourceType]float64 {
-	rate := math.Min(1, PvpLootRate*(1+lootBonus))
+	return ComputeFairPvpLoot(PvpLootInput{Defender: defender, DefenderTH: defenderTownHall, AttackerTH: defenderTownHall, FreeCargo: freeCargo, LootBonus: lootBonus})
+}
+
+// Pillage juste (audit du 11/12/2026) : on prend moins à un joueur bien plus
+// petit, et la réserve protégée suit la production de l'île.
+const (
+	// PvpGapFree : écart d'HdV sans pénalité (attaquer jusqu'à 2 niveaux plus bas).
+	PvpGapFree = 2
+	// PvpGapPenaltyPerLevel : -20 % du taux par niveau d'écart au-delà.
+	PvpGapPenaltyPerLevel = 0.20
+	// PvpGapFloor : le taux ne descend pas sous 20 % du taux normal.
+	PvpGapFloor = 0.20
+	// PvpSafeProductionHours : la réserve protégée vaut au moins 8 h de
+	// production de l'île pour chaque ressource.
+	PvpSafeProductionHours = 8.0
+)
+
+// PvpLootInput : données d'un pillage.
+type PvpLootInput struct {
+	Defender   map[domain.ResourceType]float64 // stocks du défenseur
+	DefenderTH int
+	AttackerTH int
+	// Production par heure de l'île attaquée (nil : seulement 2 000 x HdV).
+	DefenderProduction map[domain.ResourceType]float64
+	FreeCargo          float64
+	LootBonus          float64 // capitaine + technos (0.10 = +10 %)
+}
+
+// PvpGapFactor : part du taux de pillage gardée selon l'écart d'HdV.
+func PvpGapFactor(attackerTH, defenderTH int) float64 {
+	gap := attackerTH - defenderTH - PvpGapFree
+	if gap <= 0 {
+		return 1
+	}
+	return math.Max(PvpGapFloor, 1-PvpGapPenaltyPerLevel*float64(gap))
+}
+
+// PvpLootRateFor : taux de pillage (0-1) d'un attaquant contre un défenseur.
+func PvpLootRateFor(attackerTH, defenderTH int, lootBonus float64) float64 {
+	return math.Min(1, PvpLootRate*(1+lootBonus)*PvpGapFactor(attackerTH, defenderTH))
+}
+
+// PvpSafeAmount : stock protégé pour une ressource.
+func PvpSafeAmount(defenderTH int, productionPerHour float64) float64 {
+	return math.Max(float64(defenderTH)*PvpSafePerTownHall, PvpSafeProductionHours*productionPerHour)
+}
+
+// IslandProductionPerHour : production de base par heure de l'île (sans bonus).
+func IslandProductionPerHour(buildings []domain.Building) map[domain.ResourceType]float64 {
+	out := map[domain.ResourceType]float64{}
+	for _, b := range buildings {
+		res, ok := ProductionBuildings[b.Type]
+		if !ok || b.Level <= 0 {
+			continue
+		}
+		if st, err := GetBuildingStats(b.Type, b.Level); err == nil {
+			out[domain.ResourceType(res)] += st.Production
+		}
+	}
+	return out
+}
+
+// ComputeFairPvpLoot : butin d'un pillage réussi, plafonné par la cale libre.
+func ComputeFairPvpLoot(in PvpLootInput) map[domain.ResourceType]float64 {
+	rate := PvpLootRateFor(in.AttackerTH, in.DefenderTH, in.LootBonus)
 	loot := make(map[domain.ResourceType]float64)
-	safe := float64(defenderTownHall) * PvpSafePerTownHall
 	total := 0.0
 	for _, res := range lootableResources {
-		available := defender[res] - safe
+		safe := PvpSafeAmount(in.DefenderTH, in.DefenderProduction[res])
+		available := in.Defender[res] - safe
 		if available > 0 {
 			stolen := available * rate
 			loot[res] = stolen
 			total += stolen
 		}
 	}
-	if freeCargo < 0 {
-		freeCargo = 0
-	}
+	freeCargo := math.Max(0, in.FreeCargo)
 	if total > freeCargo && total > 0 {
 		ratio := freeCargo / total
 		for res, amount := range loot {

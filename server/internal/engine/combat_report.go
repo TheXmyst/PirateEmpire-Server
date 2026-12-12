@@ -96,6 +96,15 @@ func sendDefenseReport(db *gorm.DB, defenderID uuid.UUID, attackerName string, r
 	}
 	mirrored.Applied = nil
 	mirrored.Duel = r.Duel.Mirror()
+	mirrored.Ships = make([]dto.CombatShipDTO, len(r.Ships))
+	for i, sh := range r.Ships {
+		if sh.Side == "a" {
+			sh.Side = "b"
+		} else {
+			sh.Side = "a"
+		}
+		mirrored.Ships[i] = sh
+	}
 	rep := dto.FleetCombatReportDTO{
 		At:          time.Now().UTC(),
 		Kind:        "pvp",

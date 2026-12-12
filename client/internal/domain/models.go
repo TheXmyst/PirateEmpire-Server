@@ -49,6 +49,7 @@ type ChatMessage struct {
 	Text      string    `json:"text"`
 	Timestamp time.Time `json:"created_at"`
 	Vip       bool      `json:"vip,omitempty"` // l'auteur est VIP (couronne)
+	Avatar    string    `json:"avatar,omitempty"` // template_id du capitaine choisi par l'auteur
 }
 
 // ResourceNode represents a resource gathering point
@@ -94,6 +95,11 @@ type Player struct {
 	// Boutique : abonnement VIP (couronne) et passe de combat premium.
 	VipUntil         *time.Time `json:"vip_until,omitempty"`
 	PassPremiumUntil *time.Time `json:"pass_premium_until,omitempty"`
+	// Profil : pseudo déjà changé (définitif), avatar (template_id d'un
+	// capitaine, vide = initiale), dernier renommage de l'île (1 par 30 j).
+	UsernameChanged bool       `json:"username_changed"`
+	Avatar          string     `json:"avatar"`
+	IslandRenamedAt *time.Time `json:"island_renamed_at,omitempty"`
 
 	UnlockedTechs []string `json:"unlocked_techs"`
 
@@ -394,6 +400,9 @@ type PveTarget struct {
 	Wreck bool `json:"wreck,omitempty"`
 	// Ships : composition d'une flotte PvE (types de navires).
 	Ships []string `json:"ships,omitempty"`
+	// LootPct : part pillable d'une île au-delà de sa réserve (25 % réduit
+	// si le joueur a bien moins d'HdV que toi, 11/12/2026).
+	LootPct int `json:"loot_pct,omitempty"`
 	// IsBoss : le boss de l'événement quotidien (Capitaine des brumes),
 	// commun à tous les joueurs. Boss = son état (PV, attaques).
 	IsBoss bool      `json:"is_boss,omitempty"`
@@ -456,6 +465,9 @@ type CombatResult struct {
 	Applied         []string      `json:"applied,omitempty"`
 	// Duel des capitaines avant la bataille (nil : pas de duel)
 	Duel *DuelReport `json:"duel,omitempty"`
+	// Navires engagés + créature d'élite : pour rejouer le combat en animation.
+	Ships       []CombatShip `json:"ships,omitempty"`
+	EnemySprite string       `json:"enemy_sprite,omitempty"`
 
 	ReasonMessage string `json:"reason_message,omitempty"`
 	ReasonCode    string `json:"reason_code,omitempty"`
@@ -486,7 +498,18 @@ type CombatAttack struct {
 	TargetHealthBefore float64   `json:"target_health_before"`
 	TargetHealthAfter  float64   `json:"target_health_after"`
 	TargetDestroyed    bool      `json:"target_destroyed"`
+	Missed             bool      `json:"missed,omitempty"`
 	Applied            []string  `json:"applied,omitempty"`
+}
+
+// CombatShip : un navire au début du combat (Side "a" = nous, "b" = l'ennemi).
+type CombatShip struct {
+	ID    uuid.UUID `json:"id"`
+	Side  string    `json:"side"`
+	Type  string    `json:"type"`
+	Name  string    `json:"name"`
+	HP    float64   `json:"hp"`
+	MaxHP float64   `json:"max_hp"`
 }
 
 // FleetCombatReport : dernier combat d'une flotte (envoyé par le serveur).
@@ -545,8 +568,8 @@ type FleetCombatReport struct {
 	// Élite battue : objets mis dans le Sac et fragments du capitaine de la semaine.
 	Items      map[string]int    `json:"items,omitempty"`
 	ItemNames  map[string]string `json:"item_names,omitempty"`
-	Shards     int            `json:"shards,omitempty"`
-	ShardsName string         `json:"shards_name,omitempty"`
+	Shards     int               `json:"shards,omitempty"`
+	ShardsName string            `json:"shards_name,omitempty"`
 }
 
 // ZoneOcean : valeur de Fleet.Zone dans l'océan primordial.

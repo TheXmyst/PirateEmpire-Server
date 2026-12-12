@@ -34,6 +34,10 @@ func (g *Game) updateByState() error {
 		if g.UpdatePveEngageErrorModal() {
 			return nil // Error modal consumed input, block everything else
 		}
+		// Combat animé : il occupe tout l'écran jusqu'à « Passer » ou la fin.
+		if g.updateCombatAnim() {
+			return nil
+		}
 		// Update PvE result UI but don't block game updates
 		// This allows ships to continue moving while viewing combat results
 		g.UpdatePveResultUI()

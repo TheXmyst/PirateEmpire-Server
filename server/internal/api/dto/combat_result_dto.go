@@ -13,6 +13,19 @@ type CombatResultDTO struct {
 	Applied           []string         `json:"applied,omitempty"`
 	// Duel des capitaines avant la bataille (nil : pas de duel).
 	Duel *DuelReportDTO `json:"duel,omitempty"`
+	// Navires engagés et créature d'élite : pour rejouer le combat en animation.
+	Ships       []CombatShipDTO `json:"ships,omitempty"`
+	EnemySprite string          `json:"enemy_sprite,omitempty"`
+}
+
+// CombatShipDTO : un navire au début du combat (Side "a" ou "b").
+type CombatShipDTO struct {
+	ID    string  `json:"id"`
+	Side  string  `json:"side"`
+	Type  string  `json:"type"`
+	Name  string  `json:"name"`
+	HP    float64 `json:"hp"`
+	MaxHP float64 `json:"max_hp"`
 }
 
 // DuelStatsDTO : stats de duel d'un capitaine (Crit en %).
@@ -100,4 +113,8 @@ type CombatAttackDTO struct {
 	RPSMultiplier  float64 `json:"rps_multiplier"`
 	RandomFactor   float64 `json:"random_factor"`
 	DamageDealt    float64 `json:"damage_dealt"`
+	// Dégâts vraiment subis, tir esquivé, cible coulée (pour l'animation).
+	DamageTaken     float64 `json:"damage_taken,omitempty"`
+	Missed          bool    `json:"missed,omitempty"`
+	TargetDestroyed bool    `json:"target_destroyed,omitempty"`
 }

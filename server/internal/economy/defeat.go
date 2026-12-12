@@ -24,6 +24,9 @@ type LossRules struct {
 	SinkBase      float64 // probabilité minimale de couler (défaite serrée)
 	SinkIntensity float64 // + x intensité (part de l'ennemi encore debout)
 	SinkOnVictory bool    // en victoire, un navire tombé à 0 PV coule-t-il ?
+	// CrewKeep : part de la milice des navires rescapés gardée après une
+	// défaite (technos Blindage et Insubmersible, 11/12/2026).
+	CrewKeep float64
 }
 
 // PvpLossRules : règles du PvP (inchangées depuis le 30/11/2026). Le PvE a
@@ -73,11 +76,11 @@ func ResolveFleetLosses(res *CombatResult, fleet *domain.Fleet, rng *rand.Rand, 
 	p := rules.SinkChance(res.EnemyHealthLeftA)
 	for i := range fleet.Ships {
 		s := &fleet.Ships[i]
-		out.MilitiaLost += s.MilitiaWarriors + s.MilitiaArchers + s.MilitiaGunners
 		if rng.Float64() < p {
 			out.Sunk = append(out.Sunk, s.ID)
 		}
 	}
+	keep := math.Max(0, math.Min(0.9, rules.CrewKeep))
 	// La milice des survivants est perdue aussi. On garde les chiffres sur
 	// les navires coulés : le talent « matelots sauvés » les lit encore.
 	sunk := map[uuid.UUID]bool{}
@@ -86,9 +89,17 @@ func ResolveFleetLosses(res *CombatResult, fleet *domain.Fleet, rng *rand.Rand, 
 	}
 	for i := range fleet.Ships {
 		s := &fleet.Ships[i]
-		if !sunk[s.ID] {
-			s.MilitiaWarriors, s.MilitiaArchers, s.MilitiaGunners = 0, 0, 0
+		before := s.MilitiaWarriors + s.MilitiaArchers + s.MilitiaGunners
+		if sunk[s.ID] {
+			out.MilitiaLost += before // coulé : tout l'équipage est perdu
+			continue
 		}
+		{
+			s.MilitiaWarriors = int(math.Floor(float64(s.MilitiaWarriors) * keep))
+			s.MilitiaArchers = int(math.Floor(float64(s.MilitiaArchers) * keep))
+			s.MilitiaGunners = int(math.Floor(float64(s.MilitiaGunners) * keep))
+		}
+		out.MilitiaLost += before - (s.MilitiaWarriors + s.MilitiaArchers + s.MilitiaGunners)
 	}
 	res.ShipsDestroyedA = out.Sunk
 	if out.Sunk == nil {

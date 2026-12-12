@@ -252,6 +252,8 @@ func main() {
 
 		protected.POST("/build-ship", api.StartShipConstruction, api.CountsForQuests(economy.DailyCounterShipsStarted))
 		protected.POST("/ships/dismantle", api.DismantleShip)
+		protected.POST("/ships/repair", api.RepairShips)
+		protected.GET("/ships/catalog", api.GetShipCatalog)
 		protected.POST("/fleets/create", api.CreateFleet)
 		protected.POST("/fleets/add-ship", api.AddShipToFleet)
 		protected.GET("/fleets", api.GetFleets)
@@ -328,6 +330,12 @@ func main() {
 		protected.POST("/guild/hangar/deposit", api.DepositHangarShip)
 		protected.POST("/guild/hangar/withdraw", api.WithdrawHangarShip)
 		protected.GET("/leaderboard/players", api.GetLeaderboardPlayers)
+
+		// Profil : pseudo (1 fois), nom de l'île (30 j), avatar
+		protected.GET("/profile", api.GetProfile)
+		protected.POST("/profile/username", api.ChangeUsername)
+		protected.POST("/profile/island-name", api.RenameIsland)
+		protected.POST("/profile/avatar", api.SetAvatar)
 		protected.GET("/leaderboard/guilds", api.GetLeaderboardGuilds)
 
 		// Quêtes de progression

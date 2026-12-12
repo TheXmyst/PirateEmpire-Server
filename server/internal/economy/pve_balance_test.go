@@ -200,3 +200,21 @@ func TestPveDefeatSinkRate(t *testing.T) {
 		t.Errorf("taux de naufrage %.2f, attendu ~0.30", r)
 	}
 }
+
+// Cales agrandies le 11/12/2026 : le butin de chaque palier tient dans la
+// cale (chargement 100 %) d'une flotte de la même composition que la cible.
+func TestPveLootFitsHold(t *testing.T) {
+	for tier := 1; tier <= PveTierCount(); tier++ {
+		hold := 0.0
+		for _, s := range GetPveTier(tier).Ships {
+			hold += ShipCargoCapacity(s)
+		}
+		sum := 0.0
+		for _, v := range PveLoot(tier) {
+			sum += v
+		}
+		if sum > hold {
+			t.Errorf("palier %d : butin %v > cale %v", tier, sum, hold)
+		}
+	}
+}

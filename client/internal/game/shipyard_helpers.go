@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image/color"
+	"strconv"
 	"strings"
 
 	"github.com/TheXmyst/Sea-Dogs/client/internal/domain"
@@ -512,9 +513,8 @@ func (g *Game) DrawAddShipModalShipyard(screen *ebiten.Image) {
 	// Input handling is now in UpdateAddShipModalShipyard()
 }
 
-// getAvailableShipTypes returns list of ships that can be built
-// Coûts : les mêmes que server/configs/ships.json (c'est le serveur qui fait payer).
-func (g *Game) getAvailableShipTypes() []struct {
+// shipTypeEntry : un navire constructible au Chantier naval.
+type shipTypeEntry struct {
 	ID           string
 	Name         string
 	Stats        string
@@ -522,60 +522,70 @@ func (g *Game) getAvailableShipTypes() []struct {
 	RequiredTech string
 	Cost         map[domain.ResourceType]float64
 	BuildTime    string
-} {
-	return []struct {
-		ID           string
-		Name         string
-		Stats        string
-		ReqLevel     int
-		RequiredTech string
-		Cost         map[domain.ResourceType]float64
-		BuildTime    string
-	}{
-		{
-			ID:           "sloop",
-			Name:         "Sloop",
-			Stats:        "Coque légère et rapide.\nPV: 100 | Cargo: 1000 | Récolte: 0,6",
-			ReqLevel:     1,
-			RequiredTech: "tech_naval_1", // Voiles légères
-			Cost:         map[domain.ResourceType]float64{domain.Wood: 2500, domain.Gold: 1000},
-			BuildTime:    "1h",
-		},
-		{
-			ID:           "brigantine",
-			Name:         "Brigantin",
-			Stats:        "Polyvalent et robuste.\nPV: 250 | Cargo: 1800 | Récolte: 0,7",
-			ReqLevel:     5,
-			RequiredTech: "tech_naval_2", // Voiles latines
-			Cost:         map[domain.ResourceType]float64{domain.Wood: 7000, domain.Gold: 4000, domain.Rum: 500, domain.Stone: 1500},
-			BuildTime:    "2h",
-		},
-		{
-			ID:           "frigate",
-			Name:         "Frégate",
-			Stats:        "Navire de guerre.\nPV: 500 | Cargo: 2500 | Récolte: 0,85",
-			ReqLevel:     10,
-			RequiredTech: "tech_naval_3", // Coque en cuivre
-			Cost:         map[domain.ResourceType]float64{domain.Wood: 16000, domain.Gold: 10000, domain.Rum: 1000, domain.Stone: 4000},
-			BuildTime:    "4h",
-		},
-		{
-			ID:           "galleon",
-			Name:         "Galion",
-			Stats:        "Transport massif.\nPV: 1200 | Cargo: 5000 | Récolte: 1",
-			ReqLevel:     18,
-			RequiredTech: "tech_naval_4", // Cartographie
-			Cost:         map[domain.ResourceType]float64{domain.Wood: 70000, domain.Gold: 50000, domain.Rum: 5000, domain.Stone: 18000},
-			BuildTime:    "8h",
-		},
-		{
-			ID:           "manowar",
-			Name:         "Vaisseau de Guerre",
-			Stats:        "Forteresse flottante.\nPV: 3000 | Cargo: 8000 | Récolte: 1,4",
-			ReqLevel:     25,
-			RequiredTech: "tech_naval_5", // Clipper
-			Cost:         map[domain.ResourceType]float64{domain.Wood: 250000, domain.Gold: 180000, domain.Rum: 20000, domain.Stone: 60000},
-			BuildTime:    "24h",
-		},
+}
+
+// getAvailableShipTypes : les navires du Chantier. Coûts, niveaux et stats
+// viennent du serveur (GET /ships/catalog, voir ship_catalog.go) ; la liste
+// ci-dessous (copie de server/configs/ships.json du 11/12/2026) ne sert que
+// tant que le catalogue n'est pas arrivé.
+func (g *Game) getAvailableShipTypes() []shipTypeEntry {
+	g.ensureShipCatalog()
+	list := []shipTypeEntry{
+		{ID: "sloop", Name: "Sloop", ReqLevel: 1, RequiredTech: "tech_naval_1",
+			Stats: "Éclaireur et récolte.\nPV 100 | Feu 14 | Cargo 1 500 | Récolte 0,6",
+			Cost:  map[domain.ResourceType]float64{domain.Wood: 2500, domain.Gold: 1000}, BuildTime: "1h"},
+		{ID: "brigantine", Name: "Brigantin", ReqLevel: 5, RequiredTech: "tech_naval_2",
+			Stats: "Polyvalent.\nPV 250 | Feu 27 | Cargo 2 500 | Récolte 0,7",
+			Cost:  map[domain.ResourceType]float64{domain.Wood: 7000, domain.Gold: 4000, domain.Rum: 500, domain.Stone: 1500}, BuildTime: "2h"},
+		{ID: "frigate", Name: "Frégate", ReqLevel: 10, RequiredTech: "tech_naval_3",
+			Stats: "Chasseur (dégâts).\nPV 500 | Feu 62 | Cargo 4 000 | Récolte 0,85",
+			Cost:  map[domain.ResourceType]float64{domain.Wood: 16000, domain.Gold: 10000, domain.Rum: 1000, domain.Stone: 4000}, BuildTime: "4h"},
+		{ID: "galleon", Name: "Galion", ReqLevel: 15, RequiredTech: "tech_naval_4",
+			Stats: "Tank et cargo.\nPV 1 200 | Feu 90 | Cargo 12 000 | Récolte 1",
+			Cost:  map[domain.ResourceType]float64{domain.Wood: 70000, domain.Gold: 50000, domain.Rum: 5000, domain.Stone: 30000}, BuildTime: "8h"},
+		{ID: "manowar", Name: "Vaisseau de Guerre", ReqLevel: 25, RequiredTech: "tech_naval_5",
+			Stats: "Ligne lourde.\nPV 3 000 | Feu 240 | Cargo 27 000 | Récolte 1,4",
+			Cost:  map[domain.ResourceType]float64{domain.Wood: 250000, domain.Gold: 180000, domain.Rum: 20000, domain.Stone: 100000}, BuildTime: "24h"},
 	}
+	for i := range list {
+		e, ok := shipCatalogEntry(list[i].ID)
+		if !ok {
+			continue
+		}
+		if e.Name != "" {
+			list[i].Name = e.Name
+		}
+		if len(e.Cost) > 0 {
+			list[i].Cost = e.Cost
+		}
+		if e.RequiredShipyardLevel > 0 {
+			list[i].ReqLevel = e.RequiredShipyardLevel
+		}
+		if e.RequiredTechID != "" {
+			list[i].RequiredTech = e.RequiredTechID
+		}
+		if e.BuildTime > 0 {
+			list[i].BuildTime = formatShipBuildTime(e.BuildTime)
+		}
+		role := e.Role
+		if role == "" {
+			role = "Navire"
+		}
+		list[i].Stats = fmt.Sprintf("%s.\nPV %s | Feu %s | Cargo %s | Récolte %s", role,
+			formatThousands(e.MaxHealth), formatThousands(e.Firepower), formatThousands(e.CargoCapacity),
+			strings.Replace(strconv.FormatFloat(e.HarvestPower, 'f', -1, 64), ".", ",", 1))
+	}
+	return list
+}
+
+// formatShipBuildTime : 3600 -> « 1h », 5400 -> « 1h30 », 1800 -> « 30min ».
+func formatShipBuildTime(sec int) string {
+	h, m := sec/3600, (sec%3600)/60
+	switch {
+	case h == 0:
+		return fmt.Sprintf("%dmin", m)
+	case m == 0:
+		return fmt.Sprintf("%dh", h)
+	}
+	return fmt.Sprintf("%dh%02d", h, m)
 }

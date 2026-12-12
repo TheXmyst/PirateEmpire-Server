@@ -50,6 +50,21 @@ type EngagementResult struct {
 //	20-29 -> 18%
 //	30-39 -> 28%
 //	40+   -> 40% (hard cap)
+//
+// Réglages du moral au combat (audit du 11/12/2026) : +0,5 % de dégâts par
+// point d'écart de moral, au plus +25 % (avant les effets des capitaines).
+const (
+	MoraleBonusPerPoint = 0.005
+	MoraleBonusMax      = 0.25
+)
+
+// moraleBonus : bonus de dégâts du camp le plus motivé selon l'écart.
+func moraleBonus(absDelta int) float64 {
+	return math.Min(MoraleBonusMax, float64(absDelta)*MoraleBonusPerPoint)
+}
+
+// tierBonus : ancien barème par paliers (avant le 11/12/2026), gardé pour
+// référence.
 func tierBonus(absDelta int) float64 {
 	if absDelta <= 4 {
 		return 0.0
@@ -136,7 +151,7 @@ func ComputeEngagementMorale(fleetA, fleetB domain.Fleet, captA, captB *domain.C
 	delta := moraleA - moraleB
 	result.Delta = delta
 	absDelta := int(math.Abs(float64(delta)))
-	bonus := tierBonus(absDelta)
+	bonus := moraleBonus(absDelta)
 
 	// 3. Capitaines qui modifient le bonus du gagnant.
 	if delta > 0 {
@@ -151,12 +166,12 @@ func ComputeEngagementMorale(fleetA, fleetB domain.Fleet, captA, captB *domain.C
 	result.Applied = append(result.Applied, fmt.Sprintf("Delta: %d (abs=%d) => +%.1f%%", delta, absDelta, bonus*100))
 
 	result.AtkMultA, result.DefMultA, result.AtkMultB, result.DefMultB = 1, 1, 1, 1
+	// Depuis le 11/12/2026 : le bonus ne joue que sur l'attaque (avant, il
+	// multipliait aussi la défense : jusqu'à x1,96 de force réelle).
 	if delta > 0 {
 		result.AtkMultA = 1 + bonus
-		result.DefMultA = 1 + bonus
 	} else if delta < 0 {
 		result.AtkMultB = 1 + bonus
-		result.DefMultB = 1 + bonus
 	}
 	return result
 }
