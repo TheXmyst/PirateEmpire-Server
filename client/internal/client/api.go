@@ -591,7 +591,8 @@ type Captain struct {
 	AscendTo       string         `json:"ascend_to,omitempty"`
 	AscendCost     *AscensionCost `json:"ascend_cost,omitempty"`
 	IsWeekCaptain  bool           `json:"is_week_captain"`
-	TalentBonusPct int            `json:"talent_bonus_pct,omitempty"`
+	TalentBonusPct float64        `json:"talent_bonus_pct,omitempty"`
+	AwakeningLines []string       `json:"awakening_lines,omitempty"`
 }
 
 func (c *APIClient) GetCaptains() ([]Captain, error) {

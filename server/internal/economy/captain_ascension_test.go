@@ -1,6 +1,8 @@
 package economy
 
 import (
+	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -116,11 +118,16 @@ func TestTalentMultiplierAndHalfStarCost(t *testing.T) {
 	c := domain.Captain{TemplateID: "sailor_john", Rarity: domain.RarityCommon, Level: 80, SkillID: "nav_morale_decay_reduction"}
 	base := ComputeCaptainEffects(&c).SeaDecayReduction
 	c.Rarity = domain.RarityRare // 2 raretés gagnées
-	if m := TalentMultiplier(&c); m != 1.2 {
+	if m := TalentMultiplier(&c); math.Abs(m-1.3) > 1e-9 {
 		t.Fatalf("multiplicateur %.2f", m)
 	}
-	if got := ComputeCaptainEffects(&c).SeaDecayReduction; got != base*1.2 {
-		t.Fatalf("talent %.3f, attendu %.3f", got, base*1.2)
+	if got := ComputeCaptainEffects(&c).SeaDecayReduction; math.Abs(got-math.Round(base*1.3*1000)/1000) > 1e-9 {
+		t.Fatalf("talent %.3f, attendu %.3f", got, base*1.3)
+	}
+	// Chaque demi-étoile de couleur ajoute 1,5 %.
+	c.AscStars = 4
+	if m := TalentMultiplier(&c); math.Abs(m-1.36) > 1e-9 {
+		t.Fatalf("multiplicateur avec 4 demi-étoiles %.3f", m)
 	}
 	// Un rare d'origine n'a pas de bonus.
 	native := domain.Captain{TemplateID: "red_isabella", Rarity: domain.RarityRare}
@@ -141,5 +148,70 @@ func TestTalentMultiplierAndHalfStarCost(t *testing.T) {
 	}
 	if _, err := HalfStarCost(domain.RarityLR, MaxAscStars); err == nil {
 		t.Fatal("au maximum : erreur attendue")
+	}
+}
+
+// Tous les talents ont une famille, et l'Éveil grandit à chaque rareté.
+func TestAwakening(t *testing.T) {
+	loadAscensionForTest(t)
+	n := 0
+	for _, templates := range captainTemplates {
+		for _, tpl := range templates {
+			n++
+			if TalentFamily(tpl.SkillID) == "" {
+				t.Fatalf("talent %q sans famille", tpl.SkillID)
+			}
+		}
+	}
+	if n < 40 {
+		t.Fatalf("%d modèles seulement", n)
+	}
+	c := domain.Captain{TemplateID: "sailor_john", Rarity: domain.RarityCommon, Level: 80, SkillID: "warrior_damage_bonus"}
+	if AwakeningLines(&c) != nil || AwakeningEffects(&c).FleetDamagePct != 0 {
+		t.Fatal("pas d'Éveil sans montée")
+	}
+	before := ComputeCaptainEffects(&c).FleetDamagePct
+	c.Rarity = domain.RarityLR // 6 raretés gagnées
+	if got := AwakeningEffects(&c).FleetDamagePct; math.Abs(got-0.06) > 1e-9 {
+		t.Fatalf("Éveil combat LR %.3f", got)
+	}
+	if got := ComputeCaptainEffects(&c).FleetDamagePct; math.Abs(got-before-0.06) > 1e-9 {
+		t.Fatalf("Éveil pas compté dans les effets : %.3f", got)
+	}
+	lines := AwakeningLines(&c)
+	if len(lines) != 1 || lines[0] != "Dégâts de toute la flotte +6 %" {
+		t.Fatalf("lignes d'Éveil : %v", lines)
+	}
+	// Le talent (lignes) n'inclut pas l'Éveil.
+	for _, l := range CaptainEffectLines(&c) {
+		if strings.Contains(l, "toute la flotte") {
+			t.Fatalf("l'Éveil apparaît dans le talent : %v", l)
+		}
+	}
+	// Second : la moitié.
+	adm := domain.Captain{TemplateID: "red_isabella", Rarity: domain.RarityRare, SkillID: "loot_bonus", Level: 1}
+	adm.Seconds = []domain.Captain{c}
+	if got := ComputeCaptainEffects(&adm).FleetDamagePct; math.Abs(got-halfPct(before+0.06)) > 1e-9 {
+		t.Fatalf("second : %.3f", got)
+	}
+}
+
+// Monter (10 demi-étoiles -> 0 dans la rareté suivante) ne fait jamais
+// baisser le talent.
+func TestTalentNeverDropsWhenAscending(t *testing.T) {
+	loadAscensionForTest(t)
+	c := domain.Captain{TemplateID: "sailor_john", Rarity: domain.RarityUncommon, AscStars: MaxAscStars}
+	full := TalentMultiplier(&c)
+	c.Rarity, c.AscStars = domain.RarityRare, 0
+	if TalentMultiplier(&c) < full-1e-9 {
+		t.Fatalf("le talent baisse à la montée : %.3f -> %.3f", full, TalentMultiplier(&c))
+	}
+}
+
+func TestPctFormat(t *testing.T) {
+	for v, want := range map[float64]string{0.12: "12 %", 0.115: "11,5 %", 0.1365: "13,7 %", 0.06: "6 %"} {
+		if got := pct(v); got != want {
+			t.Fatalf("pct(%v) = %q, attendu %q", v, got, want)
+		}
 	}
 }

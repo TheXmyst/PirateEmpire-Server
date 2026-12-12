@@ -340,7 +340,7 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 			// Talent (texte calculé par le serveur pour le niveau actuel)
 			drawLabel(screen, "Talent", rightX+padding, detailY, 14, true, themeGold)
 			if selectedCaptain.TalentBonusPct > 0 {
-				drawText(screen, fmt.Sprintf("+%d %% grâce à la montée de rareté", selectedCaptain.TalentBonusPct),
+				drawText(screen, "+"+trimFloat(selectedCaptain.TalentBonusPct)+" % grâce à la montée de rareté",
 					bodyFace(12, true), rightX+padding+70, detailY+2, rarityColor(selectedCaptain.Rarity), alignLeft)
 			}
 			detailY += lineSpacing + 2
@@ -357,13 +357,32 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 			}
 			detailY += 8
 
+			// Éveil : 2e talent des capitaines montés, de la couleur de leur rareté.
+			if len(selectedCaptain.AwakeningLines) > 0 {
+				drawLabel(screen, "Éveil", rightX+padding, detailY, 14, true, rarityColor(selectedCaptain.Rarity))
+				drawText(screen, "2e talent, grandit à chaque rareté gagnée",
+					bodyFace(12, false), rightX+padding+70, detailY+2, themeMuted, alignLeft)
+				detailY += lineSpacing + 2
+				for _, eff := range selectedCaptain.AwakeningLines {
+					for k, line := range wrapText(eff, lineF, rightW-padding*2-16) {
+						prefix := "• "
+						if k > 0 {
+							prefix = "  "
+						}
+						drawText(screen, prefix+line, lineF, rightX+padding+6, detailY, themeText, alignLeft)
+						detailY += lineH(18)
+					}
+				}
+				detailY += 8
+			}
+
 			// Bonus des étoiles (pour toute la flotte)
 			if selectedCaptain.Stars > 0 {
 				drawLabel(screen, "Bonus des étoiles (toute la flotte)", rightX+padding, detailY, 14, true, themeGold)
 				detailY += lineSpacing + 2
-				bonus := fmt.Sprintf("PV +%.1f %%  ·  Vitesse +%.1f %%  ·  Dégâts subis −%.1f %%  ·  Rhum −%.1f %%",
-					selectedCaptain.NavalHPBonusPct*100, selectedCaptain.NavalSpeedBonusPct*100,
-					selectedCaptain.NavalDamageReductionPct*100, selectedCaptain.RumConsumptionReductionPct*100)
+				bonus := fmt.Sprintf("PV +%s %%  ·  Vitesse +%s %%  ·  Dégâts subis −%s %%  ·  Rhum −%s %%",
+					trimFloat(selectedCaptain.NavalHPBonusPct*100), trimFloat(selectedCaptain.NavalSpeedBonusPct*100),
+					trimFloat(selectedCaptain.NavalDamageReductionPct*100), trimFloat(selectedCaptain.RumConsumptionReductionPct*100))
 				for _, line := range wrapText(bonus, lineF, rightW-padding*2-16) {
 					drawText(screen, line, lineF, rightX+padding+6, detailY, themeText, alignLeft)
 					detailY += lineH(18)

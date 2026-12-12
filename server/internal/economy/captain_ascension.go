@@ -19,7 +19,11 @@ package economy
 //   - les étoiles jaunes restent ; après une montée, chaque amélioration
 //     ajoute une demi-étoile de la couleur de la nouvelle rareté, qui
 //     remplace peu à peu les jaunes ; les stats ne repartent jamais à zéro ;
-//   - le talent gagne talent_pct_per_step par rareté gagnée.
+//   - le talent gagne talent_pct_per_step par rareté gagnée, plus
+//     talent_pct_per_half_star par demi-étoile de couleur (12/12/2026) ;
+//   - un capitaine monté débloque un 2e talent, « Éveil », qui suit la
+//     famille de son talent et grandit à chaque rareté gagnée
+//     (awakening_per_step, voir AwakeningEffects).
 //
 // Réglages : configs/captain_ascension.json. Voir docs/montee-rarete.md.
 // =============================================================================
@@ -141,6 +145,8 @@ type AscensionCost struct {
 // AscensionConfig : configs/captain_ascension.json.
 type AscensionConfig struct {
 	TalentPctPerStep   float64                  `json:"talent_pct_per_step"`
+	TalentPctPerHalf   float64                  `json:"talent_pct_per_half_star"`
+	AwakeningPerStep   map[string]float64       `json:"awakening_per_step"` // clé = famille du talent
 	HalfStarStatPct    float64                  `json:"half_star_stat_pct"`
 	HalfStarNavalShare float64                  `json:"half_star_naval_share"`
 	HalfStarBase       map[string]int           `json:"half_star_base"`
@@ -160,7 +166,9 @@ var (
 
 func defaultAscensionConfig() AscensionConfig {
 	c := AscensionConfig{
-		TalentPctPerStep:   0.10,
+		TalentPctPerStep:   0.15,
+		TalentPctPerHalf:   0.015,
+		AwakeningPerStep:   map[string]float64{"combat": 0.01, "defense": 0.01, "navigation": 0.01, "economy": 0.02, "morale": 3},
 		HalfStarStatPct:    0.01,
 		HalfStarNavalShare: 0.05,
 		HalfStarBase:       map[string]int{"uncommon": 15, "rare": 20, "epic": 30, "legendary": 40, "ultra": 60, "lr": 90},
@@ -207,8 +215,22 @@ func LoadAscensionConfigData(data []byte) error {
 			return fmt.Errorf("ascension: no half_star_base for rarity %q", r)
 		}
 	}
-	if cfg.TalentPctPerStep < 0 || cfg.HalfStarStatPct < 0 || cfg.HalfStarNavalShare < 0 {
+	if cfg.TalentPctPerStep < 0 || cfg.TalentPctPerHalf < 0 || cfg.HalfStarStatPct < 0 || cfg.HalfStarNavalShare < 0 {
 		return fmt.Errorf("ascension: negative bonus")
+	}
+	// Même règle pour le talent : 10 demi-étoiles ne dépassent pas une rareté.
+	if cfg.TalentPctPerHalf*MaxAscStars > cfg.TalentPctPerStep+1e-9 {
+		return fmt.Errorf("ascension: talent_pct_per_half_star too high (talent would drop when ascending)")
+	}
+	for _, f := range TalentFamilies {
+		if v, ok := cfg.AwakeningPerStep[f]; !ok || v < 0 {
+			return fmt.Errorf("ascension: awakening_per_step needs a value >= 0 for %q", f)
+		}
+	}
+	for f := range cfg.AwakeningPerStep {
+		if !knownFamily(f) {
+			return fmt.Errorf("ascension: unknown talent family %q in awakening_per_step", f)
+		}
 	}
 	// Les demi-étoiles repartent à 0 à chaque montée : leur bonus doit rester
 	// plus petit que l'écart entre deux raretés, sinon monter ferait baisser
@@ -274,9 +296,9 @@ func TalentMultiplier(c *domain.Captain) float64 {
 		return 1
 	}
 	ascensionMu.RLock()
-	pct := ascensionCfg.TalentPctPerStep
+	pct, half := ascensionCfg.TalentPctPerStep, ascensionCfg.TalentPctPerHalf
 	ascensionMu.RUnlock()
-	return 1 + pct*float64(steps)
+	return 1 + pct*float64(steps) + half*float64(ClampedAscStars(c))
 }
 
 // scaleTalent multiplie les effets du talent (pas les seuils, pas les
@@ -300,6 +322,79 @@ func scaleTalent(e *CaptainEffects, m float64) {
 	for _, n := range []*int{&e.MoraleFloor, &e.EnemyMoraleDamage, &e.DepartureMorale, &e.VictoryMorale} {
 		*n = int(math.Round(float64(*n) * m))
 	}
+}
+
+// -----------------------------------------------------------------------------
+// Éveil : 2e talent des capitaines montés (12/12/2026)
+// -----------------------------------------------------------------------------
+
+// TalentFamilies : familles de talents (une par capitaine, selon son SkillID).
+var TalentFamilies = []string{"combat", "defense", "navigation", "economy", "morale"}
+
+func knownFamily(f string) bool {
+	for _, x := range TalentFamilies {
+		if x == f {
+			return true
+		}
+	}
+	return false
+}
+
+// skillFamily : famille de chacun des 40 talents.
+var skillFamily = map[string]string{
+	// Combat : dégâts.
+	"warrior_damage_bonus": "combat", "archer_damage_bonus": "combat", "gunner_damage_bonus": "combat",
+	"flagship_damage_bonus": "combat", "npc_damage_bonus": "combat", "fleet_damage_bonus": "combat",
+	"rps_mastery": "combat", "ul_scarlet_widow": "combat",
+	// Défense : dégâts subis, matelots sauvés.
+	"small_damage_reduction": "defense", "crew_loss_reduction": "defense", "major_crew_loss_reduction": "defense",
+	"fleet_damage_reduction": "defense", "ul_ghost_admiral": "defense",
+	// Navigation : vent, vitesse, rhum.
+	"wind_favorable_speed_bonus": "navigation", "wind_unfavorable_penalty_reduction": "navigation",
+	"interception_chance_bonus": "navigation", "low_morale_speed_bonus": "navigation",
+	"fleet_speed_bonus": "navigation", "wind_never_unfavorable": "navigation", "mist_shadow": "navigation",
+	"ul_storm_king": "navigation", "rum_consumption_reduction": "navigation",
+	// Économie : cargaison, récolte, butin.
+	"harvest_bonus": "economy", "cargo_bonus": "economy", "small_loot_bonus": "economy",
+	"loot_bonus": "economy", "golden_baron": "economy", "ul_abyss_merchant": "economy",
+	// Moral.
+	"nav_morale_decay_reduction": "morale", "morale_floor": "morale", "port_morale_recovery_bonus": "morale",
+	"low_morale_decay_slowdown": "morale", "departure_morale_bonus": "morale",
+	"opening_enemy_morale_damage": "morale", "enemy_morale_decay_multiplier": "morale",
+	"panic_immunity_threshold": "morale", "rum_and_spirit": "morale", "victory_morale_bonus": "morale",
+	"terror_engagement": "morale", "absolute_morale_floor": "morale",
+}
+
+// TalentFamily : famille du talent d'un capitaine ("" si talent inconnu).
+func TalentFamily(skillID string) string { return skillFamily[skillID] }
+
+// AwakeningEffects : effets du talent « Éveil » (vide si pas monté).
+//   - combat : dégâts de la flotte ; défense : dégâts subis en moins ;
+//   - navigation : vitesse ; économie : butin et récolte ;
+//   - moral : moral plancher au combat (points).
+func AwakeningEffects(c *domain.Captain) CaptainEffects {
+	e := CaptainEffects{CrewTypeDamagePct: map[string]float64{}}
+	steps := AscensionSteps(c)
+	if steps == 0 {
+		return e
+	}
+	ascensionMu.RLock()
+	v := ascensionCfg.AwakeningPerStep[TalentFamily(c.SkillID)] * float64(steps)
+	ascensionMu.RUnlock()
+	v = math.Round(v*1000) / 1000
+	switch TalentFamily(c.SkillID) {
+	case "combat":
+		e.FleetDamagePct = v
+	case "defense":
+		e.DamageTakenReduction = v
+	case "navigation":
+		e.SpeedPct = v
+	case "economy":
+		e.LootPct, e.HarvestPct = v, v
+	case "morale":
+		e.MoraleFloor = int(math.Round(v))
+	}
+	return e
 }
 
 // -----------------------------------------------------------------------------
