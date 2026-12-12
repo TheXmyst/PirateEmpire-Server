@@ -39,8 +39,9 @@ type settingsLayout struct {
 	titles           uiBox
 	quality          []uiBox
 	lowRes           uiBox
+	combatAnim       uiBox
 	reset, done      uiBox
-	rowY             [8]float64 // haut des intitulés de chaque ligne
+	rowY             [9]float64 // haut des intitulés de chaque ligne
 }
 
 type uiBox struct{ x, y, w, h float64 }
@@ -52,7 +53,7 @@ func (b uiBox) has(px, py float64) bool {
 func (g *Game) settingsLayout() settingsLayout {
 	// Deux colonnes : la fenêtre tient aussi sur un téléphone en paysage.
 	const pad, gap, col = 30.0, 36.0, 400.0
-	const w, h = 2*pad + gap + 2*col, 500.0
+	const w, h = 2*pad + gap + 2*col, 548.0
 	L := settingsLayout{w: w, h: h}
 	L.x = math.Round(float64(g.screenWidth)/2 - w/2)
 	L.y = math.Round(float64(g.screenHeight)/2 - h/2)
@@ -85,6 +86,9 @@ func (g *Game) settingsLayout() settingsLayout {
 	y += 88
 	L.rowY[2] = y // Taille du texte
 	L.sizes = tabs(left, y, len(textScaleChoices))
+	y += 92
+	L.rowY[8] = y // Animer les combats
+	L.combatAnim = uiBox{left + inner - 130, y - 8, 130, 36}
 
 	// Colonne de droite : textes et mer.
 	left = L.x + pad + col + gap
@@ -197,6 +201,8 @@ func (g *Game) updateSettingsUI() {
 		resetFaceCache()
 	case L.lowRes.has(mx, my):
 		settings.LowRes = !settings.LowRes
+	case L.combatAnim.has(mx, my):
+		settings.NoCombatAnim = !settings.NoCombatAnim
 	case L.reset.has(mx, my):
 		settings = defaultSettings()
 		resetFaceCache()
@@ -359,6 +365,15 @@ func (g *Game) drawSettingsUI(screen *ebiten.Image) {
 		drawButton(screen, lb.x, lb.y, lb.w, lb.h, "Auto : oui", btnSecondary)
 	default:
 		drawButton(screen, lb.x, lb.y, lb.w, lb.h, "Non", btnSecondary)
+	}
+
+	// Combats animés (combat_anim.go)
+	label("Animer les combats", L.rowY[8])
+	ca := L.combatAnim
+	if settings.NoCombatAnim {
+		drawButton(screen, ca.x, ca.y, ca.w, ca.h, "Non", btnSecondary)
+	} else {
+		drawButton(screen, ca.x, ca.y, ca.w, ca.h, "Oui", btnPrimary)
 	}
 
 	drawButton(screen, L.reset.x, L.reset.y, L.reset.w, L.reset.h, "Réinitialiser", btnSecondary)

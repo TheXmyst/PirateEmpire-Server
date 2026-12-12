@@ -181,6 +181,8 @@ type Game struct {
 	// World Map Assets
 	// Carte de la mer en fausse 3D (sea_render.go)
 	sea seaGfx
+	// Combat rejoué en animation avant le résultat (combat_anim.go).
+	canim *combatAnim
 
 	// Inspection
 	selectedBuilding *domain.Building

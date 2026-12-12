@@ -48,6 +48,10 @@ func (cr *CombatResult) ToDTO() *dto.CombatResultDTO {
 				RPSMultiplier:  attack.RPSMultiplier,
 				RandomFactor:   attack.RandomFactor,
 				DamageDealt:    attack.DamageDealt,
+
+				DamageTaken:     attack.DamageTaken,
+				Missed:          attack.Missed,
+				TargetDestroyed: attack.TargetDestroyed,
 			}
 		}
 		roundDTOs[i] = dto.CombatRoundDTO{
@@ -69,7 +73,21 @@ func (cr *CombatResult) ToDTO() *dto.CombatResultDTO {
 		CaptainInjuredB: captainInjuredB,
 		Applied:         cr.Applied,
 		Duel:            duelToDTO(cr.Duel),
+		Ships:           shipsToDTO(cr.Ships),
+		EnemySprite:     cr.EnemySprite,
 	}
+}
+
+// shipsToDTO : navires engagés (animation du combat).
+func shipsToDTO(ships []CombatShip) []dto.CombatShipDTO {
+	if len(ships) == 0 {
+		return nil
+	}
+	out := make([]dto.CombatShipDTO, len(ships))
+	for i, s := range ships {
+		out[i] = dto.CombatShipDTO{ID: s.ID.String(), Side: s.Side, Type: s.Type, Name: s.Name, HP: s.HP, MaxHP: s.MaxHP}
+	}
+	return out
 }
 
 // duelToDTO : déroulé du duel pour le rapport.

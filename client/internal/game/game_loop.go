@@ -218,7 +218,6 @@ func (g *Game) drawGame(screen *ebiten.Image) {
 		g.DrawLocalizationOverlay(screen)
 	}
 
-
 	g.DrawShipyardMenu(screen)
 	g.DrawTavernUI(screen)
 	// Other UI draws

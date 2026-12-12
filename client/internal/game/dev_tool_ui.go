@@ -488,6 +488,8 @@ func (g *Game) devSimulateEngagement() {
 		// Show result in PvE result UI
 		g.ui.PveCombatResult = result
 		g.ui.PveBossReport = nil
+		g.ui.PveResultReport = nil
+		g.ui.PveResultDetail = false
 		g.ui.ShowPveResultUI = true
 	}()
 }

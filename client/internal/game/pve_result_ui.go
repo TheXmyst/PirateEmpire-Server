@@ -13,7 +13,12 @@ import (
 
 // DrawPveResultUI draws the PVE combat result UI
 func (g *Game) DrawPveResultUI(screen *ebiten.Image) {
-	if !g.ui.ShowPveResultUI {
+	if !g.ui.ShowPveResultUI || g.canim != nil {
+		return
+	}
+	// Par défaut : la bannière (result_banner_ui.go) ; « Rapport » ouvre le détail ci-dessous.
+	if !g.ui.PveResultDetail {
+		g.drawResultBanner(screen)
 		return
 	}
 
@@ -207,8 +212,11 @@ func (g *Game) DrawPveResultUI(screen *ebiten.Image) {
 
 // UpdatePveResultUI handles input for the PVE result UI
 func (g *Game) UpdatePveResultUI() bool {
-	if !g.ui.ShowPveResultUI {
+	if !g.ui.ShowPveResultUI || g.canim != nil {
 		return false
+	}
+	if !g.ui.PveResultDetail {
+		return g.updateResultBanner()
 	}
 
 	sw, sh := float64(g.screenWidth), float64(g.screenHeight)
@@ -223,6 +231,7 @@ func (g *Game) UpdatePveResultUI() bool {
 	// Close on ESC
 	if isKeyJustPressed(ebiten.KeyEscape) {
 		g.ui.ShowPveResultUI = false
+		g.ui.PveResultDetail = false
 		g.Log("[PVE UI] close")
 		return true
 	}
@@ -263,6 +272,7 @@ func (g *Game) UpdatePveResultUI() bool {
 		closeY := y + padding
 		if fmx >= closeX && fmx <= closeX+closeBtnSize && fmy >= closeY && fmy <= closeY+closeBtnSize {
 			g.ui.ShowPveResultUI = false
+			g.ui.PveResultDetail = false
 			g.Log("[PVE UI] close")
 			return true
 		}
@@ -270,6 +280,7 @@ func (g *Game) UpdatePveResultUI() bool {
 		// Click outside modal (close)
 		if fmx < x || fmx > x+w || fmy < y || fmy > y+h {
 			g.ui.ShowPveResultUI = false
+			g.ui.PveResultDetail = false
 			g.Log("[PVE UI] close")
 			return true
 		}

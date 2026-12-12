@@ -36,6 +36,13 @@ type CombatResult struct {
 	// Duel des capitaines joué avant la bataille (nil : pas de duel).
 	Duel *DuelResult `json:"duel,omitempty"`
 
+	// Ships : les navires engagés au début du combat (les deux camps). Sert au
+	// client pour rejouer le combat en animation (12/12/2026).
+	Ships []CombatShip `json:"ships,omitempty"`
+	// EnemySprite : élite PvE (« megalodon », « leviathan », « kraken ») : le
+	// client dessine la créature au lieu des navires ennemis.
+	EnemySprite string `json:"enemy_sprite,omitempty"`
+
 	// EnemyHealthLeftA : part (0-1) de la coque de la flotte B encore debout à
 	// la fin. Sert à mesurer l'intensité d'une défaite de A.
 	EnemyHealthLeftA float64 `json:"enemy_health_left_a"`
@@ -45,6 +52,34 @@ type CombatResult struct {
 	CaptainInjuredUntilA *time.Time `json:"captain_injured_until_a,omitempty"`
 	CaptainInjuredNameA  string     `json:"captain_injured_name_a,omitempty"`
 	LootLeftA            float64    `json:"loot_left_a,omitempty"` // butin laissé faute de place dans la cale
+}
+
+// CombatShip : un navire au début du combat (Side "a" ou "b"). HP = coque de
+// départ, MaxHP = coque pleine (bonus du capitaine et des technos compris).
+type CombatShip struct {
+	ID    uuid.UUID `json:"id"`
+	Side  string    `json:"side"`
+	Type  string    `json:"type"`
+	Name  string    `json:"name"`
+	HP    float64   `json:"hp"`
+	MaxHP float64   `json:"max_hp"`
+}
+
+// combatRoster : la liste des navires engagés, pour l'animation du combat.
+func combatRoster(shipsA, shipsB []*ShipCombatState) []CombatShip {
+	out := make([]CombatShip, 0, len(shipsA)+len(shipsB))
+	add := func(side string, list []*ShipCombatState) {
+		for _, st := range list {
+			max := st.Ship.MaxHealth + math.Max(0, st.BonusHP)
+			if max < st.StartHealth {
+				max = st.StartHealth
+			}
+			out = append(out, CombatShip{ID: st.Ship.ID, Side: side, Type: st.Ship.Type, Name: st.Ship.Name, HP: st.StartHealth, MaxHP: max})
+		}
+	}
+	add("a", shipsA)
+	add("b", shipsB)
+	return out
 }
 
 // CombatRound represents a single round of combat
@@ -173,6 +208,8 @@ func ExecuteNavalCombatWithTech(
 		}
 		return result, nil
 	}
+
+	result.Ships = combatRoster(shipsA, shipsB)
 
 	// Duel des capitaines avant la bataille (choix de Kevin, 07/12) : le
 	// gagnant donne à toute sa flotte un bonus de dégâts selon sa marge.

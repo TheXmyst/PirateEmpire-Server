@@ -51,7 +51,16 @@ func (g *Game) checkCombatReports(p *domain.Player) {
 	res.ReasonMessage = combatReportText(newest)
 	g.ui.PveBossReport = newest.Boss
 	g.ui.PveCombatResult = &res
+	g.ui.PveResultReport = newest
+	g.ui.PveResultDetail = false
 	g.ui.PveResultScroll = 0
+	// D'abord le combat en animation (si le réglage le permet), puis le
+	// résultat sur la bannière.
+	if !settings.NoCombatAnim && canAnimateCombat(&res) {
+		g.ui.ShowPveResultUI = false
+		g.startCombatAnim(&res, newest.Boss, newest.Enemy, func() { g.ui.ShowPveResultUI = true })
+		return
+	}
 	g.ui.ShowPveResultUI = true
 }
 

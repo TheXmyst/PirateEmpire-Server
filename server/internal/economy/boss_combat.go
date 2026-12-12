@@ -9,6 +9,7 @@ package economy
 // ni navire, ni milice, ni capitaine blessé.
 
 import (
+	"math"
 	"math/rand"
 	"sort"
 	"time"
@@ -146,6 +147,12 @@ func SimulateBossAttack(fleet *domain.Fleet, captain *domain.Captain, b BossSetu
 	if len(ships) == 0 {
 		return result, 0
 	}
+	// Navires pour l'animation ; le boss n'a pas de coque à lui (c'est la barre
+	// de PV de l'événement qui compte), d'où HP = MaxHP = 0.
+	for _, s := range ships {
+		result.Ships = append(result.Ships, CombatShip{ID: s.Ship.ID, Side: "a", Type: s.Ship.Type, Name: s.Ship.Name, HP: s.Ship.Health, MaxHP: math.Max(s.Ship.Health, s.Ship.MaxHealth)})
+	}
+	result.Ships = append(result.Ships, CombatShip{ID: bship.ID, Side: "b", Type: bship.Type, Name: "Boss"})
 	sort.Slice(ships, func(i, j int) bool {
 		if ships[i].EffectiveSpeed != ships[j].EffectiveSpeed {
 			return ships[i].EffectiveSpeed > ships[j].EffectiveSpeed
