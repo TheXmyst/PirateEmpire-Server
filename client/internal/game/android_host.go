@@ -39,6 +39,8 @@ type AndroidHost interface {
 	// RequestNotificationPermission : demande d'Android 13+ (ou, si le
 	// joueur a déjà refusé, ouvre les réglages de notifications de l'appli).
 	RequestNotificationPermission()
+	// QuitApp ferme l'appli (bouton « Quitter le jeu » des Réglages).
+	QuitApp()
 }
 
 var androidHost AndroidHost

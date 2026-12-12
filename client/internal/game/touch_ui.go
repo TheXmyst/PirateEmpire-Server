@@ -85,6 +85,11 @@ func (g *Game) Update() error {
 	t0 := time.Now()
 	g.updatePointer()
 	g.updateSettingsUI() // avant le reste : la fenêtre prend le pointeur
+	// « Quitter le jeu » confirmé dans les Réglages (quit.go).
+	if g.settingsUI.quitNow {
+		g.settingsUI.quitNow = false
+		return quitApp()
+	}
 	applyScrollZones()
 	// Le clavier du téléphone avant la fenêtre Profil : elle prend le toucher
 	// (capturePointer), et l'appli Android n'ouvrirait plus le clavier en

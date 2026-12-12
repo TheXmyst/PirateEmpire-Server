@@ -18,6 +18,10 @@ import (
 type settingsUIState struct {
 	open bool
 	drag int // curseur en cours de glisser : 0 aucun, 1 luminosité, 2 musique
+	// confirmQuit : petite fenêtre « Quitter SeaDogs ? » ouverte par le
+	// bouton Quitter le jeu (quit.go) ; quitNow : le joueur a dit Oui.
+	confirmQuit bool
+	quitNow     bool
 }
 
 const (
@@ -41,7 +45,8 @@ type settingsLayout struct {
 	lowRes           uiBox
 	combatAnim       uiBox
 	reset, done      uiBox
-	notifs           uiBox // Notifications (appli Android seulement)
+	notifs           uiBox      // Notifications (appli Android seulement)
+	quit             uiBox      // Quitter le jeu (PC et appli Android, pas le web)
 	rowY             [9]float64 // haut des intitulés de chaque ligne
 }
 
@@ -108,9 +113,16 @@ func (g *Game) settingsLayout() settingsLayout {
 	L.rowY[6] = y // Résolution réduite (mer)
 	L.lowRes = uiBox{left + inner - 130, y - 8, 130, 36}
 
-	L.reset = uiBox{L.x + pad, L.y + h - 62, 190, 44}
-	L.done = uiBox{L.x + w - pad - 190, L.y + h - 62, 190, 44}
-	L.notifs = uiBox{L.x + w/2 - 115, L.y + h - 62, 230, 44}
+	// Ligne du bas : Réinitialiser | Notifications | Quitter le jeu | Fermer.
+	by := L.y + h - 62
+	L.reset = uiBox{L.x + pad, by, 170, 44}
+	L.done = uiBox{L.x + w - pad - 170, by, 170, 44}
+	L.quit = uiBox{L.done.x - 16 - 180, by, 180, 44}
+	midL, midR := L.reset.x+L.reset.w, L.quit.x
+	if !quitSupported() {
+		midR = L.done.x
+	}
+	L.notifs = uiBox{math.Round((midL+midR)/2 - 105), by, 210, 44}
 	return L
 }
 
@@ -122,6 +134,7 @@ func (g *Game) toggleSettings() {
 	}
 	s.open = true
 	s.drag = setDragNone
+	s.confirmQuit = false
 }
 
 // showNotifButton : bouton Notifications (appli Android, joueur connecté).
@@ -133,6 +146,7 @@ func (g *Game) closeSettings() {
 	g.push.open = false
 	g.settingsUI.open = false
 	g.settingsUI.drag = setDragNone
+	g.settingsUI.confirmQuit = false
 	saveSettings()
 }
 
@@ -156,6 +170,10 @@ func (g *Game) updateSettingsUI() {
 	defer capturePointer()
 	if g.push.open {
 		g.updatePushSettings()
+		return
+	}
+	if s.confirmQuit {
+		g.updateQuitConfirm()
 		return
 	}
 
@@ -222,6 +240,9 @@ func (g *Game) updateSettingsUI() {
 		settings.NoCombatAnim = !settings.NoCombatAnim
 	case g.showNotifButton() && L.notifs.has(mx, my):
 		g.openPushSettings()
+		return
+	case quitSupported() && L.quit.has(mx, my):
+		s.confirmQuit = true
 		return
 	case L.reset.has(mx, my):
 		asked := settings.NotifAsked
@@ -407,7 +428,13 @@ func (g *Game) drawSettingsUI(screen *ebiten.Image) {
 	if g.showNotifButton() {
 		drawButton(screen, L.notifs.x, L.notifs.y, L.notifs.w, L.notifs.h, "Notifications", btnSecondary)
 	}
+	if quitSupported() {
+		drawButton(screen, L.quit.x, L.quit.y, L.quit.w, L.quit.h, "Quitter le jeu", btnDanger)
+	}
 	drawButton(screen, L.done.x, L.done.y, L.done.w, L.done.h, "Fermer", btnPrimary)
+	if g.settingsUI.confirmQuit {
+		g.drawQuitConfirm(screen)
+	}
 }
 
 // drawSettingsSlider : piste dorée remplie jusqu'à v (0 à 1) et poignée ronde.
