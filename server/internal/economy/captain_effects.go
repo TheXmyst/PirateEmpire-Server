@@ -16,6 +16,7 @@ package economy
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
@@ -86,6 +87,12 @@ func ComputeCaptainEffects(c *domain.Captain) CaptainEffects {
 			addSecondEffects(&e, rawCaptainEffects(&c.Seconds[i]))
 		}
 	}
+	applyEffectCaps(&e)
+	return e
+}
+
+// applyEffectCaps : plafonds de sécurité sur un total d'effets.
+func applyEffectCaps(e *CaptainEffects) {
 	if e.RumReductionPct > maxRumReduction {
 		e.RumReductionPct = maxRumReduction
 	}
@@ -98,7 +105,6 @@ func ComputeCaptainEffects(c *domain.Captain) CaptainEffects {
 			*r = maxStackedReduction
 		}
 	}
-	return e
 }
 
 // SecondShare : part des effets d'un capitaine second (choix de Kevin, 04/12).
@@ -169,9 +175,37 @@ func addSecondEffects(e *CaptainEffects, s CaptainEffects) {
 	e.VictoryMorale += halfInt(s.VictoryMorale)
 }
 
-// rawCaptainEffects : effets d'un seul capitaine, étoiles comprises, sans les
-// seconds ni les plafonds.
+// rawCaptainEffects : effets d'un seul capitaine (talent, Éveil, étoiles,
+// équipement), sans les seconds ni les plafonds.
 func rawCaptainEffects(c *domain.Captain) CaptainEffects {
+	if c == nil {
+		return CaptainEffects{CrewTypeDamagePct: map[string]float64{}}
+	}
+	e := talentEffects(c)
+
+	// Éveil : 2e talent des capitaines montés.
+	aw := AwakeningEffects(c)
+	e.FleetDamagePct += aw.FleetDamagePct
+	e.DamageTakenReduction += aw.DamageTakenReduction
+	e.SpeedPct += aw.SpeedPct
+	e.LootPct += aw.LootPct
+	e.HarvestPct += aw.HarvestPct
+	e.MoraleFloor += aw.MoraleFloor
+
+	// Étoiles : bonus pour toute la flotte.
+	stars := ComputeNavalBonuses(*c)
+	e.HPPct += stars.NavalHPBonusPct
+	e.SpeedPct += stars.NavalSpeedBonusPct
+	e.DamageTakenReduction += stars.NavalDamageReductionPct
+	e.RumReductionPct += stars.RumConsumptionReductionPct
+
+	// Équipement : ajouté ici pour qu'un second n'en donne que 50 %.
+	addEquipmentEffects(&e, c)
+	return e
+}
+
+// talentEffects : le talent seul (niveau + montée de rareté).
+func talentEffects(c *domain.Captain) CaptainEffects {
 	e := CaptainEffects{CrewTypeDamagePct: map[string]float64{}}
 	if c == nil {
 		return e
@@ -283,18 +317,8 @@ func rawCaptainEffects(c *domain.Captain) CaptainEffects {
 	}
 
 	// Montée de rareté : le talent gagne talent_pct_per_step par rareté
-	// gagnée (avant les étoiles et l'équipement, qui ne sont pas multipliés).
+	// gagnée et talent_pct_per_half_star par demi-étoile de couleur.
 	scaleTalent(&e, TalentMultiplier(c))
-
-	// Étoiles : bonus pour toute la flotte.
-	stars := ComputeNavalBonuses(*c)
-	e.HPPct += stars.NavalHPBonusPct
-	e.SpeedPct += stars.NavalSpeedBonusPct
-	e.DamageTakenReduction += stars.NavalDamageReductionPct
-	e.RumReductionPct += stars.RumConsumptionReductionPct
-
-	// Équipement : ajouté ici pour qu'un second n'en donne que 50 %.
-	addEquipmentEffects(&e, c)
 	return e
 }
 
@@ -399,20 +423,39 @@ func FleetMorale(f *domain.Fleet) int {
 // Description lisible (fiche du capitaine)
 // -----------------------------------------------------------------------------
 
-func pct(v float64) string { return fmt.Sprintf("%.0f %%", math.Round(v*100)) }
+// pct : pourcentage à une décimale au plus, virgule française
+// (0,12 -> « 12 % », 0,115 -> « 11,5 % »).
+func pct(v float64) string {
+	s := strconv.FormatFloat(math.Round(v*1000)/10, 'f', -1, 64)
+	return strings.Replace(s, ".", ",", 1) + " %"
+}
 
 // CaptainEffectLines décrit le talent d'un capitaine en français, avec les
-// valeurs de son niveau actuel (sans les étoiles, affichées à part).
+// valeurs de son niveau actuel et de sa montée de rareté (sans les étoiles,
+// l'Éveil ni l'équipement, affichés à part).
 func CaptainEffectLines(c *domain.Captain) []string {
 	if c == nil {
 		return nil
 	}
-	tmp := *c
-	tmp.Stars = 0
-	tmp.AscStars = 0 // demi-étoiles de couleur : affichées avec les étoiles
-	tmp.Seconds = nil
-	tmp.Equipment = nil // talent seul (l'équipement a sa propre liste)
-	e := ComputeCaptainEffects(&tmp)
+	e := talentEffects(c)
+	applyEffectCaps(&e)
+	out := effectLines(e)
+	if len(out) == 0 {
+		out = []string{"Aucun effet"}
+	}
+	return out
+}
+
+// AwakeningLines décrit le talent « Éveil » (nil si le capitaine n'est pas monté).
+func AwakeningLines(c *domain.Captain) []string {
+	if c == nil || !IsAscended(c) {
+		return nil
+	}
+	return effectLines(AwakeningEffects(c))
+}
+
+// effectLines : une ligne en français par effet non nul.
+func effectLines(e CaptainEffects) []string {
 	var out []string
 	add := func(s string) { out = append(out, s) }
 
@@ -501,9 +544,6 @@ func CaptainEffectLines(c *domain.Captain) []string {
 	}
 	if e.TicketChance > 0 {
 		add(pct(e.TicketChance) + " de chance de ticket bonus par victoire")
-	}
-	if len(out) == 0 {
-		add("Aucun effet")
 	}
 	return out
 }

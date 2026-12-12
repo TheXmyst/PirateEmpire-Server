@@ -2197,7 +2197,8 @@ func GetCaptains(c echo.Context) error {
 		Equipment []EquippedItem       `json:"equipment"`
 		// Montée de rareté (10/12/2026)
 		AscendCheck
-		TalentBonusPct int `json:"talent_bonus_pct,omitempty"` // talent en plus (raretés gagnées)
+		TalentBonusPct float64  `json:"talent_bonus_pct,omitempty"` // talent en plus, en % (raretés + demi-étoiles)
+		AwakeningLines []string `json:"awakening_lines,omitempty"`  // 2e talent « Éveil » (capitaines montés)
 	}
 
 	// Load shards
@@ -2271,7 +2272,8 @@ func GetCaptains(c echo.Context) error {
 			Stats:                      economy.ComputeCaptainStats(&captain),
 			Equipment:                  equippedItems(&captain),
 			AscendCheck:                ascendCheck(&captain, weekCaptain, shards, tears, hearts, gold),
-			TalentBonusPct:             int(math.Round((economy.TalentMultiplier(&captain) - 1) * 100)),
+			TalentBonusPct:             math.Round((economy.TalentMultiplier(&captain)-1)*1000) / 10,
+			AwakeningLines:             economy.AwakeningLines(&captain),
 		}
 		responses = append(responses, response)
 	}
