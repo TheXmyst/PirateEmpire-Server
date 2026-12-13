@@ -267,3 +267,33 @@ func (r rewrite) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	return r.rt.RoundTrip(req)
 }
+
+func TestWeekCaptainAnnounce(t *testing.T) {
+	d, f := setup(t)
+	addPlayer(t, d, "a")
+	off := addPlayer(t, d, "o")
+	st := domain.DefaultPushSettings(off)
+	st.Daily = false
+	d.Save(&st)
+
+	// Lundi 14/12/2026 (décembre = UTC+1).
+	monday := func(h int) time.Time { return time.Date(2026, 12, 14, h-1, 15, 0, 0, time.UTC) }
+	nowFunc = func() time.Time { return monday(9) }
+	if n := sendWeekCaptainAnnounces(); n != 0 {
+		t.Fatalf("avant 10 h : rien (%d)", n)
+	}
+	nowFunc = func() time.Time { return monday(10) }
+	if n := sendWeekCaptainAnnounces(); n != 1 || f.to[0] != "a" {
+		t.Fatalf("une annonce attendue pour le joueur qui a gardé le rappel : %d %v", n, f.to)
+	}
+	if !strings.Contains(f.sent[0].Body, "«") {
+		t.Fatalf("le nom du capitaine doit être dans l'annonce : %q", f.sent[0].Body)
+	}
+	if n := sendWeekCaptainAnnounces(); n != 0 {
+		t.Fatal("une seule annonce par semaine")
+	}
+	nowFunc = func() time.Time { return time.Date(2026, 12, 15, 9, 15, 0, 0, time.UTC) } // mardi 10 h
+	if n := sendWeekCaptainAnnounces(); n != 0 {
+		t.Fatal("seulement le lundi")
+	}
+}

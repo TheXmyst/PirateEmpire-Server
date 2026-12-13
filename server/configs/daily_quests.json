@@ -1,5 +1,5 @@
 {
-    "_comment": "Quêtes du jour et de la semaine (07/12/2026). Chaque jour à minuit (heure de Paris), le joueur reçoit daily_count quêtes tirées au hasard dans pool (min_townhall : Hôtel de Ville requis ; jamais deux quêtes sur le même compteur), plus la quête login toujours offerte. Une quête du jour terminée donne ses points tout de suite ; les points ouvrent les coffres (chests, contenu = table de items.json selon l'HdV). Les quêtes de la semaine (weekly, lundi -> dimanche) se réclament ; pass_xp servira au pass de combat. Compteurs possibles : voir server/internal/economy/daily_quests.go. Relancer le serveur après modification. Voir docs/quetes.md.",
+    "_comment": "Quêtes du jour et de la semaine (07/12/2026). Chaque jour à minuit (heure de Paris), le joueur reçoit daily_count quêtes tirées au hasard dans pool (min_townhall : Hôtel de Ville requis ; jamais deux quêtes sur le même compteur), plus la quête login toujours offerte. Une quête du jour terminée donne ses points tout de suite ; les points ouvrent les coffres (chests, contenu = table de items.json selon l'HdV). Les quêtes de la semaine (weekly, lundi -> dimanche) se réclament ; pass_xp servira au pass de combat. Compteurs possibles : voir server/internal/economy/daily_quests.go. Relancer le serveur après modification. Récompense {\"res\": \"week_shards\"} = fragments du capitaine de la semaine (celui de la semaine où on réclame). Voir docs/quetes.md.",
     "daily_count": 6,
     "login": {"id": "d_login", "title": "Se connecter", "description": "Viens jeter l'ancre sur ton île aujourd'hui.", "points": 10},
     "pool": [
@@ -36,6 +36,9 @@
         {"id": "w_boss_5", "title": "Traque dans la brume", "description": "Attaque 5 fois le Capitaine des brumes cette semaine.", "counter": "boss_attacks", "count": 5, "grants": [{"item": "chest_eq_uncommon", "qty": 1}], "pass_xp": 100},
         {"id": "w_fuse_10", "title": "Semaine à la forge", "description": "Tente 10 fusions à la Forge cette semaine.", "counter": "forge_fusions", "count": 10, "grants": [{"item": "pearls_100", "qty": 1}], "pass_xp": 100},
         {"id": "w_points_400", "title": "Pirate infatigable", "description": "Gagne 400 points d'activité cette semaine.", "counter": "activity_points", "count": 400, "grants": [{"item": "chest_eq_rare", "qty": 1}], "pass_xp": 100},
-        {"id": "w_login_5", "title": "Fidèle au poste", "description": "Prends 5 cases du calendrier de connexion cette semaine.", "counter": "login_days", "count": 5, "grants": [{"item": "boost_prod_24h", "qty": 1}], "pass_xp": 100}
+        {"id": "w_login_5", "title": "Fidèle au poste", "description": "Prends 5 cases du calendrier de connexion cette semaine.", "counter": "login_days", "count": 5, "grants": [{"item": "boost_prod_24h", "qty": 1}], "pass_xp": 100},
+        {"id": "w_elite_3", "title": "Chasseur d'élites", "description": "Bats 3 élites cette semaine (Mégalodon, Léviathan ou Kraken).", "counter": "elite_wins", "count": 3, "grants": [{"res": "week_shards", "qty": 10}], "pass_xp": 100},
+        {"id": "w_elite_10", "title": "Fléau des abysses", "description": "Bats 10 élites cette semaine.", "counter": "elite_wins", "count": 10, "grants": [{"res": "week_shards", "qty": 20}, {"item": "mat_kraken_tear", "qty": 10}], "pass_xp": 100},
+        {"id": "w_elite3_1", "title": "Tueur de Kraken", "description": "Bats une Élite III (Kraken du Léviathan) cette semaine.", "counter": "elite3_wins", "count": 1, "grants": [{"res": "week_shards", "qty": 20}], "pass_xp": 100}
     ]
 }

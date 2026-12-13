@@ -29,6 +29,9 @@ type PushSettings struct {
 	QuietNight bool      `json:"quiet_night"` // rien de 23 h à 8 h (sauf attaque)
 	// LastReminderDay : dernier jour (heure de Paris) où le rappel est parti.
 	LastReminderDay string `json:"-" gorm:"size:10;default:''"`
+	// LastWeekCaptainDay : lundi (heure de Paris) de la dernière annonce du
+	// capitaine de la semaine.
+	LastWeekCaptainDay string `json:"-" gorm:"size:10;default:''"`
 }
 
 // DefaultPushSettings : réglages d'un joueur qui n'a rien touché.

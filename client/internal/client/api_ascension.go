@@ -18,6 +18,9 @@ type AscensionWeekCaptain struct {
 	TemplateID string `json:"template_id"`
 	Name       string `json:"name"`
 	Rarity     string `json:"rarity"`
+	SkillID    string `json:"skill_id"`
+	// EffectLines : son talent au niveau 1, en texte.
+	EffectLines []string `json:"effect_lines"`
 }
 
 // AscensionInfo : capitaine de la semaine, suivant, Larmes et Cœurs du joueur.
@@ -29,6 +32,21 @@ type AscensionInfo struct {
 	Tears  int                      `json:"tears"`
 	Hearts int                      `json:"hearts"`
 	Steps  map[string]AscensionCost `json:"steps"`
+	// Fenêtre « Capitaine de la semaine » (13/12/2026).
+	Shards     int    `json:"shards"`
+	Owned      bool   `json:"owned"`
+	OwnedRar   string `json:"owned_rarity"`
+	StarsFull  bool   `json:"stars_full"`
+	NextRarity string `json:"next_rarity"`
+	// ShowPopup : la bannière n'a pas encore été vue aujourd'hui.
+	ShowPopup bool `json:"show_popup"`
+}
+
+// SeenWeekPopup : la bannière du capitaine de la semaine a été vue
+// aujourd'hui (elle revient le lendemain).
+func (c *APIClient) SeenWeekPopup() error {
+	var out map[string]interface{}
+	return c.postJSON("/ascension/popup-seen", map[string]string{}, &out)
 }
 
 // GetAscension : GET /ascension

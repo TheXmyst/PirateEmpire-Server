@@ -108,6 +108,7 @@ type dailyState struct {
 	byDay    map[string]map[string]float64 // compteurs des jours passés de la semaine
 	picksDay map[string][]string           // quêtes tirées des jours de la semaine
 	claims   map[string]bool               // "d:jour|chest:40", "w:lundi|weekly:id"
+	weekCpt  economy.CaptainTemplate       // capitaine de la semaine (récompenses week_shards)
 }
 
 func periodCounters(db *gorm.DB, playerID uuid.UUID, periods []string) map[string]map[string]float64 {
@@ -131,6 +132,7 @@ func loadDailyState(db *gorm.DB, playerID uuid.UUID, now time.Time) (*dailyState
 		return nil, err
 	}
 	st := &dailyState{day: economy.ParisDay(now), th: economy.TownHallLevel(&island), claims: map[string]bool{}}
+	st.weekCpt, _ = economy.WeekCaptainFor(playerID, now)
 
 	err := db.Where("player_id = ? AND day = ?", playerID, st.day).First(&st.picks).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -253,7 +255,7 @@ func (st *dailyState) response(now time.Time) DailyQuestsResponse {
 		}
 		ws := DailyQuestStatus{ID: w.ID, Family: "weekly", Title: w.Title, Description: w.Description,
 			Progress: minF(p, float64(w.Count)), Target: float64(w.Count), Done: p >= float64(w.Count),
-			Claimed: st.claims[weekP+"|weekly:"+w.ID], PassXP: w.PassXP, Reward: grantsReward(w.Grants)}
+			Claimed: st.claims[weekP+"|weekly:"+w.ID], PassXP: w.PassXP, Reward: grantsReward(w.Grants, st.weekCpt)}
 		if ws.Done && !ws.Claimed {
 			resp.Claimable++
 		}
@@ -263,11 +265,15 @@ func (st *dailyState) response(now time.Time) DailyQuestsResponse {
 }
 
 // grantsReward : une liste de récompenses sous la forme des quêtes du journal.
-func grantsReward(gs []economy.Grant) economy.QuestReward {
+func grantsReward(gs []economy.Grant, week economy.CaptainTemplate) economy.QuestReward {
 	var r economy.QuestReward
 	for _, g := range gs {
 		if g.Resource == "tickets" {
 			r.Tickets += int(g.Qty)
+		} else if g.Resource == economy.GrantWeekShards {
+			r.Shards += int(g.Qty)
+			r.ShardsName = week.Name
+			r.ShardsTemplate = week.TemplateID
 		} else if g.Item != "" {
 			r.Items = append(r.Items, g)
 		}
@@ -366,9 +372,12 @@ func ClaimDailyQuest(c echo.Context) error {
 		if err := deliverGrants(tx, player.ID, grants); err != nil {
 			return err
 		}
+		if err := deliverWeekShards(tx, player.ID, grants, st.weekCpt); err != nil {
+			return err
+		}
 		st.claims[period+"|"+claimID] = true
 		resp = st.response(now)
-		resp.Granted = grantLines(grants)
+		resp.Granted = grantLinesFor(grants, st.weekCpt)
 		resp.Message = "C'est dans ton Sac !"
 		return nil
 	})

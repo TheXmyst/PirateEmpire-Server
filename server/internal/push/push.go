@@ -63,8 +63,11 @@ const OnlineWindow = 45 * time.Second
 const (
 	ReminderHour    = 19
 	ReminderEndHour = 23
-	quietStartHour  = 23
-	quietEndHour    = 8
+	// Annonce du capitaine de la semaine : le lundi, de 10 h à midi (Paris).
+	WeekCaptainHour    = 10
+	WeekCaptainEndHour = 12
+	quietStartHour     = 23
+	quietEndHour       = 8
 )
 
 // sender : ce qui envoie vraiment (Firebase, ou un faux dans les tests).
@@ -309,6 +312,7 @@ func reminderLoop() {
 	defer t.Stop()
 	for range t.C {
 		sendDailyReminders()
+		sendWeekCaptainAnnounces()
 	}
 }
 
@@ -346,6 +350,51 @@ func sendDailyReminders() int {
 			PlayerID: id, Family: FamilyDaily, Tag: "daily", TTL: 4 * time.Hour,
 			Title: "Ta récompense du jour t'attend !",
 			Body:  "Passe sur ton île pour la récupérer avant minuit, capitaine.",
+		})
+		n++
+	}
+	return n
+}
+
+// ---------------------------------------------------------------------------
+// Annonce du lundi : « Nouveau capitaine de la semaine ». Une seule par
+// semaine et par joueur, entre 10 h et midi (heure de Paris), avec le réglage
+// « rappel du jour ». Un joueur en jeu ne la reçoit pas (il voit la bannière).
+
+func sendWeekCaptainAnnounces() int {
+	mu.RLock()
+	database, s := db, out
+	mu.RUnlock()
+	if database == nil || s == nil {
+		return 0
+	}
+	now := nowFunc()
+	lt := economy.InParis(now)
+	if lt.Weekday() != time.Monday || lt.Hour() < WeekCaptainHour || lt.Hour() >= WeekCaptainEndHour {
+		return 0
+	}
+	today := economy.ParisDay(now)
+	var ids []uuid.UUID
+	database.Model(&domain.PushDevice{}).Distinct().Pluck("player_id", &ids)
+	n := 0
+	for _, id := range ids {
+		st := LoadSettings(database, id)
+		if !st.Daily || st.LastWeekCaptainDay == today {
+			continue
+		}
+		st.LastWeekCaptainDay = today
+		database.Save(&st)
+		if Online(id) {
+			continue
+		}
+		week, _ := economy.WeekCaptainFor(id, now)
+		if week.Name == "" {
+			continue
+		}
+		sendToDevices(database, s, Notification{
+			PlayerID: id, Family: FamilyDaily, Tag: "week_captain", TTL: 12 * time.Hour,
+			Title: "⚓ Nouveau capitaine de la semaine !",
+			Body:  week.Name + " t'attend : bats les élites pour gagner ses fragments et monte-le jusqu'en LR.",
 		})
 		n++
 	}
