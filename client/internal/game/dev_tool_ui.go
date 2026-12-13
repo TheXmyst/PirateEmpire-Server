@@ -193,6 +193,17 @@ func (g *Game) DrawDevTool(screen *ebiten.Image) {
 	if btn(x0+wideW+gap, y, wideW, btnH, "Faire apparaître les Krakens", btnDanger) {
 		g.devAscension("spawn_elites")
 	}
+	y += btnH + gap
+	// Bannière du capitaine de la semaine, pour vérifier son design sans
+	// attendre la première connexion du jour (13/12/2026).
+	if btn(x0, y, wideW, btnH, "Afficher la bannière", btnPrimary) {
+		if g.asc.info != nil && g.asc.info.Week.TemplateID != "" {
+			g.showDevMenu = false
+			g.weekCpt.open = true
+		} else {
+			g.devLogs = append(g.devLogs, "Échec : bannière pas encore chargée, réessaie dans un instant")
+		}
+	}
 	y += btnH + 22
 
 	// Journal
