@@ -29,7 +29,7 @@ func (g *Game) DrawCaptainUI(screen *ebiten.Image) {
 	x, y := cx-w/2, cy-h/2
 
 	scrollBlocker(x, y, w, h)
-	drawThemePanel(screen, x, y, w, h, 18)
+	drawWindowPanel(screen, x, y, w, h)
 
 	// Closing button (X)
 	padding := 20.0

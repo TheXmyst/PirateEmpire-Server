@@ -58,7 +58,7 @@ func (g *Game) DrawShipyardMenu(screen *ebiten.Image) {
 	// Semi-transparent overlay
 	uiFillRect(screen, 0, 0, float32(w), float32(h), color.RGBA{0, 0, 0, 150}, vecAA)
 
-	drawThemePanel(screen, winX, winY, winW, winH, 18)
+	drawWindowPanel(screen, winX, winY, winW, winH)
 
 	// Define explicit boundaries for the scrollable list viewport
 	tabY := winY + 50

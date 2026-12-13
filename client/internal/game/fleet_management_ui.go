@@ -110,8 +110,8 @@ func (g *Game) fleetLayout() fleetLayout {
 	l.listW = l.contentW * 0.25
 	l.detailsX = l.contentX + l.listW + 10
 	l.detailsW = l.contentW - l.listW - 10
-	l.closeR = 22
-	l.closeCX, l.closeCY = l.winX+l.winW-40, l.winY+34
+	l.closeR = 18
+	l.closeCX, l.closeCY = l.winX+l.winW-30, l.winY+27
 	l.footBtnW, l.footBtnH = 150, 46
 	l.footBtnX = l.winX + l.winW - 20 - l.footBtnW
 	l.footBtnY = l.winY + l.winH - 12 - l.footBtnH
@@ -421,11 +421,8 @@ func (g *Game) DrawFleetUI(screen *ebiten.Image) {
 	uiFillRect(screen, 0, 0, float32(w), float32(h), color.RGBA{0, 0, 0, 150}, vecAA)
 
 	// Main window
-	draw9Slice(screen, g, winX, winY, winW, winH, 16)
-
-	// Title
-	titleY := winY + 15
-	uiTitleCentered(screen, "Gestion des flottes", int(cx), int(titleY))
+	drawWindowFrame(screen, winX, winY, winW, winH, "Gestion des flottes")
+	_ = cx
 
 	// Grosse croix (le clic est géré dans UpdateFleetUI)
 	drawCloseButton(screen, l.closeCX, l.closeCY, l.closeR)
