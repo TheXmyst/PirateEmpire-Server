@@ -31,8 +31,8 @@ var Deliver func(tx *gorm.DB, playerID uuid.UUID, grants []economy.Grant) error
 var (
 	mu           sync.RWMutex
 	current      *domain.EventInstance // boss en cours (nil = aucun)
-	scheduledDay string                // dernier jour où le boss automatique est apparu
-	announcedDay string                // dernier jour annoncé dans le chat
+	scheduledDay string                // dernier créneau (« AAAA-MM-JJ HH:MM ») où le boss automatique est apparu
+	announcedDay string                // dernier créneau annoncé dans le chat
 	lastActivity time.Time             // dernière écriture de l'activité des joueurs
 )
 
@@ -53,8 +53,12 @@ func Init(db *gorm.DB) {
 	var last []domain.EventInstance
 	db.Where("event_id = ? AND manual = ?", EventWorldBoss, false).Order("starts_at desc").Limit(1).Find(&last)
 	if len(last) == 1 {
-		scheduledDay = last[0].Day
-		announcedDay = last[0].Day
+		key := last[0].Day
+		if s, ok := slotAt(last[0].StartsAt, BossConfig()); ok {
+			key = s.key
+		}
+		scheduledDay = key
+		announcedDay = key
 	}
 	economy.BossTargetLookup = bossTarget
 }
@@ -154,14 +158,14 @@ func Due(now time.Time) Action {
 			return ActEnd
 		}
 	} else if b.Enabled {
-		start, end := slotFor(now, b)
-		today := dayKey(now)
-		if sday != today && !now.Before(start) && now.Before(end) {
-			return ActSpawn
-		}
-		if aday != today && b.AnnounceMinutesBefore > 0 &&
-			!now.Before(start.Add(-time.Duration(b.AnnounceMinutesBefore)*time.Minute)) && now.Before(start) {
-			return ActAnnounce
+		for _, sl := range slotsOn(now, b) {
+			if sday != sl.key && !now.Before(sl.start) && now.Before(sl.end) {
+				return ActSpawn
+			}
+			if aday != sl.key && sday != sl.key && b.AnnounceMinutesBefore > 0 &&
+				!now.Before(sl.start.Add(-time.Duration(b.AnnounceMinutesBefore)*time.Minute)) && now.Before(sl.start) {
+				return ActAnnounce
+			}
 		}
 	}
 	if now.Sub(lastAct) >= 5*time.Minute {
@@ -176,7 +180,12 @@ func Run(db *gorm.DB, act Action, now time.Time) error {
 	case ActAnnounce:
 		b := BossConfig()
 		mu.Lock()
-		announcedDay = dayKey(now)
+		for _, sl := range slotsOn(now, b) {
+			if now.Before(sl.start) {
+				announcedDay = sl.key
+				break
+			}
+		}
 		mu.Unlock()
 		postChat(db, fmt.Sprintf("Le %s arrive dans %d minutes ! Préparez vos flottes.", b.Name, b.AnnounceMinutesBefore))
 	case ActSpawn:
@@ -205,9 +214,13 @@ func Spawn(db *gorm.DB, now, endsAt time.Time, manual bool) (*domain.EventInstan
 	day := dayKey(now)
 	if !manual {
 		// Marqué tout de suite : une erreur plus bas ne relance pas l'apparition à chaque tick.
+		key := day
+		if sl, ok := slotAt(now, b); ok {
+			key = sl.key
+		}
 		mu.Lock()
-		scheduledDay = day
-		announcedDay = day
+		scheduledDay = key
+		announcedDay = key
 		mu.Unlock()
 	}
 	inst := &domain.EventInstance{
@@ -341,7 +354,7 @@ func CanLaunch(db *gorm.DB, playerID, islandID uuid.UUID) error {
 	used := attemptsUsed(db, c.ID, playerID)
 	fly := inFlight(db, c.ID, islandID)
 	if used >= b.AttemptsPerPlayer {
-		return fmt.Errorf("Tu as déjà utilisé tes %d attaques contre le %s aujourd'hui", b.AttemptsPerPlayer, b.Name)
+		return fmt.Errorf("Tu as déjà utilisé tes %d attaques contre ce %s", b.AttemptsPerPlayer, b.Name)
 	}
 	if used+fly >= b.AttemptsPerPlayer {
 		return fmt.Errorf("Tes flottes déjà en route vont utiliser tes dernières attaques")

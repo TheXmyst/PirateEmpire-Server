@@ -397,13 +397,18 @@ func handleChasingPvE(db *gorm.DB, fleet *domain.Fleet) {
 			return
 		}
 
-		countDuelWon(db, playerID, combatResult.Duel)
+		countDuelWon(db, playerID, fleet, combatResult.Duel)
 
 		// Victoire PvE : comptée pour les quêtes et la réputation.
 		if combatResult.Winner == "fleet_a" {
 			if _, err := RecordPvEVictory(db, playerID, target.Tier); err != nil {
 				logger.Error("[PVE_TRACK] record victory failed", "error", err)
 			}
+			eliteLevel := 0
+			if e, ok := economy.GetPveElite(target.Elite); ok {
+				eliteLevel = e.Level
+			}
+			countWeekSeaWin(db, fleet, playerID, eliteLevel)
 		}
 
 		// Handle Loot

@@ -9,49 +9,90 @@ import (
 	"github.com/TheXmyst/Sea-Dogs/server/internal/repository"
 )
 
-// Quête d'élites : les fragments vont au capitaine de la semaine.
-func TestWeeklyEliteQuestGivesWeekShards(t *testing.T) {
+// Événement de la semaine : objectifs tirés, fragments au capitaine de la
+// semaine, coffre final quand tout est accompli.
+func TestWeekEventObjectivesAndBonus(t *testing.T) {
 	p, _, _ := setupAscension(t)
-	if err := economy.LoadDailyQuestConfig("../../configs/daily_quests.json"); err != nil {
+	if err := economy.LoadWeekEventConfig("../../configs/week_event.json"); err != nil {
 		t.Fatal(err)
 	}
-	if err := repository.DB.AutoMigrate(&domain.PlayerPeriodCounter{}, &domain.PlayerDailyPicks{}, &domain.PlayerPeriodClaim{}); err != nil {
+	if err := repository.DB.AutoMigrate(&domain.PlayerPeriodCounter{}, &domain.PlayerPeriodClaim{}, &domain.PlayerItem{}); err != nil {
 		t.Fatal(err)
 	}
 	old := dailyNow
-	dailyNow = func() time.Time { return time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC) }
+	dailyNow = func() time.Time { return time.Date(2026, 12, 13, 11, 0, 0, 0, time.UTC) } // dimanche
 	t.Cleanup(func() { dailyNow = old })
 	setShards(t, p, "sailor_john", 5)
 
-	_, out := questCall(t, GetDailyQuests, p, "")
-	found := false
-	for _, w := range out["weekly"].([]interface{}) {
-		m := w.(map[string]interface{})
-		if m["id"] == "w_elite_3" {
-			found = true
-			r := m["reward"].(map[string]interface{})
-			if r["shards"].(float64) != 10 || r["shards_template"] != "sailor_john" {
-				t.Errorf("récompense affichée : %v", r)
+	code, out := questCall(t, GetWeekEvent, p, "")
+	if code != 200 {
+		t.Fatalf("GET : %d %v", code, out)
+	}
+	objs := out["objectives"].([]interface{})
+	cfg := economy.WeekEvent()
+	if len(objs) != cfg.DailyPicks+cfg.OtherPicks {
+		t.Fatalf("%d objectifs, attendu %d", len(objs), cfg.DailyPicks+cfg.OtherPicks)
+	}
+	if out["template_id"] != "sailor_john" || out["owns"] != true {
+		t.Fatalf("capitaine : %v %v", out["template_id"], out["owns"])
+	}
+	if code, _ := questCall(t, ClaimWeekEvent, p, `{"bonus":true}`); code != 400 {
+		t.Errorf("bonus avant la fin : code %d", code)
+	}
+
+	// Tout accomplir : chaque jour de la semaine pour les objectifs « jours »,
+	// le total de la semaine pour les autres.
+	picks := economy.PickWeekObjectives(economy.WeekStart("2026-12-13"))
+	days := economy.WeekDays("2026-12-13")
+	want := 5
+	for _, o := range picks {
+		_, counter, count := economy.WeekObjectiveFor(o, "John", true)
+		if o.Kind == "days" {
+			for _, d := range days {
+				repository.DB.Save(&domain.PlayerPeriodCounter{PlayerID: p.ID, Period: economy.DayPeriod(d), Counter: counter, Value: 1})
 			}
+		} else {
+			repository.DB.Save(&domain.PlayerPeriodCounter{PlayerID: p.ID, Period: economy.WeekPeriod("2026-12-13"), Counter: counter, Value: float64(count)})
 		}
 	}
-	if !found {
-		t.Fatal("quête w_elite_3 absente")
-	}
-	if code, _ := questCall(t, ClaimDailyQuest, p, `{"weekly":"w_elite_3"}`); code != 400 {
-		t.Errorf("w_elite_3 pas terminée : code %d", code)
-	}
-	BumpQuestCounter(repository.DB, p.ID, economy.DailyCounterEliteWins, 3)
-	code, out := questCall(t, ClaimDailyQuest, p, `{"weekly":"w_elite_3"}`)
+	first := picks[0]
+	code, out = questCall(t, ClaimWeekEvent, p, `{"objective":"`+first.ID+`"}`)
 	if code != 200 {
-		t.Fatalf("w_elite_3 : %d %v", code, out)
+		t.Fatalf("objectif %s : %d %v", first.ID, code, out)
 	}
-	if n := shardsOf(p, "sailor_john"); n != 15 {
-		t.Errorf("fragments = %d, attendu 15", n)
+	want += first.Shards
+	if n := shardsOf(p, "sailor_john"); n != want {
+		t.Errorf("fragments = %d, attendu %d", n, want)
 	}
-	g := out["granted"].([]interface{})[0].(map[string]interface{})
-	if g["template"] != "sailor_john" {
-		t.Errorf("ligne de récompense : %v", g)
+	if code, _ := questCall(t, ClaimWeekEvent, p, `{"objective":"`+first.ID+`"}`); code != 400 {
+		t.Errorf("deux fois le même objectif : code %d", code)
+	}
+	code, out = questCall(t, ClaimWeekEvent, p, `{"bonus":true}`)
+	if code != 200 {
+		t.Fatalf("bonus : %d %v", code, out)
+	}
+	want += cfg.CompleteBonus.Shards
+	if n := shardsOf(p, "sailor_john"); n != want {
+		t.Errorf("fragments après le bonus = %d, attendu %d", n, want)
+	}
+	if n := itemQty(t, p, "mat_kraken_tear"); n != 10 {
+		t.Errorf("Larmes = %d, attendu 10", n)
+	}
+}
+
+// Sans le capitaine de la semaine, les objectifs « avec lui » prennent leur
+// version de secours.
+func TestWeekObjectiveFallback(t *testing.T) {
+	o := economy.WeekObjectiveDef{ID: "x", Kind: "total", Counter: economy.CounterWeekCptDuelsWon, Count: 5, Shards: 8,
+		Title: "Gagner 5 duels avec {cpt}", FallbackCounter: economy.QuestCounterDuelsWon, FallbackTitle: "Gagner 5 duels"}
+	if title, ctr, _ := economy.WeekObjectiveFor(o, "Ophélie", true); title != "Gagner 5 duels avec Ophélie" || ctr != economy.CounterWeekCptDuelsWon {
+		t.Errorf("avec le capitaine : %q %q", title, ctr)
+	}
+	if title, ctr, _ := economy.WeekObjectiveFor(o, "Ophélie", false); title != "Gagner 5 duels" || ctr != economy.QuestCounterDuelsWon {
+		t.Errorf("sans le capitaine : %q %q", title, ctr)
+	}
+	if economy.ShortCaptainName("Ophélie « Dame Corail »") != "Ophélie" {
+		t.Error("nom court")
 	}
 }
 

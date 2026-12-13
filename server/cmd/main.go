@@ -126,6 +126,9 @@ func main() {
 	if err := economy.LoadBattlePassConfig("configs/battle_pass.json"); err != nil {
 		panic(err)
 	}
+	if err := economy.LoadWeekEventConfig("configs/week_event.json"); err != nil {
+		panic(err)
+	}
 	if err := economy.LoadDailyQuestConfig("configs/daily_quests.json"); err != nil {
 		panic(err)
 	}
@@ -364,6 +367,8 @@ func main() {
 
 		// Quêtes de progression
 		protected.GET("/quests", api.GetQuests)
+		protected.GET("/week-event", api.GetWeekEvent)
+		protected.POST("/week-event/claim", api.ClaimWeekEvent)
 		protected.GET("/daily-quests", api.GetDailyQuests)
 		protected.POST("/daily-quests/claim", api.ClaimDailyQuest)
 		protected.POST("/quests/claim", api.ClaimQuest)

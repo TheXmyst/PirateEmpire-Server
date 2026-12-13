@@ -23,19 +23,30 @@ PNG détouré, personnage en pied, environ 720 × 960 (la bannière le fait
 dépasser du cadre par le haut). Sans image, la bannière montre le portrait
 carré. Pour en ajouter une : déposer le fichier, rien d'autre à changer.
 
-## Quêtes de la semaine liées
+## Événement « Capitaine de la semaine » (menu Événements)
 
-Dans `configs/daily_quests.json` (`weekly`) :
+Depuis le 13/12/2026, les fragments du capitaine de la semaine ne sont plus
+dans les quêtes de la semaine : ils tombent sur les élites (10 %) et dans
+l'événement du menu **Événements** (bouton rond à droite de la Boutique).
 
-| Quête | Compteur | Récompense |
-|---|---|---|
-| Bats 3 élites | `elite_wins` 3 | 10 fragments du capitaine de la semaine |
-| Bats 10 élites | `elite_wins` 10 | 20 fragments + 10 Larmes de Kraken |
-| Bats une Élite III | `elite3_wins` 1 | 20 fragments |
+Réglages : `server/configs/week_event.json`. Code serveur :
+`economy/week_event.go` (tirage), `api/handlers_week_event.go`
+(`GET /week-event`, `POST /week-event/claim`), compteurs « avec le
+capitaine » dans `engine/week_event_counters.go`. Client : `game/events_ui.go`.
 
-Récompense `{"res": "week_shards", "qty": N}` : fragments du capitaine de la
-semaine **au moment où l'on réclame**. Compteurs ajoutés à la victoire contre
-une élite (`engine/pvp_travel.go`).
+- Une réserve d'objectifs ; chaque lundi, `daily_picks` (3) objectifs « tous les
+  jours » (X jours différents, 15-20 fragments : ce sont eux qui rapportent le
+  plus) et `other_picks` (5) autres (5-10 fragments) sont tirés, les mêmes pour
+  tout le monde (graine = date du lundi), jamais deux sur le même compteur.
+- « Avec <capitaine> » = le capitaine commande un navire de la flotte. Un
+  joueur qui ne l'a pas encore voit l'objectif de secours (`fallback_*`).
+- La connexion du jour (`event_login`) est comptée quand le jeu lit
+  `GET /week-event` (fait tout seul dès la connexion, puis toutes les 5 min).
+- Barre « Objectifs accomplis n/8 » : à 8/8, le coffre `complete_bonus`
+  (60 fragments + 10 Larmes de Kraken). Environ 150 fragments pour une
+  semaine complète.
+- Chaque récompense se prend une fois par semaine
+  (`player_period_claims`, `event:<id>` / `event:bonus`).
 
 ## Annonce du lundi (appli Android)
 

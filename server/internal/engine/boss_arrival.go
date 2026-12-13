@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/TheXmyst/Sea-Dogs/server/internal/api/dto"
+	"github.com/TheXmyst/Sea-Dogs/server/internal/counters"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/events"
@@ -32,7 +33,10 @@ func handleBossArrival(db *gorm.DB, fleet *domain.Fleet, playerID uuid.UUID, tar
 		returnHome(db, fleet)
 		return
 	}
-	countDuelWon(db, playerID, res.Duel)
+	countDuelWon(db, playerID, fleet, res.Duel)
+	if weekCaptainAboard(db, fleet, playerID) {
+		counters.Add(db, playerID, economy.CounterWeekCptBossAttacks, 1)
+	}
 	report := dto.FleetCombatReportDTO{
 		At:     time.Now().UTC(),
 		Kind:   "boss",

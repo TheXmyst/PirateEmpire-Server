@@ -170,6 +170,7 @@ func (g *Game) updateGame() error {
 	_ = g.UpdateBoostUI()
 	_ = g.UpdateInventoryUI()
 	g.updateWeekCaptain() // avant la Boutique : la bannière passe avant le calendrier
+	g.updateEvents()
 	g.updateShop()
 	_ = g.UpdateShopUI()
 	g.updateMail()

@@ -2735,6 +2735,7 @@ func UpgradeCaptainStars(c echo.Context) error {
 		}
 		fmt.Printf("[STARS] half-star player=%s captain=%s rarity=%s asc=%d->%d cost=%d remaining=%d\n",
 			playerID, captain.ID, captain.Rarity, ascBefore, captain.AscStars, cost, after)
+		countWeekCaptain(db, playerID, captain.TemplateID, economy.CounterWeekCptStarUps)
 		return c.JSON(http.StatusOK, map[string]interface{}{
 			"message":      "Demi-étoile gagnée",
 			"captain":      captain.ToDTO(),
@@ -2799,6 +2800,7 @@ func UpgradeCaptainStars(c echo.Context) error {
 	// Log upgrade (one line per upgrade)
 	fmt.Printf("[STARS] upgrade player=%s captain=%s rarity=%s stars=%d->%d cost=%d remaining=%d\n",
 		playerID, captain.ID, captain.Rarity, starsBefore, captain.Stars, cost, wallet.Shards)
+	countWeekCaptain(db, playerID, captain.TemplateID, economy.CounterWeekCptStarUps)
 
 	// Convert to DTO for consistent JSON serialization (string UUIDs)
 	captainDTO := captain.ToDTO()

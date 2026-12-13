@@ -170,6 +170,7 @@ func EquipCaptain(c echo.Context) error {
 	slot := def.Equipment.Slot
 
 	var resp map[string]interface{}
+	equipped := ""
 	err := repository.GetDB().Transaction(func(tx *gorm.DB) error {
 		cpt, err := loadCaptainForGear(tx, player.ID, req.CaptainID)
 		if err != nil {
@@ -193,11 +194,13 @@ func EquipCaptain(c echo.Context) error {
 			return err
 		}
 		resp, err = gearResponse(tx, player.ID, cpt, "« "+def.Name+" » équipé sur "+cpt.Name)
+		equipped = cpt.TemplateID
 		return err
 	})
 	if err != nil {
 		return gearError(c, err)
 	}
+	countWeekCaptain(repository.GetDB(), player.ID, equipped, economy.CounterWeekCptEquips)
 	return c.JSON(http.StatusOK, resp)
 }
 

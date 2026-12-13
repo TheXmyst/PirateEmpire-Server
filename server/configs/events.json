@@ -1,10 +1,11 @@
 {
-    "_doc": "Événements PvE (04/12/2026). world_boss = le Capitaine des brumes : un boss commun à tous, qui apparaît chaque jour sur la carte de la mer et ne rend pas les coups. Les flottes naviguent jusqu'à lui et l'attaquent à l'arrivée (attempts_per_player attaques par joueur). Récompense selon le palier de PV retirés atteint. Relancer le serveur après modification. captain_rarity / captain_level / captain_gear (07/12/2026) : capitaine du boss ; chaque attaque commence par le duel des capitaines, le gagner donne jusqu'à +25 % de dégâts (le boss ne rend pas les coups ; captain_level 0 = pas de duel). Voir docs/evenements.md.",
+    "_doc": "Événements PvE (04/12/2026). world_boss = le Capitaine des brumes : un boss commun à tous, qui apparaît chaque jour sur la carte de la mer et ne rend pas les coups. Les flottes naviguent jusqu'à lui et l'attaquent à l'arrivée (attempts_per_player attaques par joueur). Récompense selon le palier de PV retirés atteint. Relancer le serveur après modification. captain_rarity / captain_level / captain_gear (07/12/2026) : capitaine du boss ; chaque attaque commence par le duel des capitaines, le gagner donne jusqu'à +25 % de dégâts (le boss ne rend pas les coups ; captain_level 0 = pas de duel). start_times (13/12/2026) : le boss apparaît à chacune de ces heures (12 h et 20 h), avec attempts_per_player attaques par apparition. Voir docs/evenements.md.",
     "world_boss": {
         "enabled": true,
         "name": "Capitaine des brumes",
         "ship": "manowar",
         "start_at": "12:00",
+        "start_times": ["12:00", "20:00"],
         "timezone": "Europe/Paris",
         "announce_minutes_before": 15,
         "duration_minutes": 60,

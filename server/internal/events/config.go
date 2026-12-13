@@ -56,7 +56,8 @@ type WorldBossConfig struct {
 	Enabled               bool         `json:"enabled"`
 	Name                  string       `json:"name"`
 	Ship                  string       `json:"ship"`
-	StartAt               string       `json:"start_at"` // "12:00"
+	StartAt               string       `json:"start_at"`              // "12:00" (ancien réglage, un seul créneau)
+	StartTimes            []string     `json:"start_times,omitempty"` // 13/12/2026 : plusieurs créneaux par jour ("12:00", "20:00")
 	Timezone              string       `json:"timezone"`
 	AnnounceMinutesBefore int          `json:"announce_minutes_before"`
 	DurationMinutes       int          `json:"duration_minutes"`
@@ -140,8 +141,13 @@ func setConfig(c Config) {
 }
 
 func validate(b *WorldBossConfig) error {
-	if _, _, err := parseClock(b.StartAt); err != nil {
+	if _, _, err := parseClock(b.StartAt); err != nil && len(b.StartTimes) == 0 {
 		return err
+	}
+	for _, st := range b.StartTimes {
+		if _, _, err := parseClock(st); err != nil {
+			return err
+		}
 	}
 	if b.DurationMinutes <= 0 || b.AttemptsPerPlayer <= 0 {
 		return fmt.Errorf("world_boss : duration_minutes et attempts_per_player doivent être > 0")
@@ -205,12 +211,108 @@ func location() *time.Location {
 // dayKey : le jour (AAAA-MM-JJ) dans le fuseau de l'événement.
 func dayKey(t time.Time) string { return t.In(location()).Format("2006-01-02") }
 
-// slotFor : début et fin du créneau quotidien du jour de t.
-func slotFor(t time.Time, b WorldBossConfig) (time.Time, time.Time) {
-	h, m, _ := parseClock(b.StartAt)
+// slot : un créneau d'apparition du boss (clé « AAAA-MM-JJ HH:MM »).
+type slot struct {
+	key        string
+	start, end time.Time
+}
+
+// startTimes : les heures d'apparition (start_times, sinon start_at).
+func startTimes(b WorldBossConfig) []string {
+	if len(b.StartTimes) > 0 {
+		return b.StartTimes
+	}
+	return []string{b.StartAt}
+}
+
+// slotsOn : les créneaux du jour de t, dans l'ordre.
+func slotsOn(t time.Time, b WorldBossConfig) []slot {
 	lt := t.In(location())
-	start := time.Date(lt.Year(), lt.Month(), lt.Day(), h, m, 0, 0, location())
-	return start, start.Add(time.Duration(b.DurationMinutes) * time.Minute)
+	var out []slot
+	for _, st := range startTimes(b) {
+		h, m, err := parseClock(st)
+		if err != nil {
+			continue
+		}
+		start := time.Date(lt.Year(), lt.Month(), lt.Day(), h, m, 0, 0, location())
+		out = append(out, slot{key: start.Format("2006-01-02 15:04"), start: start,
+			end: start.Add(time.Duration(b.DurationMinutes) * time.Minute)})
+	}
+	return out
+}
+
+// slotAt : le créneau qui contient t (ok = false hors créneau).
+func slotAt(t time.Time, b WorldBossConfig) (slot, bool) {
+	for _, s := range slotsOn(t, b) {
+		if !t.Before(s.start) && t.Before(s.end) {
+			return s, true
+		}
+	}
+	return slot{}, false
+}
+
+// slotFor : début et fin du créneau en cours, sinon du premier du jour.
+func slotFor(t time.Time, b WorldBossConfig) (time.Time, time.Time) {
+	if s, ok := slotAt(t, b); ok {
+		return s.start, s.end
+	}
+	ss := slotsOn(t, b)
+	if len(ss) == 0 {
+		return t, t
+	}
+	return ss[0].start, ss[0].end
+}
+
+// NextStart : prochaine apparition qui commence après t (celle en cours
+// est donnée par le boss en mer, voir InfoFor).
+func NextStart(t time.Time) time.Time {
+	b := BossConfig()
+	for d := 0; d < 3; d++ {
+		for _, s := range slotsOn(t.AddDate(0, 0, d), b) {
+			if t.Before(s.start) {
+				return s.start
+			}
+		}
+	}
+	return time.Time{}
+}
+
+// NextStartLabel : « aujourd'hui à 20 h », « demain à 12 h » (heure de Paris).
+func NextStartLabel(t time.Time) string {
+	n := NextStart(t)
+	if n.IsZero() {
+		return ""
+	}
+	l := location()
+	nl, tl := n.In(l), t.In(l)
+	day := "aujourd'hui"
+	if nl.Format("2006-01-02") != tl.Format("2006-01-02") {
+		day = "demain"
+		if nl.Format("2006-01-02") != tl.AddDate(0, 0, 1).Format("2006-01-02") {
+			day = "le " + nl.Format("02/01")
+		}
+	}
+	if nl.Minute() == 0 {
+		return fmt.Sprintf("%s à %d h", day, nl.Hour())
+	}
+	return fmt.Sprintf("%s à %d h %02d", day, nl.Hour(), nl.Minute())
+}
+
+// StartTimesLabel : « 12 h et 20 h ».
+func StartTimesLabel() string {
+	var parts []string
+	for _, st := range startTimes(BossConfig()) {
+		h, m, err := parseClock(st)
+		if err != nil {
+			continue
+		}
+		if m == 0 {
+			parts = append(parts, fmt.Sprintf("%d h", h))
+		} else {
+			parts = append(parts, fmt.Sprintf("%d h %02d", h, m))
+		}
+	}
+	return strings.Join(parts, " et ")
 }
 
 // crewForDay : l'équipage du boss ce jour-là (tournante du triangle).
