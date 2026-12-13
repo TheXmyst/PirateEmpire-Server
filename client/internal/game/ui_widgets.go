@@ -112,12 +112,22 @@ func drawButton(screen *ebiten.Image, x, y, w, h float64, label string, kind but
 			top = color.RGBA{120, 80, 44, 255}
 		}
 	}
-	if (kind == btnSecondary || kind == btnDisabled) && h >= 20 {
-		name := "button"
-		if kind == btnDisabled {
+	if h >= 20 {
+		name := ""
+		switch kind {
+		case btnPrimary:
+			name = "button_primary"
+		case btnSuccess:
+			name = "button_success"
+		case btnDanger:
+			name = "button_danger"
+		case btnDisabled:
 			name = "button_disabled"
-		} else if hover {
-			name = "button_hover"
+		default:
+			name = "button"
+		}
+		if hover && kind != btnDisabled {
+			name += "_hover"
 		}
 		if drawSkinButton(screen, name, x, y, w, h) {
 			size := 13.0
@@ -125,9 +135,16 @@ func drawButton(screen *ebiten.Image, x, y, w, h float64, label string, kind but
 				size = 15
 			}
 			f := bodyFace(size, true)
-			label = ellipsize(stripUnsupported(label), f, w-22)
+			label = ellipsize(stripUnsupported(label), f, w-26)
 			ty := y + h/2 - size*0.62
-			drawText(screen, label, f, x+w/2+1, ty+1.5, color.NRGBA{0, 0, 0, 160}, alignCenter)
+			shadow := color.Color(color.NRGBA{0, 0, 0, 160})
+			if kind == btnPrimary {
+				// Texte crème, ombre marquée : lisible sur l'or.
+				fg, shadow = color.NRGBA{255, 244, 214, 255}, color.NRGBA{40, 20, 0, 220}
+			} else if kind == btnSuccess || kind == btnDanger {
+				fg = color.White
+			}
+			drawText(screen, label, f, x+w/2+1, ty+1.5, shadow, alignCenter)
 			drawText(screen, label, f, x+w/2, ty, fg, alignCenter)
 			return
 		}
