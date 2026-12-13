@@ -454,7 +454,22 @@ func (g *Game) drawWeekCaptainUI(screen *ebiten.Image) {
 	// --- Titres.
 	tc := 1120.0 // centre de la colonne de texte
 	L.part(screen, "ribbon", tc-300, 128, 600, 0, false, false)
-	L.text(screen, "Capitaine de la semaine", true, false, 44, tc, 160, cream, alignCenter)
+	// Le texte suit la courbe du ruban (plus haut au milieu), centré dans
+	// la bande rouge.
+	{
+		kick := "Capitaine de la semaine"
+		fs := math.Round(40*L.s*2) / 2
+		kf := titleFace(fs)
+		total := textWidth(kick, kf) / L.s
+		x := tc - total/2
+		for _, r := range kick {
+			ch := string(r)
+			cw := textWidth(ch, kf) / L.s
+			d := (x + cw/2 - tc) / 300 // -1..1 sur la largeur du ruban
+			L.text(screen, ch, true, false, 40, x, 140+16*d*d, cream, alignLeft)
+			x += cw
+		}
+	}
 
 	size := 92.0
 	for size > 50 && textWidth(info.Week.Name, titleFace(size*L.s)) > 900*L.s {
