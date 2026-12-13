@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"image"
 	"image/color"
 	"math"
 	"strings"
@@ -25,7 +26,7 @@ func (g *Game) DrawCaptainUI(screen *ebiten.Image) {
 
 	// Window dimensions
 	cx, cy := sw/2, sh/2
-	w, h := 900.0, math.Min(600, sh-20)
+	w, h := captainWindowSize(sw, sh)
 	x, y := cx-w/2, cy-h/2
 
 	scrollBlocker(x, y, w, h)
@@ -70,6 +71,14 @@ func (g *Game) DrawCaptainUI(screen *ebiten.Image) {
 	}
 }
 
+// captainWindowSize : la fenêtre Capitaines (assez large pour le capitaine en pied).
+func captainWindowSize(sw, sh float64) (w, h float64) {
+	return math.Min(1180, sw-40), math.Min(680, sh-20)
+}
+
+// captainListW : largeur de la liste de l'onglet Liste.
+func captainListW(w float64) float64 { return math.Min(330, w*0.28) }
+
 // captainListRowH : hauteur d'une ligne de la liste des capitaines.
 const captainListRowH = 72.0
 
@@ -111,7 +120,7 @@ func (g *Game) UpdateCaptainUI() bool {
 	// Recalculate dims (must match Draw)
 	sw, sh := float64(g.screenWidth), float64(g.screenHeight)
 	cx, cy := sw/2, sh/2
-	w, h := 900.0, math.Min(600, sh-20)
+	w, h := captainWindowSize(sw, sh)
 	x, y := cx-w/2, cy-h/2
 	padding := 20.0
 
@@ -226,8 +235,8 @@ func (g *Game) loadCaptainsForUI() {
 // drawCaptainListContent draws the standard list/details view
 func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) {
 	padding := 20.0
-	// Left column (35%) - List
-	leftW := w * 0.35
+	// Colonne de gauche : la liste
+	leftW := captainListW(w)
 	leftX := x + padding
 	leftH := h
 
@@ -288,20 +297,19 @@ func (g *Game) drawCaptainListContent(screen *ebiten.Image, x, y, w, h float64) 
 		}
 
 		if selectedCaptain != nil {
+			// Colonne du milieu : le capitaine en pied (portrait en secours).
+			figW := math.Min(320, rightW*0.38)
+			drawCaptainFigure(screen, selectedCaptain.TemplateID, selectedCaptain.Rarity, rightX+8, y+8, figW, rightH-16)
+			rightX, rightW := rightX+figW+12, rightW-figW-12
 			// La fiche défile si elle est plus haute que la colonne.
 			full := screen
 			screen := clipTo(full, rightX, y+2, rightW, rightH-4)
 			detailY := y + padding - g.ui.CaptainDetailScroll
 			lineSpacing := 20.0
 
-			// Portrait à gauche, nom / rareté / étoiles / niveau à sa droite
-			portraitSize := math.Min(170, rightW*0.32)
+			// Nom / rareté / étoiles / niveau (le portrait est dans la colonne du milieu)
 			headX := rightX + padding
 			portraitBottom := detailY
-			if drawPortrait(screen, selectedCaptain.TemplateID, rightX+padding, detailY, portraitSize, rarityColor(selectedCaptain.Rarity), 1) {
-				headX = rightX + padding + portraitSize + 18
-				portraitBottom = detailY + portraitSize + 14
-			}
 			headW := rightX + rightW - padding - headX
 
 			// Nom et rareté
@@ -517,7 +525,7 @@ func (g *Game) drawCaptainUpgradeContent(screen *ebiten.Image, x, y, w, h float6
 // updateCaptainListTab handles input for the list tab
 func (g *Game) updateCaptainListTab(x, y, w, h float64) bool {
 	padding := 20.0
-	leftW := w * 0.35
+	leftW := captainListW(w)
 	leftX := x + padding
 
 	mx, my := cursorPosition()
@@ -593,4 +601,65 @@ func (g *Game) updateCaptainUpgradeTab(x, y, w, h float64) bool {
 		}
 	}
 	return false
+}
+
+// drawCaptainFigure : le capitaine de la tête aux pieds, posé en bas d'un
+// fond coucher de soleil (comme la bannière du capitaine de la semaine), avec
+// un halo de la couleur de sa rareté. Sans image en pied
+// (resources/assets/captains/full/<template_id>.png), son portrait en grand.
+func drawCaptainFigure(screen *ebiten.Image, templateID, rarity string, x, y, w, h float64) {
+	if w < 40 || h < 40 {
+		return
+	}
+	clip := clipTo(screen, x, y, w, h)
+	sky, shade := weekGradients()
+	drawStretched(clip, sky, x, y, w, h)
+	rc := rarityColor(rarity)
+	// Soleil bas sur l'horizon, derrière le capitaine.
+	sunX, sunY := x+w*0.5, y+h*0.62
+	for i := 6; i >= 1; i-- {
+		r := float32(w * 0.07 * float64(i))
+		vector.DrawFilledCircle(clip, float32(sunX), float32(sunY), r, color.NRGBA{255, 200, 120, uint8(12 + 6*(6-i))}, vecAA)
+	}
+	vector.DrawFilledCircle(clip, float32(sunX), float32(sunY), float32(w*0.1), color.NRGBA{255, 240, 200, 220}, vecAA)
+	drawStretched(clip, sky.SubImage(image.Rect(0, 160, 1, 256)).(*ebiten.Image), x, y+h*0.64, w, h*0.36)
+	drawStretched(clip, shade, x, y, w, h)
+	// Halo de rareté au pied du capitaine.
+	for i := 5; i >= 1; i-- {
+		vector.DrawFilledCircle(clip, float32(x+w/2), float32(y+h*0.55), float32(w*0.09*float64(i)), withAlpha(rc, 0.05), vecAA)
+	}
+
+	if full := captainFullBody(templateID); full != nil {
+		b := full.Bounds()
+		iw, ih := float64(b.Dx()), float64(b.Dy())
+		fh := h - 6
+		fw := fh * iw / ih
+		if fw > w*1.15 { // très large : on réduit (un peu de débord coupé net)
+			fw = w * 1.15
+			fh = fw * ih / iw
+		}
+		fx, fy := x+(w-fw)/2, y+h-fh
+		op := &ebiten.DrawImageOptions{}
+		op.Filter = ebiten.FilterLinear
+		op.GeoM.Scale(fw/iw, fh/ih)
+		op.GeoM.Translate(fx+4, fy+6)
+		op.ColorScale.Scale(0, 0, 0, 0.4) // ombre
+		clip.DrawImage(full, op)
+		op = &ebiten.DrawImageOptions{}
+		op.Filter = ebiten.FilterLinear
+		op.GeoM.Scale(fw/iw, fh/ih)
+		op.GeoM.Translate(fx, fy)
+		clip.DrawImage(full, op)
+	} else {
+		ps := math.Min(w-36, h-60)
+		if !drawPortrait(clip, templateID, x+(w-ps)/2, y+(h-ps)/2-10, ps, rc, 1) {
+			drawIcon(clip, "hat", x+w/2, y+h/2, w*0.4, themeGoldDim)
+		}
+	}
+	// Sol sombre en bas pour poser les pieds.
+	for i := 0; i < 8; i++ {
+		a := uint8(10 * (i + 1))
+		vector.DrawFilledRect(clip, float32(x), float32(y+h-float64(8-i)*4), float32(w), 4, color.NRGBA{20, 12, 6, a}, false)
+	}
+	strokeRoundRect(screen, x, y, w, h, 10, 2, rc)
 }
