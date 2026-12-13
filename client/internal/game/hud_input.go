@@ -30,6 +30,11 @@ func (g *Game) UpdateHUDInput() {
 		g.openShopUI("")
 		return
 	}
+	if g.weekButtonHit(float64(mx), float64(my)) {
+		g.Log("[UI_NAV] click week captain")
+		g.weekCpt.open = true
+		return
+	}
 	for _, b := range g.dockButtons() {
 		if b.r.has(float64(mx), float64(my)) {
 			g.onDockButton(b.id)
@@ -141,6 +146,7 @@ func (g *Game) IsHoveringUI() bool {
 func (g *Game) IsModalOpen() bool {
 	return g.isMenuOpen ||
 		g.settingsUI.open ||
+		g.weekCpt.open ||
 		g.profile.open ||
 		g.ui.ShowConstruction ||
 		g.ui.ShowShipyard ||

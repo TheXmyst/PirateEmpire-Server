@@ -238,6 +238,13 @@ func rewardText(r client.QuestReward) string {
 	if t := rewardItemsText(r.Items); t != "" {
 		parts = append(parts, t)
 	}
+	if r.Shards > 0 {
+		s := fmt.Sprintf("+%d fragments", r.Shards)
+		if r.ShardsName != "" {
+			s += " " + deName(r.ShardsName)
+		}
+		parts = append(parts, s)
+	}
 	return strings.Join(parts, ", ")
 }
 
@@ -853,4 +860,12 @@ func (g *Game) UpdateQuestUI() bool {
 		}
 	}
 	return true
+}
+
+// deName : « de Gaspard », « d'Ophélie » (élision devant une voyelle).
+func deName(name string) string {
+	if name != "" && strings.ContainsRune("AEIOUYÉÈÊÀÂÎÔÛaeiouyéèêàâîôûH", []rune(name)[0]) {
+		return "d'" + name
+	}
+	return "de " + name
 }

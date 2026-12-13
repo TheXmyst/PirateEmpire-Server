@@ -35,6 +35,8 @@ type AscensionWeekInfo struct {
 	Name       string `json:"name"`
 	Rarity     string `json:"rarity"` // rareté d'origine
 	SkillID    string `json:"skill_id"`
+	// Talent au niveau 1 (texte), pour la bannière.
+	EffectLines []string `json:"effect_lines,omitempty"`
 }
 
 // AscensionInfo : réponse de GET /ascension.
@@ -59,7 +61,8 @@ type AscensionInfo struct {
 }
 
 func weekInfo(t economy.CaptainTemplate) AscensionWeekInfo {
-	return AscensionWeekInfo{TemplateID: t.TemplateID, Name: t.Name, Rarity: string(t.Rarity), SkillID: t.SkillID}
+	return AscensionWeekInfo{TemplateID: t.TemplateID, Name: t.Name, Rarity: string(t.Rarity), SkillID: t.SkillID,
+		EffectLines: economy.CaptainEffectLines(&domain.Captain{Level: 1, SkillID: t.SkillID, Rarity: t.Rarity})}
 }
 
 func itemCount(tx *gorm.DB, playerID uuid.UUID, id string) int {

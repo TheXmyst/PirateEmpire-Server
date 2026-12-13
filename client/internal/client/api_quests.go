@@ -17,6 +17,9 @@ type QuestReward struct {
 	Tickets int     `json:"tickets"`
 	// Items : objets du Sac (accélérateurs, caisses, coffres…).
 	Items []ItemGrant `json:"items"`
+	// Fragments du capitaine de la semaine (quêtes de la semaine).
+	Shards     int    `json:"shards"`
+	ShardsName string `json:"shards_name"`
 }
 
 // Quest : une quête proposée au joueur.

@@ -164,6 +164,7 @@ type Game struct {
 	inv       invUI
 	forge     forgeUI        // fenêtre de la Forge (forge_ui.go)
 	asc       ascensionState // montée de rareté des capitaines (ascension_ui.go)
+	weekCpt   weekCaptainUI  // bannière du capitaine de la semaine (week_captain_ui.go)
 	shop      shopUI         // Boutique et récompenses de connexion
 	boost     boostUI        // choix du bâtiment / du boost de production
 	mail      mailUI         // messagerie (mail_ui.go)

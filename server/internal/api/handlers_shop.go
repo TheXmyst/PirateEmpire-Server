@@ -82,7 +82,7 @@ func grantLinesFor(gs []economy.Grant, week economy.CaptainTemplate) []GrantLine
 	out := grantLines(gs)
 	for i := range out {
 		if out[i].Resource == economy.GrantWeekShards && week.Name != "" {
-			out[i].Label = "Fragments de " + week.Name
+			out[i].Label = "Fragments " + deName(week.Name)
 			out[i].Template = week.TemplateID
 		}
 	}
@@ -729,4 +729,12 @@ func SummonGuaranteed(c echo.Context) error {
 		"duplicate_count":      dup,
 		"item_id":              def.ID,
 	})
+}
+
+// deName : « de Gaspard », « d'Ophélie » (élision devant une voyelle).
+func deName(name string) string {
+	if name != "" && strings.ContainsRune("AEIOUYÉÈÊÀÂÎÔÛaeiouyéèêàâîôûH", []rune(name)[0]) {
+		return "d'" + name
+	}
+	return "de " + name
 }
