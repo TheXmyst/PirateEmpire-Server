@@ -45,6 +45,15 @@ func drawDimBackground(screen *ebiten.Image, alpha uint8) {
 func drawWindowFrame(screen *ebiten.Image, x, y, w, h float64, title string) {
 	// Une fenêtre arrête le défilement des listes dessinées en dessous.
 	scrollBlocker(x, y, w, h)
+	if drawSkinWindow(screen, x, y, w, h) {
+		if title != "" {
+			f := titleFace(28)
+			title = ellipsize(title, f, w-110)
+			drawText(screen, title, f, x+29, y+13, color.NRGBA{0, 0, 0, 150}, alignLeft)
+			drawText(screen, title, f, x+28, y+11, themeGold, alignLeft)
+		}
+		return
+	}
 	drawThemePanel(screen, x, y, w, h, 18)
 	if title != "" {
 		drawText(screen, title, titleFace(28), x+22, y+12, themeGold, alignLeft)
@@ -54,7 +63,24 @@ func drawWindowFrame(screen *ebiten.Image, x, y, w, h float64, title string) {
 
 // drawCloseButton : X rond. (cx, cy) = centre.
 func drawCloseButton(screen *ebiten.Image, cx, cy, r float64) {
-	drawRoundButton(screen, cx, cy, r, "close", isHovered(cx-r, cy-r, 2*r, 2*r))
+	hover := isHovered(cx-r, cy-r, 2*r, 2*r)
+	xClr := color.Color(color.NRGBA{240, 208, 140, 255})
+	if hover {
+		xClr = color.White
+	}
+	// Croix logée dans l'anneau du cadre.
+	if rx, ry, rr, ok := skinRingNear(cx, cy); ok {
+		if hover {
+			vector.DrawFilledCircle(screen, float32(rx), float32(ry), float32(rr*0.85), color.NRGBA{255, 200, 110, 50}, vecAA)
+		}
+		drawIcon(screen, "close", rx, ry, rr*1.25, xClr)
+		return
+	}
+	if drawSkinRound(screen, cx, cy, r) {
+		drawIcon(screen, "close", cx, cy, r*1.05, xClr)
+		return
+	}
+	drawRoundButton(screen, cx, cy, r, "close", hover)
 }
 
 // drawButton : bouton arrondi avec un libellé centré.
@@ -86,6 +112,26 @@ func drawButton(screen *ebiten.Image, x, y, w, h float64, label string, kind but
 			top = color.RGBA{120, 80, 44, 255}
 		}
 	}
+	if (kind == btnSecondary || kind == btnDisabled) && h >= 20 {
+		name := "button"
+		if kind == btnDisabled {
+			name = "button_disabled"
+		} else if hover {
+			name = "button_hover"
+		}
+		if drawSkinButton(screen, name, x, y, w, h) {
+			size := 13.0
+			if h >= 44 {
+				size = 15
+			}
+			f := bodyFace(size, true)
+			label = ellipsize(stripUnsupported(label), f, w-22)
+			ty := y + h/2 - size*0.62
+			drawText(screen, label, f, x+w/2+1, ty+1.5, color.NRGBA{0, 0, 0, 160}, alignCenter)
+			drawText(screen, label, f, x+w/2, ty, fg, alignCenter)
+			return
+		}
+	}
 	r := 8.0
 	if h < 20 {
 		r = h / 2
@@ -114,6 +160,18 @@ func drawTab(screen *ebiten.Image, x, y, w, h float64, label string, active bool
 	} else if hover {
 		bg, fg = color.NRGBA{255, 255, 255, 26}, themeText
 	}
+	if drawSkinTab(screen, x, y, w, h, active) {
+		if active {
+			fg = color.NRGBA{255, 226, 160, 255}
+		} else if hover {
+			fg = themeText
+		}
+		f := bodyFace(13, true)
+		lbl := ellipsize(label, f, w-18)
+		drawText(screen, lbl, f, x+w/2+1, y+h/2-7, color.NRGBA{0, 0, 0, 150}, alignCenter)
+		drawText(screen, lbl, f, x+w/2, y+h/2-8, fg, alignCenter)
+		return
+	}
 	fillRoundRect(screen, x, y, w, h, 8, bg)
 	if active {
 		strokeRoundRect(screen, x, y, w, h, 8, 1.5, themeGold)
@@ -124,6 +182,15 @@ func drawTab(screen *ebiten.Image, x, y, w, h float64, label string, active bool
 
 // drawCard : bloc intérieur d'une fenêtre (une ligne de liste, un détail).
 func drawCard(screen *ebiten.Image, x, y, w, h float64, selected bool) {
+	if h >= 24 && w >= 40 && drawSkinCard(screen, x, y, w, h) {
+		if selected {
+			fillRoundRect(screen, x+4, y+4, w-8, h-8, 6, color.NRGBA{224, 176, 74, 30})
+			strokeRoundRect(screen, x+1.5, y+1.5, w-3, h-3, 7, 2, themeGold)
+		} else if isHovered(x, y, w, h) {
+			fillRoundRect(screen, x+4, y+4, w-8, h-8, 6, color.NRGBA{255, 255, 255, 16})
+		}
+		return
+	}
 	bg := color.Color(color.NRGBA{255, 255, 255, 22})
 	if selected {
 		bg = color.NRGBA{224, 176, 74, 34}

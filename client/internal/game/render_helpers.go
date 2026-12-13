@@ -59,6 +59,9 @@ func buildCostString(costs map[domain.ResourceType]float64, markMissing bool, ha
 // panneau du thème (bois sombre, bord or) pour toutes les fenêtres qui
 // l'utilisent.
 func draw9Slice(screen *ebiten.Image, g *Game, x, y, width, height, targetCornerSize float64) {
+	if width >= 300 && height >= 200 && drawSkinWindow(screen, x, y, width, height) {
+		return
+	}
 	r := math.Min(16, math.Min(width, height)/2)
 	drawThemePanel(screen, x, y, width, height, r)
 }

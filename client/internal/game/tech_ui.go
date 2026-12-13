@@ -285,7 +285,7 @@ func (ui *TechUI) Draw(screen *ebiten.Image, g *Game) {
 
 	drawDimBackground(screen, 150)
 	scrollBlocker(ui.X, ui.Y, ui.W, ui.H)
-	drawThemePanel(screen, ui.X, ui.Y, ui.W, ui.H, 18)
+	drawWindowPanel(screen, ui.X, ui.Y, ui.W, ui.H)
 	drawText(screen, "Académie", titleFace(28), ui.X+22, ui.Y+12, themeGold, alignLeft)
 	for i, t := range techTabs {
 		tx, ty, tw, th := ui.tabRect(i)
