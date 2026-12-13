@@ -76,6 +76,14 @@ func main() {
 		}
 	}
 
+	// Noms des capitaines : les capitaines déjà recrutés prennent le nom
+	// actuel de leur modèle (renommage des 40 capitaines du 13/12/2026).
+	if n, err := economy.SyncCaptainNames(db); err != nil {
+		logger.Error("[BOOT] captain names sync failed", "error", err)
+	} else if n > 0 {
+		logger.Info("[BOOT] captain names synced", "renamed", n)
+	}
+
 	// Initialize Economy
 	if err := economy.LoadConfig("configs/buildings.json"); err != nil {
 		panic(err)
@@ -283,6 +291,7 @@ func main() {
 		protected.POST("/captains/upgrade-stars", api.UpgradeCaptainStars)
 		protected.POST("/captains/ascend", api.AscendCaptain) // montée de rareté (10/12/2026)
 		protected.GET("/ascension", api.GetAscension)
+		protected.POST("/ascension/popup-seen", api.SeenWeekPopup)
 		protected.POST("/captains/equip", api.EquipCaptain, api.CountsForQuests(economy.DailyCounterEquips))
 		protected.POST("/captains/unequip", api.UnequipCaptain)
 		// Forge : fusion d'équipement (07/12/2026)

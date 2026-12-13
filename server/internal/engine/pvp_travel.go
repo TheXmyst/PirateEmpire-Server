@@ -7,6 +7,7 @@ import (
 	"math/rand"
 	"time"
 
+	"github.com/TheXmyst/Sea-Dogs/server/internal/counters"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/domain"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/economy"
 	"github.com/TheXmyst/Sea-Dogs/server/internal/logger"
@@ -428,6 +429,10 @@ func handleChasingPvE(db *gorm.DB, fleet *domain.Fleet) {
 		if e, ok := economy.GetPveElite(target.Elite); ok && combatResult.Winner == "fleet_a" {
 			week, _ := economy.WeekCaptainFor(playerID, time.Now())
 			d := economy.RollEliteDrop(e, week, economy.PveRewardFactor(fleet, target.Tier), rand.New(rand.NewSource(time.Now().UnixNano())))
+			counters.Add(db, playerID, economy.DailyCounterEliteWins, 1)
+			if e.Level >= 3 {
+				counters.Add(db, playerID, economy.DailyCounterElite3Wins, 1)
+			}
 			if err := grantEliteDrop(db, playerID, &d); err != nil {
 				logger.Error("[PVE_TRACK] elite drop failed", "error", err)
 			} else {

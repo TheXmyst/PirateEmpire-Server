@@ -102,6 +102,10 @@ type ItemDef struct {
 
 // Grant : une ligne de récompense, objet ou ressource.
 // {"item": "speed_1h", "qty": 2} ou {"res": "gold", "qty": 5000}.
+// GrantWeekShards : récompense en fragments du capitaine de la semaine
+// (celui de la semaine où la récompense est donnée).
+const GrantWeekShards = "week_shards"
+
 type Grant struct {
 	Item     string  `json:"item,omitempty"`
 	Resource string  `json:"res,omitempty"`
@@ -250,7 +254,7 @@ func validateGrant(g Grant, byID map[string]ItemDef) error {
 		return nil
 	}
 	switch g.Resource {
-	case "wood", "stone", "gold", "rum", "tickets":
+	case "wood", "stone", "gold", "rum", "tickets", GrantWeekShards:
 		return nil
 	}
 	return fmt.Errorf("grant without item or known resource (%q)", g.Resource)

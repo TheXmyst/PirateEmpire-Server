@@ -115,6 +115,10 @@ type QuestReward struct {
 	Tickets int     `json:"tickets,omitempty"`
 	// Items : objets du Sac (accélérateurs, caisses, coffres…).
 	Items []Grant `json:"items,omitempty"`
+	// Fragments du capitaine de la semaine (quêtes de la semaine).
+	Shards         int    `json:"shards,omitempty"`
+	ShardsName     string `json:"shards_name,omitempty"`
+	ShardsTemplate string `json:"shards_template,omitempty"`
 }
 
 // Resources renvoie la récompense sous forme de ressources de l'île.

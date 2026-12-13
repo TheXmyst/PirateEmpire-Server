@@ -13,12 +13,15 @@ import (
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // =====================================================================
 // Montée de rareté des capitaines (10/12/2026). Règles :
 // economy/captain_ascension.go et docs/montee-rarete.md.
-//   GET  /ascension        : capitaine de la semaine, suivant, Larmes et Cœurs
+//   GET  /ascension        : capitaine de la semaine, suivant, Larmes et Cœurs,
+//                            fragments, bannière du jour à montrer ?
+//   POST /ascension/popup-seen : bannière vue (revient le lendemain)
 //   POST /captains/ascend  : faire monter un capitaine d'une rareté
 //   POST /dev/ascension    : triches du menu dev (sur son propre compte)
 // =====================================================================
@@ -31,6 +34,7 @@ type AscensionWeekInfo struct {
 	TemplateID string `json:"template_id"`
 	Name       string `json:"name"`
 	Rarity     string `json:"rarity"` // rareté d'origine
+	SkillID    string `json:"skill_id"`
 }
 
 // AscensionInfo : réponse de GET /ascension.
@@ -44,10 +48,18 @@ type AscensionInfo struct {
 	Steps    map[string]economy.AscensionCost `json:"steps"`
 	TearsID  string                           `json:"tears_item"`
 	HeartsID string                           `json:"heart_item"`
+	// Fenêtre « Capitaine de la semaine » (13/12/2026).
+	Shards     int    `json:"shards"`                 // fragments du capitaine de la semaine
+	Owned      bool   `json:"owned"`                  // le joueur l'a recruté
+	OwnedRar   string `json:"owned_rarity,omitempty"` // rareté actuelle du meilleur exemplaire
+	StarsFull  bool   `json:"stars_full"`             // prêt pour la montée (étoiles pleines)
+	NextRarity string `json:"next_rarity,omitempty"`  // prochaine rareté (montée)
+	// ShowPopup : première connexion du jour, la bannière n'a pas encore été vue.
+	ShowPopup bool `json:"show_popup"`
 }
 
 func weekInfo(t economy.CaptainTemplate) AscensionWeekInfo {
-	return AscensionWeekInfo{TemplateID: t.TemplateID, Name: t.Name, Rarity: string(t.Rarity)}
+	return AscensionWeekInfo{TemplateID: t.TemplateID, Name: t.Name, Rarity: string(t.Rarity), SkillID: t.SkillID}
 }
 
 func itemCount(tx *gorm.DB, playerID uuid.UUID, id string) int {
@@ -64,11 +76,55 @@ func buildAscensionInfo(tx *gorm.DB, playerID uuid.UUID) AscensionInfo {
 	week, forced := economy.WeekCaptainFor(playerID, now)
 	idx, _, end := economy.AscensionWeek(now)
 	next, _ := economy.WeekCaptainByIndex(idx + 1)
-	return AscensionInfo{
+	info := AscensionInfo{
 		Week: weekInfo(week), Next: weekInfo(next), EndsAt: end, Forced: forced,
 		Tears: itemCount(tx, playerID, cfg.TearsItem), Hearts: itemCount(tx, playerID, cfg.HeartItem),
 		Steps: cfg.Steps, TearsID: cfg.TearsItem, HeartsID: cfg.HeartItem,
 	}
+	var w domain.CaptainShardWallet
+	if tx.Where("player_id = ? AND template_id = ?", playerID, week.TemplateID).Limit(1).Find(&w).RowsAffected > 0 {
+		info.Shards = w.Shards
+	}
+	var caps []domain.Captain
+	tx.Where("player_id = ? AND template_id = ?", playerID, week.TemplateID).Find(&caps)
+	var best *domain.Captain
+	for i := range caps {
+		c := &caps[i]
+		if best == nil || economy.RarityIndex(c.Rarity) > economy.RarityIndex(best.Rarity) ||
+			(c.Rarity == best.Rarity && c.Stars+c.AscStars > best.Stars+best.AscStars) {
+			best = c
+		}
+	}
+	if best != nil {
+		info.Owned, info.OwnedRar, info.StarsFull = true, string(best.Rarity), economy.CaptainStarsFull(best)
+		if to, ok := economy.NextRarity(best.Rarity); ok {
+			info.NextRarity = string(to)
+		}
+	}
+	var seen int64
+	tx.Model(&domain.PlayerPeriodClaim{}).Where("player_id = ? AND period = ? AND claim_id = ?",
+		playerID, economy.DayPeriod(economy.ParisDay(now)), weekPopupClaim).Count(&seen)
+	info.ShowPopup = seen == 0 && week.TemplateID != ""
+	return info
+}
+
+// weekPopupClaim : bannière « Capitaine de la semaine » vue aujourd'hui.
+const weekPopupClaim = "week_captain_popup"
+
+// SeenWeekPopup : POST /ascension/popup-seen — la bannière du capitaine de la
+// semaine ne revient qu'à la première connexion du lendemain (minuit, Paris).
+func SeenWeekPopup(c echo.Context) error {
+	player := auth.GetAuthenticatedPlayer(c)
+	if player == nil {
+		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Authentification requise"})
+	}
+	now := nowFunc()
+	row := domain.PlayerPeriodClaim{PlayerID: player.ID, Period: economy.DayPeriod(economy.ParisDay(now)),
+		ClaimID: weekPopupClaim, ClaimedAt: now}
+	if err := repository.GetDB().Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error; err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Erreur du serveur"})
+	}
+	return c.JSON(http.StatusOK, map[string]bool{"ok": true})
 }
 
 // GetAscension : GET /ascension

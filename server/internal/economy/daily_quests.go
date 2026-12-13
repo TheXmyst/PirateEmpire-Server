@@ -31,6 +31,8 @@ const (
 	DailyCounterResearchStarted = "research_started" // recherches lancées
 	DailyCounterShipsStarted    = "ships_started"    // navires mis en chantier
 	DailyCounterEquips          = "equips"           // pièces équipées
+	DailyCounterEliteWins       = "elite_wins"       // élites battues (I, II ou III)
+	DailyCounterElite3Wins      = "elite3_wins"      // Élites III battues
 	// DailyCounterActivity : points d'activité de la semaine (calculé).
 	DailyCounterActivity = "activity_points"
 )
@@ -43,7 +45,7 @@ var knownDailyCounters = map[string]bool{
 	QuestCounterFleetsStationed: true, QuestCounterChatMessages: true, QuestCounterHarvested: true,
 	QuestCounterSpeedupsUsed: true, QuestCounterForgeFusions: true, QuestCounterDuelsWon: true,
 	QuestCounterHealSpeedups: true, QuestCounterRumLoads: true, QuestCounterBoostsUsed: true,
-	QuestCounterLoginDays: true,
+	QuestCounterLoginDays: true, DailyCounterEliteWins: true, DailyCounterElite3Wins: true,
 }
 
 // IsDailyCounter : ce compteur sert-il aux quêtes du jour ou de la semaine ?

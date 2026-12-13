@@ -46,6 +46,7 @@ type GrantLine struct {
 	Label    string  `json:"label"`
 	Category string  `json:"category,omitempty"` // catégorie de l'objet (speedup, resource, summon_ticket...)
 	Rarity   string  `json:"rarity,omitempty"`   // tickets garantis
+	Template string  `json:"template,omitempty"` // fragments : capitaine concerné
 }
 
 func grantLines(gs []economy.Grant) []GrantLine {
@@ -65,12 +66,48 @@ func grantLines(gs []economy.Grant) []GrantLine {
 			if g.Qty > 1 {
 				l.Label = "Tickets de recrutement"
 			}
+		} else if g.Resource == economy.GrantWeekShards {
+			l.Label, l.Category = "Fragments du capitaine de la semaine", "shards"
 		} else {
 			l.Label = g.Resource
 		}
 		out = append(out, l)
 	}
 	return out
+}
+
+// grantLinesFor : comme grantLines, avec le nom du capitaine de la semaine
+// sur les fragments.
+func grantLinesFor(gs []economy.Grant, week economy.CaptainTemplate) []GrantLine {
+	out := grantLines(gs)
+	for i := range out {
+		if out[i].Resource == economy.GrantWeekShards && week.Name != "" {
+			out[i].Label = "Fragments de " + week.Name
+			out[i].Template = week.TemplateID
+		}
+	}
+	return out
+}
+
+// deliverWeekShards : les récompenses week_shards vont dans le portefeuille
+// de fragments du capitaine de la semaine.
+func deliverWeekShards(tx *gorm.DB, playerID uuid.UUID, gs []economy.Grant, week economy.CaptainTemplate) error {
+	n := 0
+	for _, g := range gs {
+		if g.Resource == economy.GrantWeekShards {
+			n += int(g.Qty)
+		}
+	}
+	if n <= 0 || week.TemplateID == "" {
+		return nil
+	}
+	var w domain.CaptainShardWallet
+	if tx.Where("player_id = ? AND template_id = ?", playerID, week.TemplateID).First(&w).Error != nil {
+		w = domain.CaptainShardWallet{ID: uuid.New(), PlayerID: playerID, TemplateID: week.TemplateID, Shards: n, UpdatedAt: time.Now()}
+		return tx.Create(&w).Error
+	}
+	return tx.Model(&domain.CaptainShardWallet{}).Where("id = ?", w.ID).
+		Updates(map[string]interface{}{"shards": gorm.Expr("shards + ?", n), "updated_at": time.Now()}).Error
 }
 
 // grantsText : « 2 x Accélérateur 15 min, 1 x Ticket de recrutement ».
