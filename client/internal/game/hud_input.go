@@ -13,7 +13,7 @@ import (
 // UpdateHUDInput : clics sur la barre du bas (Flotte, Mer, Construire,
 // Capitaines, Social). Bloqué tant qu'une fenêtre est ouverte, comme avant.
 func (g *Game) UpdateHUDInput() {
-	if !g.hudVisible() || g.IsModalOpen() {
+	if !g.hudVisible() || g.IsModalOpen() || modalAtFrameStart {
 		return
 	}
 	if !isMouseJustPressed(ebiten.MouseButtonLeft) {
@@ -143,6 +143,10 @@ func (g *Game) IsHoveringUI() bool {
 
 // IsModalOpen checks if any modal UI is currently open.
 // This is the single source of truth for "Context Blocking".
+// modalAtFrameStart : une fenêtre était ouverte au début de l'image en cours
+// (voir Update). Le clic qui ferme une fenêtre ne passe pas au jeu derrière.
+var modalAtFrameStart bool
+
 func (g *Game) IsModalOpen() bool {
 	return g.isMenuOpen ||
 		g.settingsUI.open ||
@@ -225,7 +229,7 @@ func (g *Game) IsHoveringAnyButton() bool {
 
 // ShouldBlockWorldInteraction checks if world interactions should be blocked.
 func (g *Game) ShouldBlockWorldInteraction() bool {
-	blocked := g.IsModalOpen()
+	blocked := g.IsModalOpen() || modalAtFrameStart
 	// Debug log only when a click is actually blocked (logged once per click in state_router.go)
 	return blocked
 }

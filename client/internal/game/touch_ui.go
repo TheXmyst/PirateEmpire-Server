@@ -84,6 +84,9 @@ func scaledLayout(outsideWidth, outsideHeight int) (int, int) {
 func (g *Game) Update() error {
 	t0 := time.Now()
 	g.updatePointer()
+	// Une fenêtre ouverte au début de l'image garde le clic pour elle,
+	// même si ce clic la ferme : il ne doit pas toucher ce qui est dessous.
+	modalAtFrameStart = g.IsModalOpen()
 	g.updateSettingsUI() // avant le reste : la fenêtre prend le pointeur
 	// « Quitter le jeu » confirmé dans les Réglages (quit.go).
 	if g.settingsUI.quitNow {
