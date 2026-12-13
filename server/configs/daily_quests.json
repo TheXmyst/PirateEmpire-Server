@@ -36,9 +36,6 @@
         {"id": "w_boss_5", "title": "Traque dans la brume", "description": "Attaque 5 fois le Capitaine des brumes cette semaine.", "counter": "boss_attacks", "count": 5, "grants": [{"item": "chest_eq_uncommon", "qty": 1}], "pass_xp": 100},
         {"id": "w_fuse_10", "title": "Semaine à la forge", "description": "Tente 10 fusions à la Forge cette semaine.", "counter": "forge_fusions", "count": 10, "grants": [{"item": "pearls_100", "qty": 1}], "pass_xp": 100},
         {"id": "w_points_400", "title": "Pirate infatigable", "description": "Gagne 400 points d'activité cette semaine.", "counter": "activity_points", "count": 400, "grants": [{"item": "chest_eq_rare", "qty": 1}], "pass_xp": 100},
-        {"id": "w_login_5", "title": "Fidèle au poste", "description": "Prends 5 cases du calendrier de connexion cette semaine.", "counter": "login_days", "count": 5, "grants": [{"item": "boost_prod_24h", "qty": 1}], "pass_xp": 100},
-        {"id": "w_elite_3", "title": "Chasseur d'élites", "description": "Bats 3 élites cette semaine (Mégalodon, Léviathan ou Kraken).", "counter": "elite_wins", "count": 3, "grants": [{"res": "week_shards", "qty": 10}], "pass_xp": 100},
-        {"id": "w_elite_10", "title": "Fléau des abysses", "description": "Bats 10 élites cette semaine.", "counter": "elite_wins", "count": 10, "grants": [{"res": "week_shards", "qty": 20}, {"item": "mat_kraken_tear", "qty": 10}], "pass_xp": 100},
-        {"id": "w_elite3_1", "title": "Tueur de Kraken", "description": "Bats une Élite III (Kraken du Léviathan) cette semaine.", "counter": "elite3_wins", "count": 1, "grants": [{"res": "week_shards", "qty": 20}], "pass_xp": 100}
+        {"id": "w_login_5", "title": "Fidèle au poste", "description": "Prends 5 cases du calendrier de connexion cette semaine.", "counter": "login_days", "count": 5, "grants": [{"item": "boost_prod_24h", "qty": 1}], "pass_xp": 100}
     ]
 }

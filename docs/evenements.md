@@ -5,11 +5,16 @@ Code : `server/internal/events/`, combat : `server/internal/economy/boss_combat.
 
 ## Déroulé
 
-- **11 h 45** (Paris) : annonce dans le chat de chaque mer.
-- **12 h 00** : le boss apparaît à une position au hasard (dans `spawn_radius`
+Depuis le 13/12/2026, le boss apparaît **deux fois par jour, à 12 h et à
+20 h** (`start_times`), avec `attempts_per_player` attaques à chaque
+apparition. Le menu Événements (client `game/events_ui.go`) montre la
+prochaine apparition, les PV, les attaques restantes et les paliers.
+
+- **11 h 45 / 19 h 45** (Paris) : annonce dans le chat de chaque mer.
+- **12 h 00 / 20 h 00** : le boss apparaît à une position au hasard (dans `spawn_radius`
   autour du centre de la carte), pour `duration_minutes` (60). Si le serveur
-  redémarre entre 12 h et 13 h, le boss du jour apparaît au démarrage
-  (jusqu'à 13 h). Un boss en cours est rechargé après un redémarrage.
+  redémarre pendant une apparition (12 h-13 h, 20 h-21 h), le boss apparaît au
+  démarrage (jusqu'à la fin du créneau). Un boss en cours est rechargé après un redémarrage.
 - Les joueurs cliquent sur le boss en mer : la flotte active **navigue**
   jusqu'à lui (rhum consommé normalement) et l'attaque au contact.
   `attempts_per_player` (3) attaques par joueur. Les flottes déjà en route

@@ -264,6 +264,7 @@ func AscendCaptain(c echo.Context) error {
 		return gearError(c, err)
 	}
 	fmt.Printf("[ASCEND] player=%s captain=%s template=%s %s->%s\n", player.ID, cpt.ID, cpt.TemplateID, from, cpt.Rarity)
+	countWeekCaptain(repository.GetDB(), player.ID, cpt.TemplateID, economy.CounterWeekCptStarUps)
 	return c.JSON(http.StatusOK, map[string]interface{}{
 		"message":   fmt.Sprintf("%s est maintenant %s !", cpt.Name, rarityNameFR(cpt.Rarity)),
 		"captain":   cpt.ToDTO(),

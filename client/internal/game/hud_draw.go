@@ -167,7 +167,7 @@ func (g *Game) hudHit(x, y float64) bool {
 	if g.captainCardRect().has(x, y) {
 		return true
 	}
-	if g.shopButtonHit(x, y) || g.weekButtonHit(x, y) {
+	if g.shopButtonHit(x, y) || g.eventsButtonHit(x, y) {
 		return true
 	}
 	if g.questTrackerVisible() && g.questTrackerRect().has(x, y) {
@@ -190,7 +190,7 @@ func (g *Game) DrawHUD(screen *ebiten.Image) {
 	g.drawCaptainCard(screen)
 	g.drawResourceBar(screen)
 	g.drawShopButton(screen)
-	g.drawWeekButton(screen)
+	g.drawEventsButton(screen)
 	g.drawDock(screen)
 }
 

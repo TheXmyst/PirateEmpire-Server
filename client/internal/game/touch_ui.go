@@ -100,6 +100,7 @@ func (g *Game) Update() error {
 	syncSoftKeyboard(g)
 	g.updateProfileUI() // après le défilement (sa grille défile), avant le jeu
 	g.updateWeekCaptainUI()
+	g.updateEventsUI()
 	// Tutoriel : sa bulle prend ses clics, et en phase guidée il bloque ceux
 	// qui sortent de la cible (avant que le reste du jeu ne les voie).
 	g.updateTutorial()
@@ -140,6 +141,7 @@ func (g *Game) Draw(screen *ebiten.Image) {
 	}
 	g.drawGame(screen)
 	g.drawProfileUI(screen) // dans les zones de défilement : sa grille défile
+	g.drawEventsUI(screen)
 	g.drawWeekCaptainUI(screen)
 	endScrollZones()
 	if rumOpen {

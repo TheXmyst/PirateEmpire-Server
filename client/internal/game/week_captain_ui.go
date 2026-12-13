@@ -6,8 +6,8 @@ package game
 //
 // Une bannière qui s'ouvre toute seule à la première connexion du jour
 // (le serveur s'en souvient : GET /ascension show_popup, POST
-// /ascension/popup-seen), et un bouton rond avec son portrait à côté de la
-// Boutique pour la rouvrir.
+// /ascension/popup-seen). Ses objectifs sont dans le menu Événements
+// (events_ui.go, bouton rond à côté de la Boutique).
 //
 // Le capitaine est dessiné en pied s'il a son image
 // (resources/assets/captains/full/<template_id>.png, PNG détouré, il dépasse
@@ -393,7 +393,7 @@ func (g *Game) drawWeekCaptainUI(screen *ebiten.Image) {
 	drawText(screen, "LR", titleFace(18), gx, gy-12, color.RGBA{255, 245, 214, 255}, alignCenter)
 	drawText(screen, "Monte-le jusqu'en LR !", titleFace(24), gx+gr+16, box.y+7, themeGold, alignLeft)
 	sf := bodyFace(12, false)
-	drawText(screen, ellipsize("Ses fragments tombent sur les élites et dans les quêtes de la semaine", sf, tw-gr*2-60),
+	drawText(screen, ellipsize("Ses fragments tombent sur les élites et dans l'événement Capitaine de la semaine", sf, tw-gr*2-60),
 		sf, gx+gr+16, box.y+36, themeMuted, alignLeft)
 	cy += box.h + 14
 
@@ -443,56 +443,4 @@ func (g *Game) drawWeekCaptainUI(screen *ebiten.Image) {
 	drawButton(screen, L.later.x, L.later.y, L.later.w, L.later.h, "Plus tard", btnSecondary)
 	drawButton(screen, L.view.x, L.view.y, L.view.w, L.view.h, "Voir le capitaine", btnPrimary)
 	drawCloseButton(screen, L.close.x+L.close.w/2, L.close.y+L.close.h/2, L.close.w/2)
-}
-
-// ---------------------------------------------------------------------------
-// Bouton rond (à droite de la Boutique)
-
-func (g *Game) weekButtonCircle() (cx, cy, r float64) {
-	sx, sy, sr := g.shopButtonCircle()
-	return sx + 2*sr + 12, sy, sr
-}
-
-func (g *Game) weekButtonVisible() bool {
-	return g.asc.info != nil && g.asc.info.Week.TemplateID != ""
-}
-
-func (g *Game) weekButtonHit(x, y float64) bool {
-	if !g.weekButtonVisible() {
-		return false
-	}
-	cx, cy, r := g.weekButtonCircle()
-	return math.Hypot(x-cx, y-cy) <= r+2
-}
-
-func (g *Game) drawWeekButton(screen *ebiten.Image) {
-	if !g.weekButtonVisible() {
-		return
-	}
-	info := g.asc.info
-	cx, cy, r := g.weekButtonCircle()
-	mx, my := cursorPositionF()
-	hover := g.weekButtonHit(mx, my)
-	vector.DrawFilledCircle(screen, float32(cx+1), float32(cy+3), float32(r), color.RGBA{0, 0, 0, 70}, vecAA)
-	vector.DrawFilledCircle(screen, float32(cx), float32(cy), float32(r), color.RGBA{70, 40, 16, 235}, vecAA)
-	if !drawRoundPortrait(screen, info.Week.TemplateID, cx, cy, r-3) {
-		drawIcon(screen, "hat", cx, cy, r, themeGold)
-	}
-	if hover || g.weekCpt.open {
-		vector.DrawFilledCircle(screen, float32(cx), float32(cy), float32(r), themePanelHi, vecAA)
-	}
-	vector.StrokeCircle(screen, float32(cx), float32(cy), float32(r), 2.5, rarityColor(info.Week.Rarity), vecAA)
-	// Petit ruban « Semaine » sous le portrait.
-	rf := bodyFace(10, true)
-	rw := textWidth("SEMAINE", rf) + 12
-	fillRoundRect(screen, cx-rw/2, cy+r-9, rw, 16, 8, themeGoldDark)
-	drawText(screen, "SEMAINE", rf, cx, cy+r-8, themeInk, alignCenter)
-	if hover && !pointer.usingTouch {
-		label := "Capitaine de la semaine : " + info.Week.Name
-		f := bodyFace(12, false)
-		tw := textWidth(label, f)
-		bx := math.Min(cx-tw/2-8, float64(g.screenWidth)-tw-24)
-		fillRoundRect(screen, bx, cy+r+12, tw+16, 22, 8, themePanel)
-		drawText(screen, label, f, bx+8, cy+r+15, themeText, alignLeft)
-	}
 }

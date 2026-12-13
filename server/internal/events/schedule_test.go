@@ -17,7 +17,7 @@ func parisTime(t *testing.T, s string) time.Time {
 	return v
 }
 
-// Annonce 15 min avant midi, apparition à midi, rien après 13 h.
+// Annonce 15 min avant midi, apparition à midi, rien après 13 h ; même chose à 20 h.
 func TestDueSchedule(t *testing.T) {
 	mu.Lock()
 	current, scheduledDay, announcedDay = nil, "", ""
@@ -40,10 +40,35 @@ func TestDueSchedule(t *testing.T) {
 		t.Fatalf("13 h 00 : trop tard, eu %d", got)
 	}
 	mu.Lock()
-	scheduledDay = "2026-12-05"
+	scheduledDay, announcedDay = "2026-12-05 12:00", "2026-12-05 12:00"
 	mu.Unlock()
 	if got := Due(parisTime(t, "2026-12-05 12:10")); got != ActNone {
-		t.Fatalf("déjà apparu aujourd'hui : rien attendu, eu %d", got)
+		t.Fatalf("déjà apparu à midi : rien attendu, eu %d", got)
+	}
+	// Deuxième créneau (13/12/2026) : annonce à 19 h 45, apparition à 20 h.
+	if got := Due(parisTime(t, "2026-12-05 19:50")); got != ActAnnounce {
+		t.Fatalf("19 h 50 : annonce du boss de 20 h attendue, eu %d", got)
+	}
+	if got := Due(parisTime(t, "2026-12-05 20:05")); got != ActSpawn {
+		t.Fatalf("20 h 05 : apparition attendue, eu %d", got)
+	}
+	mu.Lock()
+	scheduledDay = "2026-12-05 20:00"
+	mu.Unlock()
+	if got := Due(parisTime(t, "2026-12-05 20:30")); got != ActNone {
+		t.Fatalf("déjà apparu à 20 h : rien attendu, eu %d", got)
+	}
+	if n := NextStart(parisTime(t, "2026-12-05 13:30")); n.In(location()).Format("15:04") != "20:00" {
+		t.Fatalf("prochaine apparition après 13 h 30 : %v", n)
+	}
+	if l := NextStartLabel(parisTime(t, "2026-12-05 13:30")); l != "aujourd'hui à 20 h" {
+		t.Fatalf("libellé %q", l)
+	}
+	if l := NextStartLabel(parisTime(t, "2026-12-05 21:30")); l != "demain à 12 h" {
+		t.Fatalf("libellé %q", l)
+	}
+	if n := NextStart(parisTime(t, "2026-12-05 21:30")); n.In(location()).Format("2006-01-02 15:04") != "2026-12-06 12:00" {
+		t.Fatalf("prochaine apparition après 21 h 30 : %v", n)
 	}
 }
 
