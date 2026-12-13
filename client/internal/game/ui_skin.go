@@ -6,6 +6,7 @@ import (
 	"image/color"
 	_ "image/png"
 	"math"
+	"strings"
 	"sync"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -214,7 +215,11 @@ func drawSkinButton(screen *ebiten.Image, name string, x, y, w, h float64) bool 
 	}
 	iw, ih := float64(img.Bounds().Dx()), float64(img.Bounds().Dy())
 	s := math.Min(1, h/ih)
-	drawSkinSliced(screen, img, x, y, w, h, skinAxis(iw, 20), skinAxis(ih, 14), s, 1)
+	cap := 20.0
+	if strings.Contains(name, "_primary") || strings.Contains(name, "_success") || strings.Contains(name, "_danger") {
+		cap = 26 // plaques de couleur : rivets et volute plus larges
+	}
+	drawSkinSliced(screen, img, x, y, w, h, skinAxis(iw, cap), skinAxis(ih, 14), s, 1)
 	return true
 }
 

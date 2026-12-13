@@ -114,7 +114,7 @@ func (g *Game) settingsLayout() settingsLayout {
 	L.lowRes = uiBox{left + inner - 130, y - 8, 130, 36}
 
 	// Ligne du bas : Réinitialiser | Notifications | Quitter le jeu | Fermer.
-	by := L.y + h - 62
+	by := L.y + h - 78 // au-dessus de la bande de bois du cadre
 	L.reset = uiBox{L.x + pad, by, 170, 44}
 	L.done = uiBox{L.x + w - pad - 170, by, 170, 44}
 	L.quit = uiBox{L.done.x - 16 - 180, by, 180, 44}
