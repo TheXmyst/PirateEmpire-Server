@@ -60,3 +60,7 @@ Code : `server/internal/push/push.go`, `sendWeekCaptainAnnounces`.
 Depuis le 13/12/2026, les 40 capitaines s'appellent « Prénom « Surnom » »
 (`server/internal/economy/gacha.go`). Au démarrage, le serveur recopie le nom
 du modèle sur les capitaines déjà recrutés (`economy.SyncCaptainNames`).
+
+## Habillage de la bannière (13/12)
+
+La bannière reprend la maquette dessinée par Kevin. Les 32 pièces de sa planche (cadre, crâne, rubans, plaques, fonds, boutons, coffre, corail…) sont dans `client/internal/game/resources/ui/week_banner/`. Elles sont posées dans le repère de la maquette (1 868 x 842), puis la bannière entière est réduite d'un bloc à la taille de l'écran : même mise en page sur PC et téléphone. Le capitaine, son nom, sa rareté, son talent, les fragments et les dates restent dessinés par le code.
