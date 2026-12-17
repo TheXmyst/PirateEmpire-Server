@@ -18,10 +18,11 @@ import (
 //
 // Format .sd3 (petit-boutiste), fabriqué avec Blender :
 //
-//	"SD3D", puis des uint32 : version (2), points, triangles, os, animations,
-//	    et le nombre de poses de chaque animation
+//	"SD3D", puis des uint32 : version (3), points, triangles, os, animations,
+//	    triangles du dessus, et le nombre de poses de chaque animation
 //	points    : x y z u v (float32), 4 os (uint8), 4 poids (float32)
 //	triangles : 3 uint16
+//	    (les derniers, ceux "du dessus", sont collés au visage : les paupières)
 //	animations: pour chaque pose et chaque os, une matrice 3x4 (float32) ;
 //	    model3DRate poses par seconde
 
@@ -36,6 +37,7 @@ type model3D struct {
 	tris  []uint16
 	bones int
 	clips []model3DClip
+	over  int           // les derniers triangles, dessinés par-dessus ce qu'ils touchent
 	mats  [][12]float32 // une par os, pose après pose
 
 	// Mémoire de travail, réutilisée à chaque image.
@@ -51,8 +53,9 @@ type model3D struct {
 type model3DClip struct{ first, poses int }
 
 const (
-	model3DHeader = 4 + 5*4
-	model3DRate   = 7.5 // le jeu calcule les positions entre deux poses
+	model3DHeader = 4 + 6*4
+	model3DRate   = 15   // le jeu calcule les positions entre deux poses
+	model3DOver   = 0.02 // avance des triangles du dessus dans le tri, en mètres
 )
 
 // parseModel3D lit un .sd3. texW, texH : taille de sa texture.
@@ -61,7 +64,7 @@ func parseModel3D(data []byte, texW, texH int) (*model3D, error) {
 		return nil, errors.New("ce n'est pas un fichier .sd3")
 	}
 	le := binary.LittleEndian
-	var h [5]int
+	var h [6]int
 	for i := range h {
 		h[i] = int(le.Uint32(data[4+i*4:]))
 		if h[i] > 1<<20 {
@@ -69,7 +72,7 @@ func parseModel3D(data []byte, texW, texH int) (*model3D, error) {
 		}
 	}
 	nv, nt, nb, nc := h[1], h[2], h[3], h[4]
-	if h[0] != 2 || nv > math.MaxUint16 || nb == 0 || nb > 256 || nc == 0 || nc > 64 || len(data) < model3DHeader+nc*4 {
+	if h[0] != 3 || h[5] > nt || nv > math.MaxUint16 || nb == 0 || nb > 256 || nc == 0 || nc > 64 || len(data) < model3DHeader+nc*4 {
 		return nil, errors.New("fichier .sd3 non reconnu")
 	}
 	clips, total := make([]model3DClip, nc), 0
@@ -92,7 +95,7 @@ func parseModel3D(data []byte, texW, texH int) (*model3D, error) {
 	}
 	m := &model3D{
 		verts: make([]model3DVertex, nv), tris: make([]uint16, nt*3),
-		bones: nb, clips: clips, mats: make([][12]float32, total*nb),
+		bones: nb, clips: clips, over: h[5], mats: make([][12]float32, total*nb),
 		cur: make([][12]float32, nb), out: make([]ebiten.Vertex, nv), depth: make([]float32, nv),
 		keys: make([]uint16, nt), order: make([]int32, nt), idx: make([]uint16, 0, nt*3),
 	}
@@ -180,6 +183,7 @@ func (m *model3D) sortTriangles(near, far float32) {
 	var count [bins + 1]int32
 	scale := float32(bins-1) / (3 * max(far-near, 1e-6))
 	const hidden = math.MaxUint16
+	top := len(m.keys) - m.over
 	for i := range m.keys {
 		a, b, c := m.tris[i*3], m.tris[i*3+1], m.tris[i*3+2]
 		pa, pb, pc := &m.out[a], &m.out[b], &m.out[c]
@@ -187,7 +191,11 @@ func (m *model3D) sortTriangles(near, far float32) {
 			m.keys[i] = hidden // vu de dos (doublure d'un tissu)
 			continue
 		}
-		k := uint16(max(0, (3*far-m.depth[a]-m.depth[b]-m.depth[c])*scale))
+		sum := m.depth[a] + m.depth[b] + m.depth[c]
+		if i >= top {
+			sum -= 3 * model3DOver
+		}
+		k := uint16(max(0, (3*far-sum)*scale))
 		k = min(k, bins-1)
 		m.keys[i] = k
 		count[k+1]++
