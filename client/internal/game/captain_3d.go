@@ -21,8 +21,8 @@ import (
 //	resources/assets/captains/3d/<template_id>.sd3 : modèle et animations (captain_3d_model.go)
 //	resources/assets/captains/3d/<template_id>.jpg : sa texture
 //
-// Le sous-dossier web/ contient des versions allégées pour le navigateur,
-// téléchargées à la demande. Si quelque chose ne va pas (fichier absent,
+// Le sous-dossier web/ contient des versions allégées pour le téléphone et le
+// navigateur (qui les télécharge à la demande). Si quelque chose ne va pas (fichier absent,
 // erreur), on garde simplement l'image en pied.
 //
 // La première animation du .sd3 est la respiration, jouée en boucle. Les autres
@@ -121,7 +121,7 @@ func loadCaptain3D(templateID string) (c *captain3D) {
 		}
 	}()
 	base := "resources/assets/captains/3d/" + templateID
-	if IsWebBuild {
+	if isMobileBuild {
 		base = "resources/assets/captains/3d/web/" + templateID
 	}
 	sd3, err := readAsset(base + ".sd3")

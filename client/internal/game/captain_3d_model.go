@@ -30,6 +30,7 @@ type model3DVertex struct {
 	x, y, z float32
 	bone    [4]uint8
 	weight  [4]float32
+	same    int32 // premier point au même endroit (seule la texture change), ou lui-même
 }
 
 type model3D struct {
@@ -99,6 +100,7 @@ func parseModel3D(data []byte, texW, texH int) (*model3D, error) {
 		cur: make([][12]float32, nb), out: make([]ebiten.Vertex, nv), depth: make([]float32, nv),
 		keys: make([]uint16, nt), order: make([]int32, nt), idx: make([]uint16, 0, nt*3),
 	}
+	first := make(map[model3DVertex]int32, nv)
 	for i := range m.verts {
 		v := &m.verts[i]
 		v.x, v.y, v.z = f32(), f32(), f32()
@@ -111,6 +113,12 @@ func parseModel3D(data []byte, texW, texH int) (*model3D, error) {
 				return nil, errors.New("fichier .sd3 : os inconnu")
 			}
 		}
+		j, ok := first[*v]
+		if !ok {
+			j = int32(i)
+			first[*v] = j
+		}
+		v.same = j
 	}
 	for i := range m.tris {
 		m.tris[i] = le.Uint16(p)
@@ -156,6 +164,10 @@ func (m *model3D) project(w, h, angle, dist, midY, fov float64) {
 	near, far := float32(math.MaxFloat32), float32(0)
 	for i := range m.verts {
 		v := &m.verts[i]
+		if s := v.same; s != int32(i) { // déjà calculé
+			m.out[i].DstX, m.out[i].DstY, m.depth[i] = m.out[s].DstX, m.out[s].DstY, m.depth[s]
+			continue
+		}
 		var x, y, z float32
 		for j, wt := range v.weight {
 			if wt == 0 {

@@ -64,10 +64,15 @@ func TestParseModel3DRefusesBadFiles(t *testing.T) {
 }
 
 func BenchmarkCaptain3D(b *testing.B) {
-	m := loadTestModel(b, "resources/assets/captains/3d/mist_shadow.sd3")
-	for i := 0; i < b.N; i++ {
-		m.setPose(1, 1.6)
-		m.project(640, 900, 0.5, 5, captain3DMidY, 0.42)
+	for _, dir := range []string{"", "web/"} {
+		b.Run("3d/"+dir, func(b *testing.B) {
+			m := loadTestModel(b, "resources/assets/captains/3d/"+dir+"mist_shadow.sd3")
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				m.setPose(1, 1.6)
+				m.project(640, 900, 0.5, 5, captain3DMidY, 0.42)
+			}
+		})
 	}
 }
 
