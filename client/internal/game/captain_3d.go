@@ -2,7 +2,6 @@ package game
 
 import (
 	"bytes"
-	"errors"
 	"image"
 	"log"
 	"math"
@@ -26,9 +25,10 @@ import (
 // téléchargées à la demande. Si quelque chose ne va pas (fichier absent,
 // erreur), on garde simplement l'image en pied.
 //
-// Le .sd3 contient deux animations de captain3DClip secondes, « Respiration »
-// et « Tete », qui commencent et finissent sur la même pose : on passe de
-// l'une à l'autre sans saut.
+// La première animation du .sd3 est la respiration, jouée en boucle. Les autres
+// (tourner la tête, main sur la hanche, regard par-dessus l'épaule...) sont
+// jouées de temps en temps, au hasard. Toutes commencent et finissent sur la
+// même pose : on passe de l'une à l'autre sans saut.
 
 // captain3DModels : les capitaines qui ont un modèle 3D.
 var captain3DModels = map[string]bool{
@@ -36,17 +36,13 @@ var captain3DModels = map[string]bool{
 }
 
 const (
-	captain3DClip  = 4.0  // durée des deux animations (secondes)
 	captain3DFOV   = 24.0 // angle de vue vertical (degrés)
 	captain3DWidth = 1.2  // largeur toujours visible autour du capitaine (mètres)
 	captain3DMidY  = 0.95 // hauteur visée par la caméra (mètres)
 )
 
-// Les animations, dans l'ordre du fichier .sd3.
-const (
-	clipBreath = iota // il respire
-	clipTurn          // il respire et tourne la tête
-)
+// clipBreath : la respiration, première animation de chaque .sd3.
+const clipBreath = 0
 
 // captain3D : le capitaine affiché en 3D. Un seul à la fois est gardé en
 // mémoire, celui de la fiche ouverte.
@@ -56,9 +52,10 @@ type captain3D struct {
 	tex   *ebiten.Image
 	view  *ebiten.Image // le capitaine, sur fond transparent
 
-	clip      int     // clipBreath ou clipTurn
+	clip      int     // animation en cours
+	lastMove  int     // dernier geste joué, pour ne pas le répéter
 	t         float64 // position dans l'animation
-	untilTurn float64 // secondes avant de tourner la tête
+	untilMove float64 // secondes avant le prochain geste
 	angle     float64 // rotation choisie par le joueur
 	spin      float64 // élan après un glisser
 	dragging  bool
@@ -144,18 +141,28 @@ func loadCaptain3D(templateID string) (c *captain3D) {
 	}
 	w, h := imageSize(dec)
 	m, err := parseModel3D(sd3, w, h)
-	if err == nil && m.clips <= clipTurn {
-		err = errors.New("animation absente")
-	}
 	if err != nil {
 		log.Printf("capitaine 3D %s : %v", templateID, err)
 		return nil
 	}
-	return &captain3D{id: templateID, model: m, tex: ebiten.NewImageFromImage(dec), untilTurn: captain3DTurnDelay()}
+	return &captain3D{id: templateID, model: m, tex: ebiten.NewImageFromImage(dec), untilMove: captain3DMoveDelay()}
 }
 
-// captain3DTurnDelay : le temps, au hasard, avant de tourner la tête.
-func captain3DTurnDelay() float64 { return 8 + rand.Float64()*12 }
+// captain3DMoveDelay : le temps, au hasard, entre deux gestes (secondes).
+func captain3DMoveDelay() float64 { return 5 + rand.Float64()*8 }
+
+// nextMove choisit un geste au hasard, différent du précédent.
+func (c *captain3D) nextMove() int {
+	n := len(c.model.clips) - 1 // sans la respiration
+	if n <= 1 {
+		return n
+	}
+	move := 1 + rand.Intn(n)
+	if move == c.lastMove {
+		move = move%n + 1
+	}
+	return move
+}
 
 // step fait avancer l'animation et l'élan de dt secondes.
 func (c *captain3D) step(dt float64) {
@@ -164,17 +171,19 @@ func (c *captain3D) step(dt float64) {
 		c.spin *= math.Exp(-4 * dt) // il finit son tour en douceur
 	}
 	c.t += dt
-	c.untilTurn -= dt
-	if c.t < captain3DClip {
+	c.untilMove -= dt
+	length := c.model.duration(c.clip)
+	if c.t < length {
 		return
 	}
-	// Fin d'un cycle : les deux animations ont ici la même pose.
-	c.t = math.Mod(c.t, captain3DClip)
-	if c.untilTurn <= 0 && c.clip != clipTurn {
-		c.untilTurn = captain3DClip + captain3DTurnDelay()
-		c.clip = clipTurn
-	} else {
+	// Fin d'une animation : elles ont toutes ici la même pose.
+	c.t = math.Mod(c.t, length)
+	if c.clip != clipBreath {
 		c.clip = clipBreath
+		c.untilMove = captain3DMoveDelay()
+	} else if c.untilMove <= 0 {
+		c.clip = c.nextMove()
+		c.lastMove = c.clip
 	}
 }
 
@@ -201,7 +210,7 @@ func (c *captain3D) render(w, h float64) *ebiten.Image {
 	// Assez loin pour voir tout le capitaine, même dans une colonne étroite.
 	const fov = captain3DFOV * math.Pi / 180
 	dist := math.Max(5, captain3DWidth/2/(math.Tan(fov/2)*w/h))
-	c.model.setPose(c.clip, c.t/captain3DClip)
+	c.model.setPose(c.clip, c.t)
 	c.model.project(float64(pw), float64(ph), c.angle, dist, captain3DMidY, fov)
 	c.view.Clear()
 	c.model.draw(c.view, c.tex)

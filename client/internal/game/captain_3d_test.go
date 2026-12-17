@@ -26,13 +26,13 @@ func TestCaptain3DModels(t *testing.T) {
 	for id := range captain3DModels {
 		for _, dir := range []string{"", "web/"} {
 			m := loadTestModel(t, "resources/assets/captains/3d/"+dir+id+".sd3")
-			if m.clips <= clipTurn {
-				t.Fatalf("%s%s : animation absente", dir, id)
+			if len(m.clips) < 2 {
+				t.Fatalf("%s%s : aucun geste", dir, id)
 			}
 			m.setPose(clipBreath, 0)
 			ref := append([][12]float32(nil), m.cur...)
-			for clip := 0; clip < m.clips; clip++ {
-				for _, at := range []float64{0, 1} {
+			for clip := range m.clips {
+				for _, at := range []float64{0, m.duration(clip)} {
 					m.setPose(clip, at)
 					for b := range ref {
 						for j := range ref[b] {
@@ -66,7 +66,7 @@ func TestParseModel3DRefusesBadFiles(t *testing.T) {
 func BenchmarkCaptain3D(b *testing.B) {
 	m := loadTestModel(b, "resources/assets/captains/3d/mist_shadow.sd3")
 	for i := 0; i < b.N; i++ {
-		m.setPose(clipTurn, 0.4)
+		m.setPose(1, 1.6)
 		m.project(640, 900, 0.5, 5, captain3DMidY, 0.42)
 	}
 }
@@ -98,5 +98,26 @@ func TestCaptain3DTurnsWithFinger(t *testing.T) {
 	finger(-10000, false, false)
 	if c.dragging {
 		t.Errorf("le doigt est levé mais le capitaine suit encore")
+	}
+}
+
+// Le capitaine respire, fait tous ses gestes tôt ou tard, jamais deux fois le
+// même de suite, et revient à la respiration entre deux.
+func TestCaptain3DMoves(t *testing.T) {
+	c := &captain3D{model: loadTestModel(t, "resources/assets/captains/3d/mist_shadow.sd3"), untilMove: 1}
+	seen, last, prev := map[int]bool{}, 0, 0
+	for i := 0; i < 60*60*20; i++ { // 20 minutes
+		c.step(1.0 / 60)
+		if c.clip != prev && c.clip != clipBreath {
+			if c.clip == last || prev != clipBreath {
+				t.Fatalf("geste %d après %d (avant : %d)", c.clip, last, prev)
+			}
+			last = c.clip
+			seen[c.clip] = true
+		}
+		prev = c.clip
+	}
+	if len(seen) != len(c.model.clips)-1 {
+		t.Errorf("gestes vus : %v, attendu %d", seen, len(c.model.clips)-1)
 	}
 }

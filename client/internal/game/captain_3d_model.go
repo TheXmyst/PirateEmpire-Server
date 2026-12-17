@@ -18,11 +18,12 @@ import (
 //
 // Format .sd3 (petit-boutiste), fabriqué avec Blender :
 //
-//	"SD3D", puis 6 uint32 : version (1), points, triangles, os, animations,
-//	    poses par animation
+//	"SD3D", puis des uint32 : version (2), points, triangles, os, animations,
+//	    et le nombre de poses de chaque animation
 //	points    : x y z u v (float32), 4 os (uint8), 4 poids (float32)
 //	triangles : 3 uint16
-//	animations: pour chaque pose et chaque os, une matrice 3x4 (float32)
+//	animations: pour chaque pose et chaque os, une matrice 3x4 (float32) ;
+//	    model3DRate poses par seconde
 
 type model3DVertex struct {
 	x, y, z float32
@@ -31,10 +32,11 @@ type model3DVertex struct {
 }
 
 type model3D struct {
-	verts              []model3DVertex
-	tris               []uint16
-	bones, clips, pose int
-	mats               [][12]float32 // [animation][pose][os]
+	verts []model3DVertex
+	tris  []uint16
+	bones int
+	clips []model3DClip
+	mats  [][12]float32 // une par os, pose après pose
 
 	// Mémoire de travail, réutilisée à chaque image.
 	cur   [][12]float32
@@ -45,7 +47,13 @@ type model3D struct {
 	idx   []uint16
 }
 
-const model3DHeader = 4 + 6*4
+// model3DClip : une animation, poses first à first+poses-1.
+type model3DClip struct{ first, poses int }
+
+const (
+	model3DHeader = 4 + 5*4
+	model3DRate   = 7.5 // le jeu calcule les positions entre deux poses
+)
 
 // parseModel3D lit un .sd3. texW, texH : taille de sa texture.
 func parseModel3D(data []byte, texW, texH int) (*model3D, error) {
@@ -53,21 +61,30 @@ func parseModel3D(data []byte, texW, texH int) (*model3D, error) {
 		return nil, errors.New("ce n'est pas un fichier .sd3")
 	}
 	le := binary.LittleEndian
-	var h [6]int
+	var h [5]int
 	for i := range h {
 		h[i] = int(le.Uint32(data[4+i*4:]))
 		if h[i] > 1<<20 {
 			return nil, errors.New("fichier .sd3 abîmé")
 		}
 	}
-	nv, nt, nb, nc, np := h[1], h[2], h[3], h[4], h[5]
-	if h[0] != 1 || nv > math.MaxUint16 || nb == 0 || nb > 256 || nc == 0 || np < 2 {
+	nv, nt, nb, nc := h[1], h[2], h[3], h[4]
+	if h[0] != 2 || nv > math.MaxUint16 || nb == 0 || nb > 256 || nc == 0 || nc > 64 || len(data) < model3DHeader+nc*4 {
 		return nil, errors.New("fichier .sd3 non reconnu")
 	}
-	if len(data) != model3DHeader+nv*40+nt*6+nc*np*nb*48 {
+	clips, total := make([]model3DClip, nc), 0
+	for i := range clips {
+		n := int(le.Uint32(data[model3DHeader+i*4:]))
+		if n < 2 || n > 10000 {
+			return nil, errors.New("fichier .sd3 : animation vide ou trop longue")
+		}
+		clips[i] = model3DClip{total, n}
+		total += n
+	}
+	if len(data) != model3DHeader+nc*4+nv*40+nt*6+total*nb*48 {
 		return nil, errors.New("fichier .sd3 incomplet")
 	}
-	p := data[model3DHeader:]
+	p := data[model3DHeader+nc*4:]
 	f32 := func() float32 {
 		v := math.Float32frombits(le.Uint32(p))
 		p = p[4:]
@@ -75,7 +92,7 @@ func parseModel3D(data []byte, texW, texH int) (*model3D, error) {
 	}
 	m := &model3D{
 		verts: make([]model3DVertex, nv), tris: make([]uint16, nt*3),
-		bones: nb, clips: nc, pose: np, mats: make([][12]float32, nc*np*nb),
+		bones: nb, clips: clips, mats: make([][12]float32, total*nb),
 		cur: make([][12]float32, nb), out: make([]ebiten.Vertex, nv), depth: make([]float32, nv),
 		keys: make([]uint16, nt), order: make([]int32, nt), idx: make([]uint16, 0, nt*3),
 	}
@@ -107,12 +124,16 @@ func parseModel3D(data []byte, texW, texH int) (*model3D, error) {
 	return m, nil
 }
 
-// setPose calcule la position des os : animation clip, au moment t (0 à 1).
+// duration : durée d'une animation, en secondes.
+func (m *model3D) duration(clip int) float64 { return float64(m.clips[clip].poses-1) / model3DRate }
+
+// setPose calcule la position des os : animation clip, au moment t (secondes).
 func (m *model3D) setPose(clip int, t float64) {
-	f := math.Max(0, math.Min(1, t)) * float64(m.pose-1)
-	i := min(int(f), m.pose-2)
+	c := m.clips[clip]
+	f := math.Max(0, math.Min(float64(c.poses-1), t*model3DRate))
+	i := min(int(f), c.poses-2)
 	k := float32(f - float64(i))
-	a := m.mats[(clip*m.pose+i)*m.bones:]
+	a := m.mats[(c.first+i)*m.bones:]
 	b := a[m.bones:]
 	for n := range m.cur {
 		for j := range m.cur[n] {
