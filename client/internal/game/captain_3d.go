@@ -149,7 +149,7 @@ func loadCaptain3D(templateID string) (c *captain3D) {
 }
 
 // captain3DMoveDelay : le temps, au hasard, entre deux gestes (secondes).
-func captain3DMoveDelay() float64 { return 5 + rand.Float64()*8 }
+func captain3DMoveDelay() float64 { return 4 + rand.Float64()*16 }
 
 // nextMove choisit un geste au hasard, différent du précédent.
 func (c *captain3D) nextMove() int {
