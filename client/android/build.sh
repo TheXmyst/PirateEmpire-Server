@@ -12,6 +12,8 @@
 #     pourra pas être remplacé par les vraies mises à jour) ;
 #   CLIENT_VERSION : version annoncée par /version (défaut : dernier commit
 #     qui touche client/).
+#   SEADOGS_TEST=1 : appli de test « SeaDogs Test », installée à côté de la
+#     vraie, sans mise à jour automatique, avec le compteur d'images (FPS).
 set -euo pipefail
 
 ANDROID_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -26,6 +28,9 @@ if [ -z "${ANDROID_NDK_HOME:-}" ] && [ -d "$ANDROID_HOME/ndk" ]; then
 fi
 export ANDROID_NDK_HOME
 
+if [ "${SEADOGS_TEST:-}" = 1 ]; then
+	CLIENT_VERSION=dev
+fi
 CLIENT_VERSION="${CLIENT_VERSION:-$(git -C "$CLIENT_DIR" log -1 --format=%h -- . 2>/dev/null || echo dev)}"
 # Numéro qui ne fait que monter (Android refuse une « mise à jour » plus
 # petite) : le nombre de commits qui touchent client/.
