@@ -242,30 +242,29 @@ func drawCaptain3D(screen *ebiten.Image, templateID string, x, y, w, h float64) 
 }
 
 // updateCaptain3DDrag : glisser sur le capitaine (souris ou doigt) le fait
-// tourner. Renvoie true tant que le geste lui appartient.
-func updateCaptain3DDrag() bool {
+// tourner.
+func updateCaptain3DDrag() {
 	captain3DState.Lock()
 	c := captain3DState.cur
 	captain3DState.Unlock()
 	if c == nil || time.Since(c.lastDraw) > 500*time.Millisecond {
-		return false // pas affiché
+		return // pas affiché
 	}
 	mx, my := cursorPosition()
 	if !c.dragging {
 		if !isPointerJustDown() || !c.rect.has(float64(mx), float64(my)) {
-			return false
+			return
 		}
 		c.dragging, c.dragX, c.spin = true, mx, 0
-		return true
+		return
 	}
 	if !isMousePressed(ebiten.MouseButtonLeft) {
 		c.dragging = false
-		return true
+		return
 	}
 	// Traverser toute la largeur = un demi-tour.
 	d := float64(mx-c.dragX) * math.Pi / math.Max(1, c.rect.w)
 	c.dragX = mx
 	c.angle += d
 	c.spin = c.spin*0.7 + d*float64(ebiten.TPS())*0.3
-	return true
 }

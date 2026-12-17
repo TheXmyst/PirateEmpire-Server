@@ -531,11 +531,6 @@ func (g *Game) updateCaptainListTab(x, y, w, h float64) bool {
 	mx, my := cursorPosition()
 	fmx, fmy := float64(mx), float64(my)
 
-	// Glisser sur le capitaine en 3D le fait tourner (captain_3d.go).
-	if updateCaptain3DDrag() {
-		return true
-	}
-
 	// Le défilement est géré par ui_scroll.go.
 
 	// Click Logic
