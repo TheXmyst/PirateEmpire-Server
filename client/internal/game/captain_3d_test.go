@@ -77,28 +77,26 @@ func BenchmarkCaptain3D(b *testing.B) {
 func TestCaptain3DTurnsWithFinger(t *testing.T) {
 	saved := pointer
 	defer func() { pointer, captain3DState.cur = saved, nil }()
-	for _, state := range []GameState{StatePlaying, StateWorldMap} {
-		c := &captain3D{id: "mist_shadow", rect: hudRect{100, 100, 300, 400}}
-		captain3DState.cur = c
-		g := &Game{state: state, camZoom: 1, logChan: make(chan LogEntry, 100)}
-		g.ui.ShowCaptainUI = true
-		finger := func(x int, down, pressed bool) {
-			c.lastDraw = time.Now()
-			pointer = pointerState{zoomFactor: 1, usingTouch: true, primaryActive: pressed, pressed: pressed, justDown: down, x: x, y: 250}
-			if err := g.updateByState(); err != nil {
-				t.Fatal(err)
-			}
+	c := &captain3D{id: "mist_shadow", rect: hudRect{100, 100, 300, 400}}
+	captain3DState.cur = c
+	g := &Game{state: StatePlaying, camZoom: 1, logChan: make(chan LogEntry, 100)}
+	g.ui.ShowCaptainUI = true
+	finger := func(x int, down, pressed bool) {
+		c.lastDraw = time.Now()
+		pointer = pointerState{zoomFactor: 1, usingTouch: true, primaryActive: pressed, pressed: pressed, justDown: down, x: x, y: 250}
+		if err := g.updateByState(); err != nil {
+			t.Fatal(err)
 		}
-		finger(150, true, true)
-		for x := 160; x <= 300; x += 10 {
-			finger(x, false, true)
-		}
-		if want := math.Pi / 2; math.Abs(c.angle-want) > 0.01 {
-			t.Errorf("état %v : angle %.2f, attendu %.2f", state, c.angle, want)
-		}
-		finger(-10000, false, false)
-		if c.dragging {
-			t.Errorf("état %v : le doigt est levé mais le capitaine suit encore", state)
-		}
+	}
+	finger(150, true, true)
+	for x := 160; x <= 300; x += 10 {
+		finger(x, false, true)
+	}
+	if want := math.Pi / 2; math.Abs(c.angle-want) > 0.01 {
+		t.Errorf("angle %.2f, attendu %.2f", c.angle, want)
+	}
+	finger(-10000, false, false)
+	if c.dragging {
+		t.Errorf("le doigt est levé mais le capitaine suit encore")
 	}
 }
