@@ -1,0 +1,71 @@
+package game
+
+import (
+	"math"
+	"os"
+	"testing"
+)
+
+func loadTestModel(tb testing.TB, path string) *model3D {
+	tb.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	m, err := parseModel3D(data, 1024, 1024)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return m
+}
+
+// Chaque capitaine 3D a ses deux versions, lisibles, et ses animations
+// s'enchaînent sans saut (même pose au début et à la fin).
+func TestCaptain3DModels(t *testing.T) {
+	for id := range captain3DModels {
+		for _, dir := range []string{"", "web/"} {
+			m := loadTestModel(t, "resources/assets/captains/3d/"+dir+id+".sd3")
+			if m.clips <= clipTurn {
+				t.Fatalf("%s%s : animation absente", dir, id)
+			}
+			m.setPose(clipBreath, 0)
+			ref := append([][12]float32(nil), m.cur...)
+			for clip := 0; clip < m.clips; clip++ {
+				for _, at := range []float64{0, 1} {
+					m.setPose(clip, at)
+					for b := range ref {
+						for j := range ref[b] {
+							if math.Abs(float64(ref[b][j]-m.cur[b][j])) > 1e-3 {
+								t.Fatalf("%s%s : saut à l'animation %d (t=%v, os %d)", dir, id, clip, at, b)
+							}
+						}
+					}
+				}
+			}
+			m.project(400, 900, 0, 5, captain3DMidY, 0.42)
+			if n := len(m.idx) / 3; n < len(m.tris)/3/4 {
+				t.Fatalf("%s%s : seulement %d triangles visibles", dir, id, n)
+			}
+		}
+	}
+}
+
+func TestParseModel3DRefusesBadFiles(t *testing.T) {
+	data, err := os.ReadFile("resources/assets/captains/3d/mist_shadow.sd3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range [][]byte{nil, []byte("SD3D"), data[:len(data)/2]} {
+		if _, err := parseModel3D(bad, 1, 1); err == nil {
+			t.Fatal("fichier abîmé accepté")
+		}
+	}
+}
+
+func BenchmarkCaptain3D(b *testing.B) {
+	m := loadTestModel(b, "resources/assets/captains/3d/mist_shadow.sd3")
+	for i := 0; i < b.N; i++ {
+		m.setPose(clipTurn, 0.4)
+		m.project(640, 900, 0.5, 5, captain3DMidY, 0.42)
+	}
+}

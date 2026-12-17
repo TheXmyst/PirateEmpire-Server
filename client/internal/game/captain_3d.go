@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"log"
 	"math"
@@ -10,7 +11,6 @@ import (
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/solarlune/tetra3d"
 )
 
 // captain_3d.go : les capitaines en vraie 3D (Capitaines › Liste).
@@ -19,14 +19,14 @@ import (
 // son image en pied : il respire, tourne la tête de temps en temps, et on le
 // fait tourner en glissant dessus. Ses fichiers :
 //
-//	resources/assets/captains/3d/<template_id>.glb : modèle et animations
+//	resources/assets/captains/3d/<template_id>.sd3 : modèle et animations (captain_3d_model.go)
 //	resources/assets/captains/3d/<template_id>.jpg : sa texture
 //
 // Le sous-dossier web/ contient des versions allégées pour le navigateur,
 // téléchargées à la demande. Si quelque chose ne va pas (fichier absent,
 // erreur), on garde simplement l'image en pied.
 //
-// Le .glb contient deux animations de captain3DClip secondes, « Respiration »
+// Le .sd3 contient deux animations de captain3DClip secondes, « Respiration »
 // et « Tete », qui commencent et finissent sur la même pose : on passe de
 // l'une à l'autre sans saut.
 
@@ -36,22 +36,27 @@ var captain3DModels = map[string]bool{
 }
 
 const (
-	captain3DClip  = 4.0 // durée des deux animations (secondes)
-	captain3DRig   = "AkaneRig"
+	captain3DClip  = 4.0  // durée des deux animations (secondes)
 	captain3DFOV   = 24.0 // angle de vue vertical (degrés)
 	captain3DWidth = 1.2  // largeur toujours visible autour du capitaine (mètres)
 	captain3DMidY  = 0.95 // hauteur visée par la caméra (mètres)
+)
+
+// Les animations, dans l'ordre du fichier .sd3.
+const (
+	clipBreath = iota // il respire
+	clipTurn          // il respire et tourne la tête
 )
 
 // captain3D : le capitaine affiché en 3D. Un seul à la fois est gardé en
 // mémoire, celui de la fiche ouverte.
 type captain3D struct {
 	id    string
-	scene *tetra3d.Scene
-	cam   *tetra3d.Camera
-	anim  *tetra3d.AnimationPlayer
+	model *model3D
+	tex   *ebiten.Image
+	view  *ebiten.Image // le capitaine, sur fond transparent
 
-	clip      string
+	clip      int     // clipBreath ou clipTurn
 	t         float64 // position dans l'animation
 	untilTurn float64 // secondes avant de tourner la tête
 	angle     float64 // rotation choisie par le joueur
@@ -59,9 +64,8 @@ type captain3D struct {
 	dragging  bool
 	dragX     int
 
-	lastDraw   time.Time
-	lastRender time.Time
-	rect       hudRect // où il est dessiné, pour le glisser
+	lastDraw time.Time
+	rect     hudRect // où il est dessiné, pour le glisser
 }
 
 var captain3DState struct {
@@ -123,7 +127,7 @@ func loadCaptain3D(templateID string) (c *captain3D) {
 	if IsWebBuild {
 		base = "resources/assets/captains/3d/web/" + templateID
 	}
-	glb, err := readAsset(base + ".glb")
+	sd3, err := readAsset(base + ".sd3")
 	if err != nil {
 		log.Printf("capitaine 3D %s : %v", templateID, err)
 		return nil
@@ -138,31 +142,20 @@ func loadCaptain3D(templateID string) (c *captain3D) {
 		log.Printf("capitaine 3D %s : %v", templateID, err)
 		return nil
 	}
-	lib, err := tetra3d.LoadGLTFData(bytes.NewReader(glb), nil)
+	w, h := imageSize(dec)
+	m, err := parseModel3D(sd3, w, h)
+	if err == nil && m.clips <= clipTurn {
+		err = errors.New("animation absente")
+	}
 	if err != nil {
 		log.Printf("capitaine 3D %s : %v", templateID, err)
 		return nil
 	}
-	tex := ebiten.NewImageFromImage(dec)
-	for _, m := range lib.Materials {
-		m.Texture, m.UseTexture = tex, true
-		m.TextureFilterMode = tetra3d.TextureFilterBilinear
-		m.Shadeless = true       // les ombres sont déjà peintes dans la texture
-		m.BackfaceCulling = true // cache les doublures des tissus vues de dos
-	}
-	c = &captain3D{id: templateID, scene: lib.ExportedScene.Clone(), untilTurn: captain3DTurnDelay()}
-	c.anim = tetra3d.NewAnimationPlayer(c.scene.Root.Get(captain3DRig))
-	c.play("Respiration")
-	return c
+	return &captain3D{id: templateID, model: m, tex: ebiten.NewImageFromImage(dec), untilTurn: captain3DTurnDelay()}
 }
 
 // captain3DTurnDelay : le temps, au hasard, avant de tourner la tête.
 func captain3DTurnDelay() float64 { return 8 + rand.Float64()*12 }
-
-func (c *captain3D) play(clip string) {
-	c.clip = clip
-	c.anim.PlayByName(clip)
-}
 
 // step fait avancer l'animation et l'élan de dt secondes.
 func (c *captain3D) step(dt float64) {
@@ -177,11 +170,11 @@ func (c *captain3D) step(dt float64) {
 	}
 	// Fin d'un cycle : les deux animations ont ici la même pose.
 	c.t = math.Mod(c.t, captain3DClip)
-	if c.untilTurn <= 0 && c.clip != "Tete" {
+	if c.untilTurn <= 0 && c.clip != clipTurn {
 		c.untilTurn = captain3DClip + captain3DTurnDelay()
-		c.play("Tete")
-	} else if c.clip != "Respiration" {
-		c.play("Respiration")
+		c.clip = clipTurn
+	} else {
+		c.clip = clipBreath
 	}
 }
 
@@ -192,43 +185,28 @@ func (c *captain3D) render(w, h float64) *ebiten.Image {
 	dt := now.Sub(c.lastDraw).Seconds()
 	if dt > 0.5 { // la fiche vient d'être (ré)ouverte : de face
 		dt, c.angle, c.spin, c.dragging = 0, 0, 0, false
-		c.lastRender = time.Time{}
 	}
 	c.lastDraw = now
 	c.step(dt)
 
-	super := 2.0
-	every := time.Duration(0)
-	if IsWebBuild { // plus lent dans un navigateur : 30 images/s suffisent
-		super, every = 1.5, 30*time.Millisecond
-	}
+	const super = 2
 	pw, ph := int(w*super), int(h*super)
-	if c.cam == nil {
-		c.cam = tetra3d.NewCamera("Camera", pw, ph)
-		c.cam.SetFieldOfView(captain3DFOV)
-		c.cam.SetNear(1)
-		c.cam.SetFar(20)
-		c.cam.RenderDepth = false // un seul objet : le tri des triangles suffit
-		c.scene.Root.AddChildren(c.cam)
-	} else if cw, ch := c.cam.Size(); cw != pw || ch != ph {
-		c.cam.Resize(pw, ph)
-		c.lastRender = time.Time{}
+	if c.view == nil || c.view.Bounds().Dx() != pw || c.view.Bounds().Dy() != ph {
+		if c.view != nil {
+			c.view.Deallocate()
+		}
+		c.view = ebiten.NewImage(pw, ph)
 	}
-	if now.Sub(c.lastRender) < every {
-		return c.cam.ColorTexture()
-	}
-	c.lastRender = now
 
 	// Assez loin pour voir tout le capitaine, même dans une colonne étroite.
-	half := math.Tan(captain3DFOV / 2 * math.Pi / 180)
-	dist := math.Max(5, captain3DWidth/2/(half*w/h))
-	sin, cos := math.Sincos(-c.angle)
-	c.cam.SetLocalPosition(float32(sin*dist), captain3DMidY, float32(cos*dist))
-	c.cam.SetLocalRotation(tetra3d.NewMatrix4Rotate(0, 1, 0, float32(-c.angle)))
-	c.anim.SetPlayhead(float32(c.t))
-	c.cam.ClearWithColor(tetra3d.NewColor4(0, 0, 0, 0))
-	c.cam.RenderScene(c.scene)
-	return c.cam.ColorTexture()
+	const fov = captain3DFOV * math.Pi / 180
+	dist := math.Max(5, captain3DWidth/2/(math.Tan(fov/2)*w/h))
+	c.model.setPose(c.clip, c.t/captain3DClip)
+	c.model.project(float64(pw), float64(ph), c.angle, dist, captain3DMidY, fov)
+	c.view.Clear()
+	c.model.draw(c.view, c.tex)
+	diag.model += time.Since(now)
+	return c.view
 }
 
 // drawCaptain3D dessine le capitaine en 3D dans (x, y, w, h). Renvoie false
