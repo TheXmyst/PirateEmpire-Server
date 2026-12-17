@@ -121,9 +121,11 @@ func (g *Game) Update() error {
 // diag : temps passé dans le code du jeu, pour le compteur ?fps.
 var diag struct {
 	update, draw   time.Duration
+	model          time.Duration // dont le capitaine en 3D
 	updates, draws int
 	since          time.Time
 	updMs, drawMs  float64
+	modelMs        float64
 }
 
 // Draw : le jeu, puis les boutons tactiles par-dessus.
@@ -170,8 +172,9 @@ func (g *Game) drawDiag(screen *ebiten.Image) {
 		}
 		if diag.draws > 0 {
 			diag.drawMs = float64(diag.draw.Microseconds()) / 1000 / float64(diag.draws)
+			diag.modelMs = float64(diag.model.Microseconds()) / 1000 / float64(diag.draws)
 		}
-		diag.update, diag.draw, diag.updates, diag.draws = 0, 0, 0, 0
+		diag.update, diag.draw, diag.model, diag.updates, diag.draws = 0, 0, 0, 0, 0
 		diag.since = time.Now()
 	}
 	son := "son ON"
@@ -181,6 +184,9 @@ func (g *Game) drawDiag(screen *ebiten.Image) {
 	lines := []string{
 		fmt.Sprintf("FPS %.0f  TPS %.0f  jeu %dx%d  %s", ebiten.ActualFPS(), ebiten.ActualTPS(), g.screenWidth, g.screenHeight, son),
 		fmt.Sprintf("calcul: update %.1f ms  draw %.1f ms (par image)", diag.updMs, diag.drawMs),
+	}
+	if diag.modelMs > 0 {
+		lines = append(lines, fmt.Sprintf("dont capitaine 3D %.1f ms", diag.modelMs))
 	}
 	if b := browserDiag(); b != "" {
 		lines = append(lines, b)

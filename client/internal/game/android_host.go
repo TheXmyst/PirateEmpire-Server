@@ -208,7 +208,8 @@ func fullscreenAvailable() bool { return false }
 
 func isFullscreenNow() bool { return true }
 
-func showFPS() bool { return false }
+// showFPS : compteur d'images, seulement dans l'appli de test (SEADOGS_TEST).
+func showFPS() bool { return ClientVersion == "dev" }
 
 func audioMuted() bool { return false }
 

@@ -141,6 +141,12 @@ func (g *Game) updateByState() error {
 		g.seaDMS.Stop()
 	}
 
+	// Glisser sur le capitaine en 3D le fait tourner : à chaque image, car la
+	// fenêtre Capitaines n'écoute que les clics sur l'île.
+	if g.ui.ShowCaptainUI {
+		updateCaptain3DDrag()
+	}
+
 	// StatePlaying-specific logic
 	if g.state == StatePlaying {
 		// Modal Logic - returns true if consumed

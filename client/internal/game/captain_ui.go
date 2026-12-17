@@ -629,7 +629,9 @@ func drawCaptainFigure(screen *ebiten.Image, templateID, rarity string, x, y, w,
 		vector.DrawFilledCircle(clip, float32(x+w/2), float32(y+h*0.55), float32(w*0.09*float64(i)), withAlpha(rc, 0.05), vecAA)
 	}
 
-	if full := captainFullBody(templateID); full != nil {
+	if drawCaptain3D(clip, templateID, x, y, w, h) {
+		// Capitaine en 3D : déjà dessiné (captain_3d.go).
+	} else if full := captainFullBody(templateID); full != nil {
 		b := full.Bounds()
 		iw, ih := float64(b.Dx()), float64(b.Dy())
 		fh := h - 6

@@ -1,7 +1,7 @@
 # Vérifie que l'appli Android se compile, et fournit un APK de test
 # (onglet « Actions » de GitHub > ce workflow > « Artifacts »).
-# Cet APK est signé avec une clé de test : pour essayer seulement, il ne
-# recevra pas les mises à jour automatiques (la vraie version vient du VPS).
+# C'est une appli à part, « SeaDogs Test » : elle s'installe à côté de la vraie,
+# affiche le nombre d'images par seconde et ne se met pas à jour toute seule.
 name: Appli Android
 
 on:
@@ -28,8 +28,17 @@ jobs:
           distribution: temurin
           java-version: "17"
       - name: Compiler l'APK
+        env:
+          SEADOGS_TEST: "1"
         run: |
-          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          # Même NDK que le VPS (deploy/setup_android.sh) : le son d'Ebiten ne
+          # compile pas avec le plus récent (30).
+          NDK=26.3.11579264
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ ! -d "$SDK/ndk/$NDK" ]; then
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null
+          fi
+          export ANDROID_NDK_HOME="$SDK/ndk/$NDK"
           ./client/android/build.sh "$RUNNER_TEMP/apk"
       - uses: actions/upload-artifact@v4
         with:
