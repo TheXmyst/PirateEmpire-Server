@@ -102,7 +102,11 @@ func (g *Game) drawWorldMapSea(screen *ebiten.Image) seaOverlay {
 		vector.DrawFilledCircle(screen, float32(tx), float32(ty), float32(nodeSize/2), nodeColor, vecAA)
 
 		if !isModalOpen && g.ui.HoverResourceNode == node.ID {
-			uiPrint(screen, fmt.Sprintf("%s (%.1fx)", string(node.Type), node.Richness), int(tx)-20, int(ty)-20)
+			label := fmt.Sprintf("%s %s", harvestResName(node.Type), fmtMult(node.Richness))
+			if node.RatePerHour > 0 {
+				label += fmt.Sprintf(" · ~%s/h", formatThousands(node.RatePerHour))
+			}
+			uiPrint(screen, label, int(tx)-20, int(ty)-20)
 		}
 	}
 	g.ui.ResourceNodesMutex.RUnlock()
