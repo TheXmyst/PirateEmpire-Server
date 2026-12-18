@@ -628,7 +628,13 @@ func (c *APIClient) GetCaptains() ([]Captain, error) {
 	if err := json.NewDecoder(resp.Body).Decode(&captains); err != nil {
 		return nil, fmt.Errorf("erreur parsing capitaines: %v", err)
 	}
-	// Les plus rares d'abord (UL, légendaires...), puis par niveau et par nom.
+	sortCaptainsByRarity(captains)
+	return captains, nil
+}
+
+// sortCaptainsByRarity : les plus rares d'abord (LR, UL, légendaires...), puis
+// par niveau et par nom. Un capitaine qui monte de rareté change donc de place.
+func sortCaptainsByRarity(captains []Captain) {
 	sort.SliceStable(captains, func(i, j int) bool {
 		ri, rj := captainRarityRank(captains[i].Rarity), captainRarityRank(captains[j].Rarity)
 		if ri != rj {
@@ -639,8 +645,6 @@ func (c *APIClient) GetCaptains() ([]Captain, error) {
 		}
 		return captains[i].Name < captains[j].Name
 	})
-
-	return captains, nil
 }
 
 func (c *APIClient) AssignCaptain(captainID, shipID string) error {
@@ -1745,13 +1749,21 @@ func (c *APIClient) GetLeaderboardGuilds() ([]LeaderboardEntry, error) {
 	return result, nil
 }
 
+// captainRarityRank : rang de la rareté, du plus bas (commun) au plus haut (LR).
+// Les raretés obtenues par montée (peu commun, épique, LR) ont aussi leur place.
 func captainRarityRank(r string) int {
 	switch r {
+	case "lr":
+		return 7
 	case "ultra":
-		return 4
+		return 6
 	case "legendary":
-		return 3
+		return 5
+	case "epic":
+		return 4
 	case "rare":
+		return 3
+	case "uncommon":
 		return 2
 	}
 	return 1
