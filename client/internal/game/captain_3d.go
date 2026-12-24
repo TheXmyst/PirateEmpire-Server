@@ -32,8 +32,9 @@ import (
 
 // captain3DModels : les capitaines qui ont un modèle 3D.
 var captain3DModels = map[string]bool{
-	"mist_shadow": true, // Akane
-	"lady_coral":  true, // Ophélie « Dame Corail »
+	"mist_shadow":  true, // Akane
+	"lady_coral":   true, // Ophélie « Dame Corail »
+	"victory_song": true, // Célestine « Rossignol »
 }
 
 const (
